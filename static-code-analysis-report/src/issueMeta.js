@@ -34,6 +34,9 @@ export const getSuppressedRules = (issue) => issue?.suppression?.rules ?? [];
 
 export const countSuppressed = (issues) => (issues ?? []).filter(isSuppressed).length;
 
+// The fingerprint that identifies the issue across scans.
+export const getFingerprint = (issue) => issue?.fingerprint ?? null;
+
 // Color of an issue's highlights and accents; `fallback` covers an unknown rule kind.
 export const getIssueColor = (issue, fallback) =>
     isSuppressed(issue) ? SUPPRESSED.color : RULE_KINDS[getRuleKind(issue)]?.color ?? fallback;
@@ -206,6 +209,7 @@ export const matchesSearch = (issue, term) => {
         ...getCweList(issue).map(cweLabel),
         ...getOwaspEntries(issue).flatMap(({ code, title }) => [code, title]),
         getJustification(issue),
+        getFingerprint(issue),
     ].filter(Boolean).join(" ").toLowerCase();
     return haystack.includes(term.toLowerCase());
 };

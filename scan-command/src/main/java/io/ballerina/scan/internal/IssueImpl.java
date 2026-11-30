@@ -26,6 +26,8 @@ import io.ballerina.tools.text.LineRange;
 import io.ballerina.tools.text.TextRange;
 import org.wso2.ballerinalang.compiler.diagnostic.BLangDiagnosticLocation;
 
+import java.util.Map;
+
 /**
  * Represents the implementation of the {@link Issue} interface.
  *
@@ -37,6 +39,8 @@ public class IssueImpl implements Issue {
     private final Source source;
     private final String fileName;
     private final String filePath;
+    // Transient, so that the JSON report writes it in its own form instead of serializing it
+    private transient Finding finding;
 
     IssueImpl(Location location,
               Rule rule,
@@ -75,5 +79,18 @@ public class IssueImpl implements Issue {
 
     public String fileName() {
         return fileName;
+    }
+
+    @Override
+    public Map<String, String> partialFingerprints() {
+        return finding == null ? Map.of() : Map.of(Fingerprints.KEY, finding.fingerprint());
+    }
+
+    Finding finding() {
+        return finding;
+    }
+
+    void setFinding(Finding finding) {
+        this.finding = finding;
     }
 }
