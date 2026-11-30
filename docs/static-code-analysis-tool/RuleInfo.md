@@ -1,6 +1,6 @@
 # Rule info
 
-[`scan-command/tool-scan/resources/rule-info.json`](../../scan-command/tool-scan/resources/rule-info.json) lists every published Ballerina scan rule: the core rules of the scan tool and the rules of the `ballerina` and `ballerinax` libraries. It is the single source of rule metadata for tools that do not run the scan tool, such as the SonarQube plugin. It is packed into the `tool_scan` bala, and Ballerina Central serves it through its rule-info API, so tools only need to reach Central.
+[`scan-command/tool-scan/resources/rule-info.json`](../../scan-command/tool-scan/resources/rule-info.json) lists every published Ballerina scan rule: the core rules of the scan tool and the rules of the `ballerina` and `ballerinax` libraries. It is the single source of rule metadata for tools that do not run the scan tool, such as the SonarQube plugin. It is packed into the `tool_scan` bala. Ballerina Central will serve it through a rule-info API, which is planned, so that tools only need to reach Central.
 
 The file is platform-neutral. Each rule carries the fields of its `rules.json` entry, its documentation, its lifecycle, and optional platform-specific extensions for values that cannot be derived from the generic fields.
 
@@ -31,7 +31,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 }
 ```
 
-`schemaVersion` is `1.x`. Within version 1, changes only add fields. Readers ignore fields and extensions they do not know.
+`schemaVersion` is a string, `1.x`. Within version 1, changes to the schema only add optional fields, and readers ignore fields and extensions they do not know. The rules in the file change independently of the schema: rules are added, and the metadata of a rule is updated, but its key never changes.
 
 ## Generic fields
 
@@ -47,7 +47,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 | `helpUri` | No | As in `rules.json`. |
 | `tags` | No | As in `rules.json`, without tags for the security standards, which readers derive from `standards`. |
 | `standards` | No | As in `rules.json`: CWE numbers, and OWASP Top 10 categories by year. |
-| `examples` | No | Noncompliant code examples, each paired with the compliant solutions at the same position. A code block has `code`, and optionally `language`, a Markdown `description` shown before the code and a Markdown `explanation` shown after it. An example may have a `title`. |
+| `examples` | No | Code examples. Each example groups one or more noncompliant code blocks with one or more compliant solutions, and readers show every block on each side, since the two sides need not have the same number of blocks. A code block has `code`, and optionally `language`, a Markdown `description` shown before the code and a Markdown `explanation` shown after it. An example may have a `title`. |
 | `lifecycle` | Yes | See [Lifecycle](#lifecycle). |
 | `extensions` | No | Platform-specific values, keyed by platform. See [SonarQube extension](#sonarqube-extension). |
 
@@ -107,6 +107,6 @@ The `sonar` extension holds what cannot be derived. Every field is optional:
 
 ## Changing the file
 
-- **A new rule:** add an entry with the fields of its `rules.json`, `lifecycle.added` with the versions of the first release that ships it, its `examples`, and a `sonar` extension.
+- **A new rule:** add an entry with the fields of its `rules.json`, `lifecycle.added` with the versions of the first release that ships it, its `examples`, and a `sonar` extension. The published rules use a `Constant/Issue` remediation of `5min` unless the fix takes longer.
 - **A changed rule:** update the generic fields to match `rules.json`. Keep the key.
 - **A deprecated or removed rule:** add `lifecycle.deprecated` or `lifecycle.removed`. Keep the entry.

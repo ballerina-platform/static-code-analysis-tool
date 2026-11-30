@@ -26,7 +26,7 @@ jobs:
           if ! git cat-file -e "$BASE_SHA:$RULE_INFO" 2>/dev/null; then
             exit 0
           fi
-          base_keys=$(git show "$BASE_SHA:$RULE_INFO" | jq -r 'if type == "object" then .rules[].key else empty end' | sort)
+          base_keys=$(git show "$BASE_SHA:$RULE_INFO" | jq -r 'if type == "object" then .rules[].key else .[].sqKey end' | sort)
           head_keys=$(jq -r '.rules[].key' "$RULE_INFO" | sort)
           deleted=$(comm -23 <(echo "$base_keys") <(echo "$head_keys") | paste -sd ' ' -)
           if [ -n "$deleted" ]; then

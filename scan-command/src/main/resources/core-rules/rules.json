@@ -182,7 +182,7 @@
     "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-12",
     "severity": "LOW",
     "description": "A range expression's bounds never produce any elements, making it dead code.",
-    "fullDescription": "A range expression whose lower bound is greater than (or, for the inclusive `...` operator, greater than or equal to) its upper bound never produces any elements, so any loop or operation over it is dead code.",
+    "fullDescription": "A range expression whose lower bound is greater than its upper bound, or for the exclusive `..<` operator, greater than or equal to it, never produces any elements, so any loop or operation over it is dead code.",
     "tags": [
       "pitfall"
     ],

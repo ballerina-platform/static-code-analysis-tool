@@ -58,7 +58,11 @@
       "extensions": {
         "sonar": {
           "title": "\"checkpanic\" should not be used",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -105,7 +109,11 @@
       "extensions": {
         "sonar": {
           "title": "Unused function parameters should be removed",
-          "cleanCodeAttribute": "CLEAR"
+          "cleanCodeAttribute": "CLEAR",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -147,7 +155,11 @@
       "extensions": {
         "sonar": {
           "title": "Public functions should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL"
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -189,7 +201,11 @@
       "extensions": {
         "sonar": {
           "title": "Public methods should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL"
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -231,7 +247,11 @@
       "extensions": {
         "sonar": {
           "title": "Public classes should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL"
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -273,7 +293,11 @@
       "extensions": {
         "sonar": {
           "title": "Public objects should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL"
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -320,7 +344,11 @@
       "extensions": {
         "sonar": {
           "title": "Conditions should not always evaluate to \"true\"",
-          "cleanCodeAttribute": "LOGICAL"
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -367,7 +395,11 @@
       "extensions": {
         "sonar": {
           "title": "Conditions should not always evaluate to \"false\"",
-          "cleanCodeAttribute": "LOGICAL"
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -414,7 +446,11 @@
       "extensions": {
         "sonar": {
           "title": "Operations should not always evaluate to the same value",
-          "cleanCodeAttribute": "LOGICAL"
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -461,7 +497,11 @@
       "extensions": {
         "sonar": {
           "title": "Variables should not be assigned to themselves",
-          "cleanCodeAttribute": "LOGICAL"
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -508,7 +548,11 @@
       "extensions": {
         "sonar": {
           "title": "Unused private class fields should be removed",
-          "cleanCodeAttribute": "CLEAR"
+          "cleanCodeAttribute": "CLEAR",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -519,7 +563,7 @@
       "name": "Invalid range expression",
       "severity": "LOW",
       "description": "A range expression's bounds never produce any elements, making it dead code.",
-      "fullDescription": "A range expression whose lower bound is greater than (or, for the inclusive `...` operator, greater than or equal to) its upper bound never produces any elements, so any loop or operation over it is dead code.",
+      "fullDescription": "A range expression whose lower bound is greater than its upper bound, or for the exclusive `..<` operator, greater than or equal to it, never produces any elements, so any loop or operation over it is dead code.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-12",
       "tags": [
         "pitfall"
@@ -555,7 +599,11 @@
       "extensions": {
         "sonar": {
           "title": "Range expressions should move in the intended direction",
-          "cleanCodeAttribute": "LOGICAL"
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -613,7 +661,11 @@
       "extensions": {
         "sonar": {
           "title": "Secrets should not be hard-coded",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -670,7 +722,11 @@
       "extensions": {
         "sonar": {
           "title": "Secrets should be read from configurable variables",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -736,8 +792,8 @@
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\n\nbyte[] cipherText = check crypto:encryptRsaEcb(data, publicKey, crypto:OAEPwithMD5andMGF1);\n",
-              "explanation": "The `OAEP` paddings such as `OAEPwithMD5andMGF1`, `OAEPWithSHA1AndMGF1`, `OAEPWithSHA256AndMGF1`, `OAEPwithSHA384andMGF1`, and `OAEPwithSHA512andMGF1` should be used for RSA encryption to enhance security."
+              "code": "import ballerina/crypto;\n\nbyte[] cipherText = check crypto:encryptRsaEcb(data, publicKey, crypto:OAEPWithSHA256AndMGF1);\n",
+              "explanation": "Use an `OAEP` padding with a SHA-2 digest, such as `OAEPWithSHA256AndMGF1`, `OAEPwithSHA384andMGF1` or `OAEPwithSHA512andMGF1`, for RSA encryption. Avoid `OAEPwithMD5andMGF1` and `OAEPWithSHA1AndMGF1`, which use weak digests."
             }
           ]
         }
@@ -752,7 +808,11 @@
       "extensions": {
         "sonar": {
           "title": "Encryption should use secure cipher modes and padding schemes",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -827,7 +887,11 @@
       "extensions": {
         "sonar": {
           "title": "Passwords should be hashed with slow hashing algorithms",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -880,13 +944,13 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\n\npublic function encryptMessage(string message) returns byte[]|error {\n    byte[12] nonce = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]; // Noncompliant: static nonce\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    return crypto:encryptAesCbc(messageBytes, key, nonce);\n}\n"
+              "code": "import ballerina/crypto;\n\npublic function encryptMessage(string message) returns byte[]|error {\n    byte[16] nonce = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]; // Noncompliant: static nonce\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    return crypto:encryptAesCbc(messageBytes, key, nonce);\n}\n"
             }
           ],
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message) returns [byte[], byte[12]]|error {\n    // Generate unique nonce for each encryption\n    byte[12] nonce = [];\n    foreach int i in 0...11 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n"
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message) returns [byte[], byte[16]]|error {\n    // Generate unique nonce for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n"
             }
           ]
         }
@@ -901,7 +965,11 @@
       "extensions": {
         "sonar": {
           "title": "Initialization vectors should not be hard-coded",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -959,7 +1027,11 @@
       "extensions": {
         "sonar": {
           "title": "Publicly writable directories should not be used for file operations",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1016,7 +1088,11 @@
       "extensions": {
         "sonar": {
           "title": "File function calls should not be vulnerable to path injection attacks",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1057,7 +1133,7 @@
           ],
           "compliant": [
             {
-              "description": "For every resource in an application, it’s crucial to explicitly define the type of the HTTP resource, ensuring that\nsafe resources are exclusively used for read-only operations.",
+              "description": "For every resource in an application, it\u2019s crucial to explicitly define the type of the HTTP resource, ensuring that\nsafe resources are exclusively used for read-only operations.",
               "language": "ballerina",
               "code": "import ballerina/http;\n\nservice / on endpoint {\n    resource function delete deleteRequest(http:Request clientRequest, string username) returns string {\n        // state of the application will be changed here\n    }\n}\n"
             }
@@ -1074,7 +1150,11 @@
       "extensions": {
         "sonar": {
           "title": "HTTP resources should not use the \"default\" accessor",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1131,7 +1211,11 @@
       "extensions": {
         "sonar": {
           "title": "Cross-Origin Resource Sharing policies should not be permissive",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1187,7 +1271,11 @@
       "extensions": {
         "sonar": {
           "title": "Server-side requests should not be vulnerable to traversing attacks",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1243,7 +1331,11 @@
       "extensions": {
         "sonar": {
           "title": "HTTP request redirections should not be open to forging attacks",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1300,7 +1392,11 @@
       "extensions": {
         "sonar": {
           "title": "I/O function calls should not be vulnerable to path injection attacks",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1359,7 +1455,11 @@
       "extensions": {
         "sonar": {
           "title": "Configurable variables should not be printed to the console",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1401,7 +1501,7 @@
             {
               "description": "Avoid using configurable variables inside the logging statement.",
               "language": "ballerina",
-              "code": "import ballerina/log;\n\nint id = 12345;\n\npublic function main() {\n   log:printInfo(“task executed successfully.”, id = id);\n}\n"
+              "code": "import ballerina/log;\n\nint id = 12345;\n\npublic function main() {\n   log:printInfo(\"task executed successfully.\", id = id);\n}\n"
             }
           ]
         }
@@ -1416,7 +1516,11 @@
       "extensions": {
         "sonar": {
           "title": "Sensitive configurable variables should not be logged",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1473,7 +1577,11 @@
       "extensions": {
         "sonar": {
           "title": "Log files should not be written to world-writable directories",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1531,7 +1639,11 @@
       "extensions": {
         "sonar": {
           "title": "OS commands should not be vulnerable to argument injection attacks",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1590,7 +1702,11 @@
       "extensions": {
         "sonar": {
           "title": "Environment variables should not be set from user input",
-          "cleanCodeAttribute": "COMPLETE"
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1647,7 +1763,11 @@
       "extensions": {
         "sonar": {
           "title": "Commands should not be executed through a shell interpreter",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1704,7 +1824,11 @@
       "extensions": {
         "sonar": {
           "title": "Commands should not be resolved through the \"PATH\" environment variable",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1762,7 +1886,11 @@
       "extensions": {
         "sonar": {
           "title": "JSON Web Tokens should be signed and verified with strong algorithms",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1819,7 +1947,11 @@
       "extensions": {
         "sonar": {
           "title": "JSON Web Tokens should be validated with a signature configuration",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1876,7 +2008,11 @@
       "extensions": {
         "sonar": {
           "title": "JSON Web Token validation should check the issuer and the audience",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1933,7 +2069,11 @@
       "extensions": {
         "sonar": {
           "title": "JSON Web Tokens should not be issued with a long expiry time",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -1990,7 +2130,11 @@
       "extensions": {
         "sonar": {
           "title": "JSON Web Tokens should not be validated with a large clock skew",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -2048,7 +2192,11 @@
       "extensions": {
         "sonar": {
           "title": "TLS validation should not be disabled on JWKS endpoint clients",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -2106,7 +2254,11 @@
       "extensions": {
         "sonar": {
           "title": "JSON Web Tokens should not be decoded without being verified",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -2164,7 +2316,11 @@
       "extensions": {
         "sonar": {
           "title": "Server hostnames should be verified during SSL/TLS connections",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -2221,7 +2377,11 @@
       "extensions": {
         "sonar": {
           "title": "Mail server connections should use TLS",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -2279,7 +2439,11 @@
       "extensions": {
         "sonar": {
           "title": "Mail clients should not fall back to cleartext when TLS is unavailable",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     },
@@ -2337,7 +2501,11 @@
       "extensions": {
         "sonar": {
           "title": "Weak TLS protocol versions should not be used",
-          "cleanCodeAttribute": "TRUSTWORTHY"
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
         }
       }
     }
