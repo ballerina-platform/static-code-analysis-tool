@@ -28,7 +28,7 @@ import java.util.function.Function;
 /**
  * Asserts a table of cases in one test, listing every failing case instead of stopping at the first.
  *
- * @since 0.14.0
+ * @since 0.15.0
  */
 final class CaseTables {
     private CaseTables() {
@@ -58,7 +58,13 @@ final class CaseTables {
 
     private static void check(String input, Object expected, Function<String, Object> actual,
                               List<String> mismatches) {
-        Object result = actual.apply(input);
+        Object result;
+        try {
+            result = actual.apply(input);
+        } catch (RuntimeException ex) {
+            mismatches.add("'" + input + "': expected " + expected + " but threw " + ex);
+            return;
+        }
         if (!Objects.equals(result, expected)) {
             mismatches.add("'" + input + "': expected " + expected + " but was " + result);
         }

@@ -46,10 +46,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 
 /**
@@ -63,7 +65,6 @@ import java.util.StringJoiner;
  * @since 0.15.0
  */
 final class Fingerprints {
-    static final String KEY = "ballerinaScanHash/v1";
     private static final String VERSION = "1";
     private static final String SEPARATOR = "\u001F";
     private static final int HASH_BYTES = 16;
@@ -86,7 +87,6 @@ final class Fingerprints {
         Map<String, SourceFile> sourceFiles = new HashMap<>();
 
         Map<String, List<IssueImpl>> issuesByHash = new LinkedHashMap<>();
-        Map<IssueImpl, Finding> findings = new HashMap<>();
         for (Issue issue : issues) {
             if (!(issue instanceof IssueImpl issueImpl)) {
                 continue;
@@ -94,26 +94,24 @@ final class Fingerprints {
             SourceFile sourceFile = sourceFiles.computeIfAbsent(issueImpl.filePath(),
                     path -> SourceFile.of(documents.get(path), path));
             int line = issueImpl.location().lineRange().startLine().line();
-            String ruleId = issueImpl.rule().id();
             String filePath = packagePath(root, issueImpl.filePath(), issueImpl.location().lineRange().fileName());
-            String hash = hash(ruleId, packageName, filePath, sourceFile.lineTokens(line));
-            findings.put(issueImpl, new Finding(hash, 0, ruleId, packageName, filePath));
+            String hash = hash(issueImpl.rule().id(), packageName, filePath, sourceFile.lineTokens(line));
             issuesByHash.computeIfAbsent(hash, key -> new ArrayList<>()).add(issueImpl);
         }
 
-        // The sort is stable, so issues at the same position keep the order the analyzers reported them in
+        // Ordered by line and column, as a location built without offsets has a zero offset and length. The sort is
+        // stable, so issues at the same position keep the order the analyzers reported them in
         Comparator<IssueImpl> byPosition = Comparator
-                .comparingInt((IssueImpl issue) -> issue.location().textRange().startOffset())
-                .thenComparingInt(issue -> issue.location().textRange().length());
-        for (List<IssueImpl> sameHash : issuesByHash.values()) {
+                .comparingInt((IssueImpl issue) -> issue.location().lineRange().startLine().line())
+                .thenComparingInt(issue -> issue.location().lineRange().startLine().offset())
+                .thenComparingInt(issue -> issue.location().lineRange().endLine().line())
+                .thenComparingInt(issue -> issue.location().lineRange().endLine().offset());
+        issuesByHash.forEach((hash, sameHash) -> {
             sameHash.sort(byPosition);
             for (int i = 0; i < sameHash.size(); i++) {
-                IssueImpl issue = sameHash.get(i);
-                Finding finding = findings.get(issue);
-                issue.setFinding(new Finding(finding.hash(), i + 1, finding.ruleId(), finding.packageName(),
-                        finding.filePath()));
+                sameHash.get(i).setFinding(new Finding(hash, i + 1));
             }
-        }
+        });
     }
 
     /**
@@ -146,16 +144,25 @@ final class Fingerprints {
 
     private static Map<String, Document> documentsByPath(Package currentPackage) {
         Map<String, Document> documents = new HashMap<>();
+        Set<String> ambiguousPaths = new HashSet<>();
         for (ModuleId moduleId : currentPackage.moduleIds()) {
             Module module = currentPackage.module(moduleId);
-            module.documentIds().forEach(id -> addDocument(documents, module.document(id)));
-            module.testDocumentIds().forEach(id -> addDocument(documents, module.document(id)));
+            module.documentIds().forEach(id -> addDocument(documents, ambiguousPaths, module.document(id)));
+            module.testDocumentIds().forEach(id -> addDocument(documents, ambiguousPaths, module.document(id)));
         }
         return documents;
     }
 
-    private static void addDocument(Map<String, Document> documents, Document document) {
-        documents.put(ScanUtils.getReportFilePath(document), document);
+    /**
+     * Adds a document by the path its issues report. A document with no path on disk reports only its name, which
+     * documents of other modules can share, so a name held by several documents is left out instead of picking one.
+     */
+    private static void addDocument(Map<String, Document> documents, Set<String> ambiguousPaths, Document document) {
+        String path = ScanUtils.getReportFilePath(document);
+        if (!ambiguousPaths.contains(path) && documents.putIfAbsent(path, document) != null) {
+            documents.remove(path);
+            ambiguousPaths.add(path);
+        }
     }
 
     /**
@@ -170,18 +177,12 @@ final class Fingerprints {
     static String packagePath(Path root, String filePath, String fallback) {
         try {
             Path path = Paths.get(filePath);
-            if (path.isAbsolute()) {
-                Path normalizedPath = path.normalize();
-                if (normalizedPath.startsWith(root) && !normalizedPath.equals(root)) {
-                    StringJoiner segments = new StringJoiner("/");
-                    root.relativize(normalizedPath).forEach(segment -> segments.add(segment.toString()));
-                    return segments.toString();
-                }
-            }
+            String relativePath = path.isAbsolute() ? ScanUtils.toRelativePath(root, path) : null;
+            return relativePath == null || relativePath.isEmpty() ? fallback : relativePath;
         } catch (InvalidPathException ex) {
             // A document with no path on disk is identified by its name
+            return fallback;
         }
-        return fallback;
     }
 
     /**
@@ -200,15 +201,19 @@ final class Fingerprints {
         }
 
         /**
-         * Returns the source of a document, parsing the file when the issue is in a file the package does not hold.
+         * Returns the source of a document, parsing the file when the issue is in a file on disk that the package does
+         * not hold. Any other file is empty, as a bare name would be read from the working directory.
          */
         static SourceFile of(Document document, String filePath) {
             if (document != null) {
                 return new SourceFile(document.syntaxTree());
             }
-            String content;
+            String content = "";
             try {
-                content = Files.readString(Path.of(filePath), StandardCharsets.UTF_8);
+                Path path = Path.of(filePath);
+                if (path.isAbsolute()) {
+                    content = Files.readString(path, StandardCharsets.UTF_8);
+                }
             } catch (IOException | InvalidPathException ex) {
                 content = "";
             }

@@ -28,6 +28,8 @@ import org.wso2.ballerinalang.compiler.diagnostic.BLangDiagnosticLocation;
 
 import java.util.Map;
 
+import static io.ballerina.scan.utils.Constants.FINGERPRINT_KEY;
+
 /**
  * Represents the implementation of the {@link Issue} interface.
  *
@@ -83,7 +85,7 @@ public class IssueImpl implements Issue {
 
     @Override
     public Map<String, String> partialFingerprints() {
-        return finding == null ? Map.of() : Map.of(Fingerprints.KEY, finding.fingerprint());
+        return finding == null ? Map.of() : Map.of(FINGERPRINT_KEY, finding.fingerprint());
     }
 
     Finding finding() {
