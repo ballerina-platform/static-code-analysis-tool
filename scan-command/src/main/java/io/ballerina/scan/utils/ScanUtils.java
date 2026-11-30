@@ -81,6 +81,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -102,6 +103,7 @@ import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_SEVERITY;
 import static io.ballerina.scan.utils.Constants.GATE_TABLE;
 import static io.ballerina.scan.utils.Constants.INCLUDE_KEY;
 import static io.ballerina.scan.utils.Constants.JAR_PREDICATE;
+import static io.ballerina.scan.utils.Constants.PARTIAL_FINGERPRINTS;
 import static io.ballerina.scan.utils.Constants.PATH_ARGUMENT_SUFFIX;
 import static io.ballerina.scan.utils.Constants.PLATFORM_NAME;
 import static io.ballerina.scan.utils.Constants.PLATFORM_PATH;
@@ -128,6 +130,7 @@ import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_NAME;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_PACKAGE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_PATH;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_RELATIVE_PATH;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_FINGERPRINT;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_KIND;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_MESSAGE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_RULE_ID;
@@ -345,6 +348,7 @@ public final class ScanUtils {
                     issueAsJson.getAsJsonObject("location").addProperty("snippet", snippetText);
                 }
             }
+            addPartialFingerprints(issueAsJson, issue);
             SuppressedIssue suppressedIssue = suppressions.get(issue);
             if (suppressedIssue != null) {
                 issueAsJson.add(SUPPRESSIONS, toSuppressionsJson(suppressedIssue));
@@ -380,6 +384,15 @@ public final class ScanUtils {
         Path path = Paths.get(issue.filePath());
         String relativePath = path.isAbsolute() ? toRelativePath(root, path) : null;
         return relativePath == null || relativePath.isEmpty() ? issue.location().lineRange().fileName() : relativePath;
+    }
+
+    private static void addPartialFingerprints(JsonObject result, Issue issue) {
+        Map<String, String> fingerprints = issue.partialFingerprints();
+        if (!fingerprints.isEmpty()) {
+            JsonObject partialFingerprints = new JsonObject();
+            new TreeMap<>(fingerprints).forEach(partialFingerprints::addProperty);
+            result.add(PARTIAL_FINGERPRINTS, partialFingerprints);
+        }
     }
 
     private static JsonArray toSuppressionsJson(SuppressedIssue suppressedIssue) {
@@ -518,6 +531,7 @@ public final class ScanUtils {
             location.add("physicalLocation", physicalLocation);
             locations.add(location);
             result.add("locations", locations);
+            addPartialFingerprints(result, issueImpl);
 
             // SARIF requires the suppressions of a run's results to be all present or all absent; an empty array
             // marks a result as not suppressed
@@ -867,6 +881,8 @@ public final class ScanUtils {
                 .offset());
 
         scanReportIssue.add(SCAN_REPORT_ISSUE_TEXT_RANGE, scanReportIssueTextRange);
+        issueImpl.partialFingerprints().entrySet().stream().findFirst().ifPresent(fingerprint ->
+                scanReportIssue.addProperty(SCAN_REPORT_ISSUE_FINGERPRINT, fingerprint.getValue()));
         if (suppressedIssue != null) {
             scanReportIssue.add(SCAN_REPORT_ISSUE_SUPPRESSION, getJsonSuppression(suppressedIssue));
         }

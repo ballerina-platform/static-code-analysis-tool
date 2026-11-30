@@ -749,6 +749,8 @@ public class ScanCmd implements BLauncherCmd {
 
         List<Issue> issues = projectAnalyzer.analyze(rules.coreRules());
         issues.addAll(externalIssues);
+        // Before rule selection and suppressions, so that leaving out an issue does not renumber the others
+        Fingerprints.assign(project, issues);
 
         PackageConfig config = packageScan.config();
         RuleSelection ruleSelection = config.ruleSelection();

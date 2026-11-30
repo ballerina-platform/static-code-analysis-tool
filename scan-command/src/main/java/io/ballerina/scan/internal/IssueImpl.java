@@ -27,6 +27,7 @@ import io.ballerina.tools.text.TextDocument;
 import io.ballerina.tools.text.TextRange;
 import org.wso2.ballerinalang.compiler.diagnostic.BLangDiagnosticLocation;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -42,6 +43,8 @@ public class IssueImpl implements Issue {
     private final String filePath;
     // Transient, so the JSON results do not serialize the whole source of the file
     private final transient TextDocument textDocument;
+    // Transient, so that the JSON report writes it in its own form instead of serializing it
+    private transient Finding finding;
 
     IssueImpl(Location location,
               Rule rule,
@@ -100,5 +103,18 @@ public class IssueImpl implements Issue {
      */
     public Optional<TextDocument> textDocument() {
         return Optional.ofNullable(textDocument);
+    }
+
+    @Override
+    public Map<String, String> partialFingerprints() {
+        return finding == null ? Map.of() : Map.of(Fingerprints.KEY, finding.fingerprint());
+    }
+
+    Finding finding() {
+        return finding;
+    }
+
+    void setFinding(Finding finding) {
+        this.finding = finding;
     }
 }
