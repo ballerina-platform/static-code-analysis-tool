@@ -32,6 +32,7 @@ import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Source;
 import io.ballerina.scan.utils.ScanUtils;
+import io.ballerina.tools.diagnostics.Location;
 import io.ballerina.tools.text.LinePosition;
 import io.ballerina.tools.text.TextDocument;
 import io.ballerina.tools.text.TextDocuments;
@@ -239,6 +240,61 @@ public class FingerprintsTest {
         // A file outside the root is identified by its name
         Assert.assertEquals(issue.finding().hash(), Fingerprints.hash("ballerina:13", scanned.packageName(),
                 "outside.bal", "string password = \"admin123\" ;"));
+    }
+
+    @Test(description = "test an issue whose file cannot be read is fingerprinted with no line tokens")
+    void testUnreadableFile() throws IOException {
+        Scanned scanned = scan(function(FLAGGED_LINE), "\"admin123\"");
+        String missingFile = temporaryDirectory.resolve("missing-" + fileCount++ + ".bal").toString();
+        // A missing file, a bare name that is not read from the working directory, and a path that is not valid
+        for (String filePath : List.of(missingFile, "main.bal", "invalid\0path.bal")) {
+            IssueImpl issue = new IssueImpl(new BLangDiagnosticLocation("other.bal", 4, 4, 0, 5), SECRET_RULE,
+                    Source.BUILT_IN, "other.bal", filePath);
+            Fingerprints.assign(scanned.project(), new ArrayList<>(List.of(issue)));
+            Assert.assertEquals(issue.finding().hash(), Fingerprints.hash("ballerina:13", scanned.packageName(),
+                    "other.bal", ""), filePath);
+        }
+    }
+
+    @Test(description = "test a file path outside the root, relative or not valid falls back to the given name")
+    void testPackagePathFallback() {
+        Path root = temporaryDirectory.toAbsolutePath().normalize();
+        Assert.assertEquals(Fingerprints.packagePath(root, root.resolve("modules").resolve("db.bal").toString(),
+                "db.bal"), "modules/db.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, root.toString(), "root.bal"), "root.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, root.resolveSibling("other.bal").toString(), "other.bal"),
+                "other.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, "main.bal", "main.bal"), "main.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, "invalid\0path.bal", "invalid.bal"), "invalid.bal");
+    }
+
+    @Test(description = "test an issue created outside the scan tool is skipped and has no fingerprint")
+    void testIssueFromElsewhere() throws IOException {
+        Scanned scanned = scan(function(FLAGGED_LINE), "\"admin123\"");
+        IssueImpl scanIssue = (IssueImpl) scanned.issues().get(0);
+        Issue otherIssue = new Issue() {
+            @Override
+            public Location location() {
+                return scanIssue.location();
+            }
+
+            @Override
+            public Rule rule() {
+                return SECRET_RULE;
+            }
+
+            @Override
+            public Source source() {
+                return Source.EXTERNAL;
+            }
+        };
+        Fingerprints.assign(scanned.project(), new ArrayList<>(List.of(otherIssue, scanIssue)));
+        Assert.assertTrue(otherIssue.partialFingerprints().isEmpty());
+        Assert.assertEquals(scanIssue.finding().occurrence(), 1);
+        // An issue that was never fingerprinted, as in a language server scan
+        IssueImpl unassigned = new IssueImpl(scanIssue.location(), SECRET_RULE, Source.BUILT_IN, "main.bal",
+                scanIssue.filePath());
+        Assert.assertTrue(unassigned.partialFingerprints().isEmpty());
     }
 
     @Test(description = "test the path of a file in a module of a package is its path from the package root")
