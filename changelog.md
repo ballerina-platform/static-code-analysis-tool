@@ -4,6 +4,12 @@ All notable changes to the Ballerina scan tool are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release states the Ballerina distribution it is built against. Releases for older distributions are maintained on the `support/*` branches, which keep their own changelog.
 
+## [Unreleased]
+
+### Changed
+
+- `tool-scan/resources/rule-info.json`, which the `tool_scan` bala packs, lists every published rule in a platform-neutral format instead of the SonarQube format: the fields of each rule's `rules.json` entry, its code examples, a lifecycle with the distribution, scan tool and library versions that added, deprecated or removed it, and a `sonar` extension for the SonarQube values that cannot be derived. It covers the core rules and the rules of the `ballerina` libraries, and Ballerina Central will serve it to tools such as the SonarQube plugin. The format is documented in [Rule info](docs/static-code-analysis-tool/RuleInfo.md). A test checks the file and that its core rules match the scan tool, and a workflow fails a pull request that deletes a rule from it.
+
 ## [0.14.0] - 2026-11-17
 
 Built against Ballerina 2201.13.2.
