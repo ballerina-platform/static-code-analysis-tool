@@ -18,6 +18,10 @@
 
 package io.ballerina.scan.internal;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.ballerina.projects.Document;
 import io.ballerina.projects.Module;
 import io.ballerina.projects.Project;
@@ -27,6 +31,8 @@ import io.ballerina.scan.Issue;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Source;
+import io.ballerina.scan.utils.ScanUtils;
+import io.ballerina.tools.diagnostics.Location;
 import io.ballerina.tools.text.LinePosition;
 import io.ballerina.tools.text.TextDocument;
 import io.ballerina.tools.text.TextDocuments;
@@ -48,6 +54,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
 
 /**
  * Tests for the {@code ballerinaScanHash/v1} fingerprint of an issue.
@@ -75,11 +83,9 @@ public class FingerprintsTest {
     void testHashInputs() throws IOException {
         Scanned scanned = scan(function(FLAGGED_LINE), "\"admin123\"");
         Finding finding = scanned.finding(0);
-        Assert.assertEquals(finding.hash(), Fingerprints.hash("ballerina:13", scanned.packageName(),
-                finding.filePath(), "string password = \"admin123\" ;"));
+        Assert.assertEquals(finding.hash(), Fingerprints.hash("ballerina:13", scanned.packageName(), "main.bal",
+                "string password = \"admin123\" ;"));
         Assert.assertEquals(finding.occurrence(), 1);
-        Assert.assertEquals(finding.ruleId(), "ballerina:13");
-        Assert.assertEquals(finding.filePath(), scanned.fileName());
         Assert.assertEquals(scanned.issues().get(0).partialFingerprints(),
                 Map.of("ballerinaScanHash/v1", finding.hash() + ":1"));
     }
@@ -119,7 +125,7 @@ public class FingerprintsTest {
         // A CRLF checkout
         Assert.assertEquals(hash(function(FLAGGED_LINE).replace("\n", "\r\n"), "\"admin123\""), original);
         // A byte order mark
-        Assert.assertEquals(hash("﻿" + function(FLAGGED_LINE), "\"admin123\""), original);
+        Assert.assertEquals(hash("\uFEFF" + function(FLAGGED_LINE), "\"admin123\""), original);
     }
 
     @Test(description = "test changes to the flagged code change the fingerprint")
@@ -209,7 +215,7 @@ public class FingerprintsTest {
         Set<String> values = new HashSet<>();
         Set<String> hashes = new HashSet<>();
         for (Issue issue : scanned.issues()) {
-            values.add(issue.partialFingerprints().get(Fingerprints.KEY));
+            values.add(issue.partialFingerprints().get("ballerinaScanHash/v1"));
             hashes.add(((IssueImpl) issue).finding().hash());
         }
         Assert.assertEquals(values.size(), 4, values.toString());
@@ -232,9 +238,114 @@ public class FingerprintsTest {
                 SECRET_RULE, Source.BUILT_IN, "outside.bal", outside.toString());
         Fingerprints.assign(scanned.project(), new ArrayList<>(List.of(issue)));
         // A file outside the root is identified by its name
-        Assert.assertEquals(issue.finding().filePath(), "outside.bal");
         Assert.assertEquals(issue.finding().hash(), Fingerprints.hash("ballerina:13", scanned.packageName(),
                 "outside.bal", "string password = \"admin123\" ;"));
+    }
+
+    @Test(description = "test an issue whose file cannot be read is fingerprinted with no line tokens")
+    void testUnreadableFile() throws IOException {
+        Scanned scanned = scan(function(FLAGGED_LINE), "\"admin123\"");
+        String missingFile = temporaryDirectory.resolve("missing-" + fileCount++ + ".bal").toString();
+        // A missing file, a bare name that is not read from the working directory, and a path that is not valid
+        for (String filePath : List.of(missingFile, "main.bal", "invalid\0path.bal")) {
+            IssueImpl issue = new IssueImpl(new BLangDiagnosticLocation("other.bal", 4, 4, 0, 5), SECRET_RULE,
+                    Source.BUILT_IN, "other.bal", filePath);
+            Fingerprints.assign(scanned.project(), new ArrayList<>(List.of(issue)));
+            Assert.assertEquals(issue.finding().hash(), Fingerprints.hash("ballerina:13", scanned.packageName(),
+                    "other.bal", ""), filePath);
+        }
+    }
+
+    @Test(description = "test a file path outside the root, relative or not valid falls back to the given name")
+    void testPackagePathFallback() {
+        Path root = temporaryDirectory.toAbsolutePath().normalize();
+        Assert.assertEquals(Fingerprints.packagePath(root, root.resolve("modules").resolve("db.bal").toString(),
+                "db.bal"), "modules/db.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, root.toString(), "root.bal"), "root.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, root.resolveSibling("other.bal").toString(), "other.bal"),
+                "other.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, "main.bal", "main.bal"), "main.bal");
+        Assert.assertEquals(Fingerprints.packagePath(root, "invalid\0path.bal", "invalid.bal"), "invalid.bal");
+    }
+
+    @Test(description = "test an issue created outside the scan tool is skipped and has no fingerprint")
+    void testIssueFromElsewhere() throws IOException {
+        Scanned scanned = scan(function(FLAGGED_LINE), "\"admin123\"");
+        IssueImpl scanIssue = (IssueImpl) scanned.issues().get(0);
+        Issue otherIssue = new Issue() {
+            @Override
+            public Location location() {
+                return scanIssue.location();
+            }
+
+            @Override
+            public Rule rule() {
+                return SECRET_RULE;
+            }
+
+            @Override
+            public Source source() {
+                return Source.EXTERNAL;
+            }
+        };
+        Fingerprints.assign(scanned.project(), new ArrayList<>(List.of(otherIssue, scanIssue)));
+        Assert.assertTrue(otherIssue.partialFingerprints().isEmpty());
+        Assert.assertEquals(scanIssue.finding().occurrence(), 1);
+        // An issue that was never fingerprinted, as in a language server scan
+        IssueImpl unassigned = new IssueImpl(scanIssue.location(), SECRET_RULE, Source.BUILT_IN, "main.bal",
+                scanIssue.filePath());
+        Assert.assertTrue(unassigned.partialFingerprints().isEmpty());
+    }
+
+    @Test(description = "test the path of a file in a module of a package is its path from the package root")
+    void testPathInModule() throws IOException {
+        Scanned scanned = scanPackage();
+        Assert.assertEquals(scanned.packageName(), "myorg/orders");
+        Assert.assertEquals(scanned.finding(0).hash(), Fingerprints.hash("ballerina:13", "myorg/orders",
+                "modules/db/client.bal", "string password = \"admin123\" ;"));
+    }
+
+    @Test(description = "test issues with no offsets in their locations are numbered by line and column")
+    void testOccurrencesWithoutOffsets() throws IOException {
+        String line = "    int a = checkpanic getResult(); int b = checkpanic getResult();";
+        String source = function(line) + "\nfunction getResult() returns int|error => 1;\n";
+        Project project = ProjectLoader.loadProject(writeSingleFile(source, "main.bal"));
+        Document document = defaultDocument(project);
+        int length = "checkpanic getResult()".length();
+        // Reported in reverse order, with the constructor that leaves the offset and length at zero
+        List<Issue> issues = new ArrayList<>();
+        for (int column : new int[]{line.lastIndexOf("checkpanic"), line.indexOf("checkpanic")}) {
+            issues.add(new IssueImpl(new BLangDiagnosticLocation(document.name(), 1, 1, column, column + length),
+                    CHECKPANIC_RULE, Source.BUILT_IN, document.name(), ReporterImpl.reportFilePath(document)));
+        }
+        Fingerprints.assign(project, issues);
+        Scanned scanned = new Scanned(project, issues, "main.bal");
+        Assert.assertEquals(scanned.finding(0).hash(), scanned.finding(1).hash());
+        Assert.assertEquals(scanned.finding(0).occurrence(), 2);
+        Assert.assertEquals(scanned.finding(1).occurrence(), 1);
+    }
+
+    @Test(description = "test the fingerprint is written to the SARIF report and the HTML report")
+    void testFingerprintInReports() throws IOException {
+        Scanned scanned = scanPackage();
+        String fingerprint = scanned.finding(0).hash() + ":1";
+
+        JsonObject sarif = JsonParser.parseString(ScanUtils.convertIssuesToSarifString(scanned.issues(),
+                scanned.project())).getAsJsonObject();
+        JsonObject result = sarif.getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").get(0)
+                .getAsJsonObject();
+        Assert.assertEquals(result.getAsJsonObject("partialFingerprints").get("ballerinaScanHash/v1").getAsString(),
+                fingerprint);
+
+        JsonObject reportData = readScanReportData(ScanUtils.generateScanReport(scanned.issues(), scanned.project(),
+                null));
+        List<String> reportFingerprints = new ArrayList<>();
+        for (JsonElement scannedFile : reportData.getAsJsonArray("scannedFiles")) {
+            JsonArray fileIssues = scannedFile.getAsJsonObject().getAsJsonArray("issues");
+            fileIssues.forEach(issue -> reportFingerprints.add(issue.getAsJsonObject().get("fingerprint")
+                    .getAsString()));
+        }
+        Assert.assertEquals(reportFingerprints, List.of(fingerprint));
     }
 
     private static String function(String body) {
@@ -272,20 +383,60 @@ public class FingerprintsTest {
      * Writes the source to a new single file project and fingerprints an issue for each range of it.
      */
     private Scanned scan(String source, Rule rule, String fileName, List<int[]> ranges) throws IOException {
+        Project project = ProjectLoader.loadProject(writeSingleFile(source, fileName));
+        Document document = defaultDocument(project);
+        List<Issue> issues = new ArrayList<>();
+        for (int[] range : ranges) {
+            issues.add(issue(document, rule, range[0], range[1]));
+        }
+        Fingerprints.assign(project, issues);
+        // A single file is its own root, so its path is its name
+        return new Scanned(project, issues, fileName);
+    }
+
+    /**
+     * Writes a package with the flagged line in a file of its {@code db} module, and fingerprints an issue in it.
+     */
+    private Scanned scanPackage() throws IOException {
+        Path root = Files.createDirectories(temporaryDirectory.resolve("package-" + fileCount++));
+        Files.writeString(root.resolve("Ballerina.toml"), """
+                [package]
+                org = "myorg"
+                name = "orders"
+                version = "0.1.0"
+                """);
+        Files.writeString(root.resolve("main.bal"), "public function main() {\n}\n");
+        Path module = Files.createDirectories(root.resolve("modules").resolve("db"));
+        String source = function(FLAGGED_LINE);
+        Files.writeString(module.resolve("client.bal"), source);
+
+        Project project = ProjectLoader.loadProject(root);
+        Module dbModule = project.currentPackage().moduleIds().stream()
+                .map(project.currentPackage()::module)
+                .filter(candidate -> !candidate.isDefaultModule())
+                .findFirst().orElseThrow();
+        Document document = dbModule.document(dbModule.documentIds().iterator().next());
+        int start = source.indexOf("\"admin123\"");
+        List<Issue> issues = new ArrayList<>(List.of(issue(document, SECRET_RULE, start, "\"admin123\"".length())));
+        Fingerprints.assign(project, issues);
+        return new Scanned(project, issues, "modules/db/client.bal");
+    }
+
+    private Path writeSingleFile(String source, String fileName) throws IOException {
         Path directory = Files.createDirectories(temporaryDirectory.resolve("project-" + fileCount++));
         Path file = directory.resolve(fileName);
         Files.writeString(file, source, StandardCharsets.UTF_8);
-        Project project = ProjectLoader.loadProject(file);
+        return file;
+    }
+
+    private static Document defaultDocument(Project project) {
         Module module = project.currentPackage().getDefaultModule();
-        Document document = module.document(module.documentIds().iterator().next());
-        TextDocument textDocument = document.textDocument();
-        List<Issue> issues = new ArrayList<>();
-        for (int[] range : ranges) {
-            issues.add(new IssueImpl(location(textDocument, document.name(), range[0], range[1]), rule,
-                    Source.BUILT_IN, document.name(), ReporterImpl.reportFilePath(document)));
-        }
-        Fingerprints.assign(project, issues);
-        return new Scanned(project, issues);
+        return module.document(module.documentIds().iterator().next());
+    }
+
+    private static IssueImpl issue(Document document, Rule rule, int start, int length) {
+        return new IssueImpl(location(document.textDocument(), document.name(), start, length), rule, Source.BUILT_IN,
+                document.name(), ReporterImpl.reportFilePath(document));
     }
 
     private static BLangDiagnosticLocation location(TextDocument textDocument, String fileName, int start,
@@ -296,7 +447,8 @@ public class FingerprintsTest {
                 startPosition.offset(), endPosition.offset(), start, length);
     }
 
-    private record Scanned(Project project, List<Issue> issues) {
+    // The file name is the expected path of the issues' file from the package root
+    private record Scanned(Project project, List<Issue> issues, String fileName) {
         Finding finding(int index) {
             Finding finding = ((IssueImpl) issues.get(index)).finding();
             Assert.assertNotNull(finding);
@@ -305,10 +457,6 @@ public class FingerprintsTest {
 
         String packageName() {
             return Fingerprints.packageName(project);
-        }
-
-        String fileName() {
-            return finding(0).filePath();
         }
     }
 }

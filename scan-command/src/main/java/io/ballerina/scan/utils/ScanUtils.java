@@ -98,6 +98,7 @@ import static io.ballerina.scan.utils.Constants.ANALYZER_TABLE;
 import static io.ballerina.scan.utils.Constants.ANALYZER_VERSION;
 import static io.ballerina.scan.utils.Constants.CUSTOM_RULES_COMPILER_PLUGIN_VERSION_PATTERN;
 import static io.ballerina.scan.utils.Constants.EXCLUDE_KEY;
+import static io.ballerina.scan.utils.Constants.FINGERPRINT_KEY;
 import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_COUNT;
 import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_SEVERITY;
 import static io.ballerina.scan.utils.Constants.GATE_TABLE;
@@ -845,10 +846,15 @@ public final class ScanUtils {
     }
 
     /**
-     * Returns the path relative to the root with forward slashes, so the report builds the same folder tree on any
-     * OS, or null when the path is outside the root.
+     * Returns a path relative to a root, with forward slashes on every OS so that the report can split paths into
+     * folders, or null when the path is outside the root.
+     *
+     * @param root the root the path is made relative to
+     * @param path the path
+     * @return the relative path, which is empty for the root itself, or null when the path is outside the root
+     * @since 0.11.3
      */
-    private static String toRelativePath(Path root, Path path) {
+    public static String toRelativePath(Path root, Path path) {
         Path normalizedRoot = root.toAbsolutePath().normalize();
         Path normalizedPath = path.toAbsolutePath().normalize();
         if (!normalizedPath.startsWith(normalizedRoot)) {
@@ -881,8 +887,10 @@ public final class ScanUtils {
                 .offset());
 
         scanReportIssue.add(SCAN_REPORT_ISSUE_TEXT_RANGE, scanReportIssueTextRange);
-        issueImpl.partialFingerprints().entrySet().stream().findFirst().ifPresent(fingerprint ->
-                scanReportIssue.addProperty(SCAN_REPORT_ISSUE_FINGERPRINT, fingerprint.getValue()));
+        String fingerprint = issueImpl.partialFingerprints().get(FINGERPRINT_KEY);
+        if (fingerprint != null) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_FINGERPRINT, fingerprint);
+        }
         if (suppressedIssue != null) {
             scanReportIssue.add(SCAN_REPORT_ISSUE_SUPPRESSION, getJsonSuppression(suppressedIssue));
         }

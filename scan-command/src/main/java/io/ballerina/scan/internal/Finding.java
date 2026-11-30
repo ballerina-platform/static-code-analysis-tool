@@ -19,16 +19,13 @@
 package io.ballerina.scan.internal;
 
 /**
- * The identity of an issue: its fingerprint, and the inputs of the fingerprint.
+ * The fingerprint of an issue.
  *
- * @param hash        the hash of the rule ID, package, file path and flagged line
- * @param occurrence  the position of the issue among the issues of the file with the same hash, from 1
- * @param ruleId      the ID of the rule
- * @param packageName the organization and name of the package, such as {@code myorg/orders}
- * @param filePath    the path of the file relative to the package root, with {@code /} separators
+ * @param hash       the hash of the rule ID, package, file path and flagged line
+ * @param occurrence the position of the issue among the issues of the file with the same hash, from 1
  * @since 0.11.3
  */
-record Finding(String hash, int occurrence, String ruleId, String packageName, String filePath) {
+record Finding(String hash, int occurrence) {
 
     /**
      * Returns the fingerprint as written to the reports: the hash and the occurrence number.

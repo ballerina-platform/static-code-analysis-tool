@@ -51,8 +51,11 @@ public interface Issue {
 
     /**
      * Returns the partial fingerprints of the issue, keyed by a versioned name such as
-     * {@code ballerinaScanHash/v1}, as written to the {@code partialFingerprints} of a SARIF result. A fingerprint
-     * stays the same when unrelated code changes, so that a platform can track the issue across scans.
+     * {@code ballerinaScanHash/v1}, as written to the {@code partialFingerprints} of a SARIF result, so that a platform
+     * can track the issue across scans. A {@code ballerinaScanHash/v1} value is a hash followed by an occurrence
+     * number, such as {@code :1}. The hash stays the same when lines are added above the issue, the line is
+     * re-indented or a comment is added to it. The number counts the identical issues before it in the file, so it
+     * changes when such an issue is added or removed above it.
      *
      * @return an unmodifiable map of the partial fingerprints, which is empty when none was computed
      * @since 0.11.3

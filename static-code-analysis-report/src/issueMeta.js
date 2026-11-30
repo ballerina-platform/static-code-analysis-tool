@@ -196,10 +196,18 @@ export const matchesStatus = (issue, status) =>
 
 const intersects = (selected, values) => selected.length === 0 || values.some((value) => selected.includes(value));
 
+// A fingerprint is matched from its start, and only by a term this long, so that a short term such as a rule
+// number does not match the digits of unrelated hashes.
+const MIN_FINGERPRINT_SEARCH_LENGTH = 8;
+
+const matchesFingerprint = (issue, term) =>
+    term.length >= MIN_FINGERPRINT_SEARCH_LENGTH && (getFingerprint(issue) ?? "").toLowerCase().startsWith(term);
+
 export const matchesSearch = (issue, term) => {
     if (!term) {
         return true;
     }
+    const needle = term.toLowerCase();
     const haystack = [
         issue.ruleID,
         getRuleName(issue),
@@ -209,9 +217,8 @@ export const matchesSearch = (issue, term) => {
         ...getCweList(issue).map(cweLabel),
         ...getOwaspEntries(issue).flatMap(({ code, title }) => [code, title]),
         getJustification(issue),
-        getFingerprint(issue),
     ].filter(Boolean).join(" ").toLowerCase();
-    return haystack.includes(term.toLowerCase());
+    return haystack.includes(needle) || matchesFingerprint(issue, needle);
 };
 
 export const matchesFilters = (issue, filters) =>
