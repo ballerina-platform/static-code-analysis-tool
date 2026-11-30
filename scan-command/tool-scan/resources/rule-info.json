@@ -935,7 +935,7 @@
             {
               "language": "ballerina",
               "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptData(string data) returns [byte[], byte[16]]|error {\n    byte[16] initialVector = [];\n    foreach int i in 0...15 {\n        initialVector[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];\n    byte[] dataBytes = data.toBytes();\n    byte[] encryptedData = check crypto:encryptAesGcm(dataBytes, key, initialVector);\n    return [encryptedData, initialVector];\n}\n",
-              "explanation": "This compliant approach generates a cryptographically secure random initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later."
+              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-GCM, an IV must never be reused with the same key. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929))."
             }
           ]
         },
@@ -950,7 +950,8 @@
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message) returns [byte[], byte[16]]|error {\n    // Generate unique nonce for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n"
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message) returns [byte[], byte[16]]|error {\n    // Generate a new IV for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n",
+              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-CBC, the IV must also be unpredictable. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929))."
             }
           ]
         }
