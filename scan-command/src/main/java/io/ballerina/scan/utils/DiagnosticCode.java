@@ -80,6 +80,8 @@ public enum DiagnosticCode {
     UNKNOWN_CONFIG_ENTRY("STATIC_ANALYSIS_ERROR_054", "unknown.config.entry"),
     INVALID_PLATFORM_LIST("STATIC_ANALYSIS_ERROR_055", "invalid.platform.list"),
     PLATFORM_PATH_MISSING("STATIC_ANALYSIS_ERROR_056", "platform.path.missing"),
+    MISSING_CONFIG_KEY("STATIC_ANALYSIS_ERROR_059", "missing.config.key"),
+    ANALYZER_NOT_RESOLVED("STATIC_ANALYSIS_ERROR_060", "analyzer.not.resolved"),
     MISSING_OPTION_VALUE("STATIC_ANALYSIS_ERROR_061", "missing.option.value"),
     NUMBER_TOO_LARGE("STATIC_ANALYSIS_ERROR_062", "number.too.large"),
     INVALID_CONFIG_STRING_VALUE("STATIC_ANALYSIS_ERROR_063", "invalid.config.string.value"),
