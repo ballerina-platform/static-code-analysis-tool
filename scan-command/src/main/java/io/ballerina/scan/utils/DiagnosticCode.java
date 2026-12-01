@@ -81,6 +81,7 @@ public enum DiagnosticCode {
     MISSING_OPTION_VALUE("STATIC_ANALYSIS_ERROR_061", "missing.option.value"),
     NUMBER_TOO_LARGE("STATIC_ANALYSIS_ERROR_062", "number.too.large"),
     INVALID_CONFIG_STRING_VALUE("STATIC_ANALYSIS_ERROR_063", "invalid.config.string.value"),
+    UNKNOWN_CONFIG_RULE("STATIC_ANALYSIS_ERROR_064", "unknown.config.rule"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
     UNKNOWN_RULE_PROVIDER("STATIC_ANALYSIS_WARNING_006", "unknown.rule.provider"),
@@ -89,7 +90,8 @@ public enum DiagnosticCode {
     IGNORED_SUPPRESSION("STATIC_ANALYSIS_WARNING_009", "ignored.suppression"),
     SETTING_OVERRIDDEN("STATIC_ANALYSIS_WARNING_010", "setting.overridden"),
     GATE_COUNT_IGNORED("STATIC_ANALYSIS_WARNING_012", "gate.count.ignored"),
-    EXCLUDE_TESTS_NOT_SUPPORTED("STATIC_ANALYSIS_WARNING_013", "exclude.tests.not.supported");
+    EXCLUDE_TESTS_NOT_SUPPORTED("STATIC_ANALYSIS_WARNING_013", "exclude.tests.not.supported"),
+    WORKSPACE_RULE_NOT_AVAILABLE("STATIC_ANALYSIS_WARNING_014", "workspace.rule.not.available");
 
     private final String diagnosticId;
     private final String messageKey;
