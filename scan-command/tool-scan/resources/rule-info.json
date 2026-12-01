@@ -8,7 +8,7 @@
       "name": "Avoid checkpanic",
       "severity": "LOW",
       "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "fullDescription": "The `checkpanic` expression causes the program to panic and terminate abruptly when the checked expression evaluates to an error, instead of allowing the error to be handled. Prefer `check` with explicit error handling so callers can recover instead of crashing.",
+      "fullDescription": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "tags": [
         "error-handling"
@@ -409,8 +409,8 @@
       "kind": "CODE_SMELL",
       "name": "This operation always evaluates to the same value",
       "severity": "LOW",
-      "description": "An operation always reduces to one of its own operands, making the operation itself redundant.",
-      "fullDescription": "This operation always reduces to the value of one of its own operands regardless of the other (e.g. `a || false`, `a && true`), making the operation itself redundant and the code harder to read.",
+      "description": "An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant.",
+      "fullDescription": "This operation always evaluates to the same value regardless of one of its operands: either to the other operand (e.g. `a || false`, `a && true`) or to a constant (e.g. `x % 1`, which is always `0`). The operation is redundant and makes the code harder to read.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-9",
       "tags": [
         "trivial"
@@ -934,7 +934,7 @@
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptData(string data, byte[16] key) returns [byte[], byte[16]]|error {\n    byte[16] initialVector = [];\n    foreach int i in 0...15 {\n        initialVector[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[] dataBytes = data.toBytes();\n    byte[] encryptedData = check crypto:encryptAesGcm(dataBytes, key, initialVector);\n    return [encryptedData, initialVector];\n}\n",
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptData(string data, byte[16] key) returns [byte[], byte[16]]|error {\n    byte[16] initialVector = [];\n    foreach int i in 0...15 {\n        initialVector[i] = <byte>(check random:createIntInRange(0, 256));\n    }\n    byte[] dataBytes = data.toBytes();\n    byte[] encryptedData = check crypto:encryptAesGcm(dataBytes, key, initialVector);\n    return [encryptedData, initialVector];\n}\n",
               "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-GCM, an IV must never be reused with the same key. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929)). The caller passes the key, which comes from a key store or a secret manager rather than the source code."
             }
           ]
@@ -950,7 +950,7 @@
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message, byte[16] key) returns [byte[], byte[16]]|error {\n    // Generate a new IV for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n",
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message, byte[16] key) returns [byte[], byte[16]]|error {\n    // Generate a new IV for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 256));\n    }\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n",
               "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-CBC, the IV must also be unpredictable. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929)). The caller passes the key, which comes from a key store or a secret manager rather than the source code."
             }
           ]
@@ -1006,14 +1006,14 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/file;\nimport ballerina/os;\n\nstring tempFolderPath = os:getEnv(\"TMP\");\ncheck file:create(tempFolderPath + \"/\" + \"myfile.txt\"); // Noncompliant\ncheck file:getAbsolutePath(tempFolderPath + \"/\" + \"myfile.txt\"); // Noncompliant\ncheck file:createTemp(\"suffix\", \"prefix\"); // Noncompliant\ncheck file:createTempDir((), \"prefix\"); // Noncompliant\n"
+              "code": "import ballerina/file;\nimport ballerina/os;\n\npublic function main() returns error? {\n    string tempFolderPath = os:getEnv(\"TMP\");\n    check file:create(tempFolderPath + \"/\" + \"myfile.txt\"); // Noncompliant\n    string absolutePath = check file:getAbsolutePath(tempFolderPath + \"/\" + \"myfile.txt\"); // Noncompliant\n    string tempFile = check file:createTemp(\"suffix\", \"prefix\"); // Noncompliant\n    string tempDirectory = check file:createTempDir((), \"prefix\"); // Noncompliant\n}\n"
             }
           ],
           "compliant": [
             {
               "description": "Use dedicated sub-folders.",
               "language": "ballerina",
-              "code": "import ballerina/file;\n\ncheck file:create(\"./myDirectory/myfile.txt\");\ncheck file:getAbsolutePath(\"./myDirectory/myfile.txt\");\n"
+              "code": "import ballerina/file;\n\npublic function main() returns error? {\n    check file:create(\"./myDirectory/myfile.txt\");\n    string absolutePath = check file:getAbsolutePath(\"./myDirectory/myfile.txt\");\n}\n"
             }
           ]
         }
@@ -1067,14 +1067,14 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function get deleteFile(string fileName) returns string|error {\n        check file:remove(targetDirectory + fileName); // Noncompliant\n        // ...\n    }\n}\n"
+              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function delete files(string fileName) returns string|error {\n        check file:remove(targetDirectory + fileName); // Noncompliant\n        return \"File deleted\";\n    }\n}\n"
             }
           ],
           "compliant": [
             {
               "description": "Conduct validation of canonical paths.",
               "language": "ballerina",
-              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function get deleteFile(string fileName) returns string|error {\n        // Retrieve the normalized absolute path of the user provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(\n            targetDirectory +\n            fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(\n            absoluteUserFilePath,\n            file:CLEAN);\n\n        // Check whether the user provided file exists\n        boolean fileExists = check file:test(\n            normalizedAbsoluteUserFilePath,\n            file:EXISTS);\n        if !fileExists {\n            return \"File does not exist!\";\n        }\n\n        // Retrieve the normalized absolute path of parent directory of the user provided file\n        string canonicalDestinationPath = check file:parentPath(\n            normalizedAbsoluteUserFilePath);\n        string normalizedCanonicalDestinationPath = check file:normalizePath(\n            canonicalDestinationPath,\n            file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(\n            targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(\n            absoluteTargetFilePath,\n            file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        boolean dirMatch = normalizedTargetDirectoryPath == normalizedCanonicalDestinationPath;\n        if !dirMatch {\n            return \"Entry is not in the target directory!\";\n        }\n\n        check file:remove(normalizedAbsoluteUserFilePath);\n        return \"File deleted\";\n    }\n}\n"
+              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function delete files(string fileName) returns string|error {\n        // Retrieve the normalized absolute path of the user provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(targetDirectory + fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(absoluteUserFilePath, file:CLEAN);\n\n        // Retrieve the normalized absolute paths of the file's parent directory and the target directory\n        string parentDirectoryPath = check file:normalizePath(\n            check file:parentPath(normalizedAbsoluteUserFilePath), file:CLEAN);\n        string targetDirectoryPath = check file:normalizePath(\n            check file:getAbsolutePath(targetDirectory), file:CLEAN);\n\n        // Reject paths outside the target directory before probing them, so the response does not reveal which files exist\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        if parentDirectoryPath != targetDirectoryPath {\n            return \"Entry is not in the target directory!\";\n        }\n\n        if !check file:test(normalizedAbsoluteUserFilePath, file:EXISTS) {\n            return \"File does not exist!\";\n        }\n\n        check file:remove(normalizedAbsoluteUserFilePath);\n        return \"File deleted\";\n    }\n}\n"
             }
           ]
         }
@@ -1129,14 +1129,14 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    resource function default deleteRequest(http:Request clientRequest, string username) returns string { // Noncompliant: all HTTP methods are allowed\n        // state of the application will be changed here\n    }\n}\n"
+              "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    resource function default deleteRequest(http:Request clientRequest, string username) returns string { // Noncompliant: all HTTP methods are allowed\n        // state of the application will be changed here\n        return \"User deleted\";\n    }\n}\n"
             }
           ],
           "compliant": [
             {
               "description": "For every resource in an application, it\u2019s crucial to explicitly define the type of the HTTP resource, ensuring that\nsafe resources are exclusively used for read-only operations.",
               "language": "ballerina",
-              "code": "import ballerina/http;\n\nservice / on endpoint {\n    resource function delete deleteRequest(http:Request clientRequest, string username) returns string {\n        // state of the application will be changed here\n    }\n}\n"
+              "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    resource function delete deleteRequest(http:Request clientRequest, string username) returns string {\n        // state of the application will be changed here\n        return \"User deleted\";\n    }\n}\n"
             }
           ]
         }
@@ -1287,7 +1287,7 @@
       "name": "HTTP request redirections should not be open to forging attacks",
       "severity": "MEDIUM",
       "description": "A redirect target is derived from user input, allowing redirection to an arbitrary site.",
-      "fullDescription": "When user-controlled input determines a redirect target, an attacker can craft a link on the trusted domain that sends victims to a site under their control, which is widely used for phishing and credential theft. Validate the target against an allow-list, or accept only relative paths.",
+      "fullDescription": "When user-controlled input determines a redirect target, an attacker can craft a link on the trusted domain that sends victims to a site under their control, which is widely used for phishing and credential theft. Map the input to a fixed set of approved destinations, or check that the resolved target has the expected origin. Accepting any target without a scheme is not enough, since a reference such as `//attacker.example` names another host.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-4",
       "tags": [
         "http",
@@ -1376,9 +1376,10 @@
           ],
           "compliant": [
             {
-              "description": "Validate and normalize the path to ensure the accessed file remains within the intended target directory.",
+              "description": "Map the user input to a fixed set of files instead of building a path from it.",
               "language": "ballerina",
-              "code": "import ballerina/file;\nimport ballerina/http;\nimport ballerina/io;\n\nservice /fileService on new http:Listener(8080) {\n    resource function get file(string fileName) returns string|error {\n        string targetDirectory = \"./resources/\";\n\n        // Retrieve the normalized absolute path of the user-provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(targetDirectory + fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(absoluteUserFilePath, file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(absoluteTargetFilePath, file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        boolean dirMatch = normalizedTargetDirectoryPath == check file:parentPath(normalizedAbsoluteUserFilePath);\n        if !dirMatch {\n            return \"Access to files outside the target directory is not allowed!\";\n        }\n\n        string content = check io:fileReadString(normalizedAbsoluteUserFilePath);\n        return content;\n    }\n}\n"
+              "code": "import ballerina/http;\nimport ballerina/io;\n\n// Files that can be served, keyed by the name a client asks for\nfinal readonly & map<string> servedFiles = {\n    \"terms\": \"./resources/terms.txt\",\n    \"privacy\": \"./resources/privacy.txt\"\n};\n\nservice /fileService on new http:Listener(8080) {\n    resource function get file(string fileName) returns string|http:NotFound|error {\n        string? filePath = servedFiles[fileName];\n        if filePath is () {\n            return http:NOT_FOUND;\n        }\n        return io:fileReadString(filePath);\n    }\n}\n",
+              "explanation": "Checking that the normalized path stays in the target directory is not enough on its own: `file:normalizePath` does not resolve symbolic links, so a link in that directory can still point to a file outside it. Keep the served files in a directory that untrusted users cannot write to."
             }
           ]
         }
@@ -2295,14 +2296,14 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/email;\n\npublic function main() returns error? {\n    email:PopClient _ = check new (\"pop.example.com\", \"user@example.com\", \"pass123\", clientConfig = {\n        port: 465,\n        secureSocket: {\n            cert: \"path/to/certfile.crt\",\n            protocol: {\n                name: email:TLS,\n                versions: [\"TLSv1.2\", \"TLSv1.1\"]\n            },\n            ciphers: [\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\"],\n            verifyHostName: false // Noncompliant\n        }\n    });\n}\n"
+              "code": "import ballerina/email;\n\npublic function main() returns error? {\n    email:PopClient _ = check new (\"pop.example.com\", \"user@example.com\", \"pass123\", clientConfig = {\n        port: 995,\n        secureSocket: {\n            cert: \"path/to/certfile.crt\",\n            protocol: {\n                name: email:TLS,\n                versions: [\"TLSv1.2\", \"TLSv1.1\"]\n            },\n            ciphers: [\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\"],\n            verifyHostName: false // Noncompliant\n        }\n    });\n}\n"
             }
           ],
           "compliant": [
             {
               "description": "Enable hostname verification to ensure the server's certificate matches the hostname.",
               "language": "ballerina",
-              "code": "import ballerina/email;\n\npublic function main() returns error? {\n    email:PopClient _ = check new (\"pop.example.com\", \"user@example.com\", \"pass123\", clientConfig = {\n        port: 465,\n        secureSocket: {\n            cert: \"path/to/certfile.crt\",\n            protocol: {\n                name: email:TLS,\n                versions: [\"TLSv1.2\"]\n            },\n            ciphers: [\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\"],\n            verifyHostName: true\n        }\n    });\n}\n"
+              "code": "import ballerina/email;\n\npublic function main() returns error? {\n    email:PopClient _ = check new (\"pop.example.com\", \"user@example.com\", \"pass123\", clientConfig = {\n        port: 995,\n        secureSocket: {\n            cert: \"path/to/certfile.crt\",\n            protocol: {\n                name: email:TLS,\n                versions: [\"TLSv1.2\"]\n            },\n            ciphers: [\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\"],\n            verifyHostName: true\n        }\n    });\n}\n"
             }
           ]
         }
