@@ -1,331 +1,2514 @@
-[
-  {
-    "title": "Avoid checkpanic",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+{
+  "schemaVersion": "1.0",
+  "rules": [
+    {
+      "key": "ballerina:1",
+      "id": 1,
+      "kind": "CODE_SMELL",
+      "name": "Avoid checkpanic",
+      "severity": "LOW",
+      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
+      "fullDescription": "The `checkpanic` expression causes the program to panic and terminate abruptly when the checked expression evaluates to an error, instead of allowing the error to be handled. Prefer `check` with explicit error handling so callers can recover instead of crashing.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
+      "tags": [
+        "error-handling"
+      ],
+      "standards": {
+        "cwe": [
+          248,
+          636
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              10
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Check and handle the error explicitly.",
+              "language": "ballerina",
+              "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+            },
+            {
+              "description": "Make use of the `check` keyword, which immediately returns the error or transfers control to an `on-fail` block, in\ncontrast to `checkpanic` and panicking if an expression or action evaluates to an error.",
+              "language": "ballerina",
+              "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.10.2",
+          "scanTool": "0.5.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "\"checkpanic\" should not be used",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "error-handling"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:1",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Unused function parameter",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:2",
+      "id": 2,
+      "kind": "CODE_SMELL",
+      "name": "Unused function parameter",
+      "severity": "LOW",
+      "description": "A function parameter is declared but never used within the function body.",
+      "fullDescription": "A function parameter that is declared but never referenced in the function body adds noise, misleads readers about the function's behavior, and may indicate incomplete implementation or a leftover from refactoring. A parameter is not reported when the signature is fixed elsewhere: by an external function, by an object type included with `*T`, by the type of a service declaration or object constructor, or by the function type expected where an anonymous function is used, such as the type of the parameter it is passed to, of the variable, field or default value it initializes, of a type cast, or of the list or mapping it is written in.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-2",
+      "tags": [
+        "unused"
+      ],
+      "standards": {
+        "cwe": [
+          561
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/io;\n\nfunction name(int a, int b) { // Noncompliant: \"b\" is never used\n   io:println(a);\n}\n\npublic function main() {\n   name(1, 2);\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Remove unused function parameters to improve code clarity and maintainability. If the parameter is intended for future\nuse or completeness, consider documenting it or refactoring the function to use it.",
+              "language": "ballerina",
+              "code": "import ballerina/io;\n\nfunction name(int a) {\n   io:println(a);\n}\n\npublic function main() {\n   name(1);\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.10.2",
+          "scanTool": "0.5.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Unused function parameters should be removed",
+          "cleanCodeAttribute": "CLEAR",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "unused"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:2",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Non isolated public function",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:3",
+      "id": 3,
+      "kind": "CODE_SMELL",
+      "name": "Non isolated public function",
+      "severity": "LOW",
+      "description": "A public function is not marked `isolated`, so it cannot be safely called from concurrently executing code.",
+      "fullDescription": "A public function that is not marked `isolated` cannot be safely invoked from concurrently executing isolated code or workers without the compiler being able to prove the absence of data races, limiting how the function can be reused in concurrent contexts. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-3",
+      "tags": [
+        "concurrency"
+      ],
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public function helperFunction() { // Noncompliant\n   // isolated code\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Mark public functions as isolated to ensure the function can be called concurrently.",
+              "language": "ballerina",
+              "code": "public isolated function helperFunction() {\n   // isolated code\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Public functions should be \"isolated\"",
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "concurrency"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:3",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Non isolated public method",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:4",
+      "id": 4,
+      "kind": "CODE_SMELL",
+      "name": "Non isolated public method",
+      "severity": "LOW",
+      "description": "A public method is not marked `isolated`, so it cannot be safely called from concurrently executing code.",
+      "fullDescription": "A public object method that is not marked `isolated` cannot be safely invoked from concurrently executing isolated code or workers without the compiler being able to prove the absence of data races, limiting how the method can be reused in concurrent contexts. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-4",
+      "tags": [
+        "concurrency"
+      ],
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "class EvenNumber {\n    int i = 1;\n\n    public function generate() returns int { // Noncompliant\n        return self.i * 2;\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Mark public methods as isolated to ensure the method can be called concurrently.",
+              "language": "ballerina",
+              "code": "class EvenNumber {\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Public methods should be \"isolated\"",
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "concurrency"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:4",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Non isolated public class",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:5",
+      "id": 5,
+      "kind": "CODE_SMELL",
+      "name": "Non isolated public class",
+      "severity": "LOW",
+      "description": "A public class is not marked isolated, so its instances cannot be safely shared across concurrently executing code.",
+      "fullDescription": "A public class that is not marked `isolated` limits how safely its instances can be shared and accessed across concurrently executing isolated code or workers. A `readonly` class is not reported, as its instances are immutable and can be shared without a lock. A public `service class` is reported, unlike a `service object` type for `ballerina:6`: it holds the state that the requests of a listener share, and the listener calls its methods concurrently only when it is `isolated`. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-5",
+      "tags": [
+        "concurrency"
+      ],
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public class EvenNumber { // Noncompliant\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Mark public classes as isolated to ensure the class can be used in a concurrent environment.",
+              "language": "ballerina",
+              "code": "public isolated class EvenNumber {\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Public classes should be \"isolated\"",
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "concurrency"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:5",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Non isolated public object",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:6",
+      "id": 6,
+      "kind": "CODE_SMELL",
+      "name": "Non isolated public object",
+      "severity": "LOW",
+      "description": "A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code.",
+      "fullDescription": "A public object constructor/type that is not marked `isolated` limits how safely its instances can be shared and accessed across concurrently executing isolated code or workers. A public `service object` type is not reported: it is the contract a listener accepts, user code does not share its values, and marking it `isolated` would require every service that implements it to be isolated. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-6",
+      "tags": [
+        "concurrency"
+      ],
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public type Hashable object { // Noncompliant\n    function hash() returns int;\n};\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Mark public objects as isolated to ensure the object can be used in a concurrent environment.",
+              "language": "ballerina",
+              "code": "public type Hashable isolated object {\n    function hash() returns int;\n};\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Public objects should be \"isolated\"",
+          "cleanCodeAttribute": "CONVENTIONAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "concurrency"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:6",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "This operation always evaluates to true",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:7",
+      "id": 7,
+      "kind": "CODE_SMELL",
+      "name": "This operation always evaluates to true",
+      "severity": "LOW",
+      "description": "An operation always evaluates to `true` regardless of its operands' runtime values.",
+      "fullDescription": "This operation always evaluates to `true` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`float:Infinity`, or short-circuiting with a literal `true`/`false`). This is usually unintended and indicates dead logic or a mistake in the condition.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-7",
+      "tags": [
+        "trivial"
+      ],
+      "standards": {
+        "cwe": [
+          571
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= int:MAX_VALUE; // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Compare against a value that can change the result, or remove the condition.",
+              "language": "ballerina",
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= 10;\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Conditions should not always evaluate to \"true\"",
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "trivial"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:7",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "This operation always evaluates to false",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:8",
+      "id": 8,
+      "kind": "CODE_SMELL",
+      "name": "This operation always evaluates to false",
+      "severity": "LOW",
+      "description": "An operation always evaluates to `false` regardless of its operands' runtime values.",
+      "fullDescription": "This operation always evaluates to `false` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`int:MIN_VALUE`/`float:Infinity`). This is usually unintended and indicates dead logic or a mistake in the condition.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-8",
+      "tags": [
+        "trivial"
+      ],
+      "standards": {
+        "cwe": [
+          570
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a < int:MIN_VALUE; // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Compare against a value that can change the result, or remove the condition.",
+              "language": "ballerina",
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a < 0;\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Conditions should not always evaluate to \"false\"",
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "trivial"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:8",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "This operation always evaluates to the same value",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:9",
+      "id": 9,
+      "kind": "CODE_SMELL",
+      "name": "This operation always evaluates to the same value",
+      "severity": "LOW",
+      "description": "An operation always reduces to one of its own operands, making the operation itself redundant.",
+      "fullDescription": "This operation always reduces to the value of one of its own operands regardless of the other (e.g. `a || false`, `a && true`), making the operation itself redundant and the code harder to read.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-9",
+      "tags": [
+        "trivial"
+      ],
+      "standards": {
+        "cwe": [
+          1164
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public function main() {\n   int x = 10;\n   int a = x % 1; // Noncompliant: always evaluates to zero\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Use an operand that makes the result depend on the input.",
+              "language": "ballerina",
+              "code": "public function main() {\n   int x = 10;\n   int a = x % 3;\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Operations should not always evaluate to the same value",
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "trivial"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:9",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "This variable is assigned to itself",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:10",
+      "id": 10,
+      "kind": "CODE_SMELL",
+      "name": "This variable is assigned to itself",
+      "severity": "LOW",
+      "description": "A variable is assigned to itself, which has no effect and usually signals a mistake.",
+      "fullDescription": "Assigning a variable to itself has no effect and is usually a mistake, such as a typo where a different variable or field was intended on one side of the assignment.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-10",
+      "tags": [
+        "trivial"
+      ],
+      "standards": {
+        "cwe": [
+          1164
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "public function main() {\n   int x = 5;\n   x = x; // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Assign the intended value, or remove the assignment.",
+              "language": "ballerina",
+              "code": "public function main() {\n   int x = 5;\n   int y = 10;\n   x = y;\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Variables should not be assigned to themselves",
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "trivial"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:10",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Unused class private fields",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:11",
+      "id": 11,
+      "kind": "CODE_SMELL",
+      "name": "Unused class private fields",
+      "severity": "LOW",
+      "description": "A private class field is declared but never used.",
+      "fullDescription": "A private class field that is never read or written outside of its own declaration serves no purpose and should be removed, as it adds maintenance overhead without contributing to the class's behavior.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-11",
+      "tags": [
+        "unused"
+      ],
+      "standards": {
+        "cwe": [
+          561
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "class A {\n  private int[] a = [];\n  private int[] b = []; // Noncompliant: \"b\" is never used\n\n  function foo() {\n    self.a = [2];\n  }\n}\n\npublic function main() {\n  A a = new A();\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Remove the unused private fields/methods. If the field/method is intended for future use or completeness, consider\ndocumenting, refactoring the class to use it, or introducing it when ready to implement the rest.",
+              "language": "ballerina",
+              "code": "class A {\n  private int[] a = [];\n\n  function foo() {\n      self.a = [2];\n  }\n}\n\npublic function main() {\n  A a = new A();\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Unused private class fields should be removed",
+          "cleanCodeAttribute": "CLEAR",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "unused"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:11",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Invalid range expression",
-    "type": "CODE_SMELL",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:12",
+      "id": 12,
+      "kind": "CODE_SMELL",
+      "name": "Invalid range expression",
+      "severity": "LOW",
+      "description": "A range expression's bounds never produce any elements, making it dead code.",
+      "fullDescription": "A range expression whose lower bound is greater than its upper bound, or for the exclusive `..<` operator, greater than or equal to it, never produces any elements, so any loop or operation over it is dead code.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-12",
+      "tags": [
+        "pitfall"
+      ],
+      "standards": {
+        "cwe": [
+          561
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/io;\n\npublic function main() {\n   foreach int i in 9...0 { // Noncompliant\n       io:println(i);\n   }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Ensure the range expression counter moves in the correct direction according to the desired iteration. Use the correct\nrange or adjust the range expression logic to achieve the intended behavior.",
+              "language": "ballerina",
+              "code": "import ballerina/io;\n\npublic function main() {\n   foreach int i in 0...9 {\n       io:println(i);\n   }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.9.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Range expressions should move in the intended direction",
+          "cleanCodeAttribute": "LOGICAL",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "pitfall"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina:12",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Avoid using publicly writable directories for file operations without proper access controls",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:13",
+      "id": 13,
+      "kind": "VULNERABILITY",
+      "name": "Hard-coded secrets are security-sensitive",
+      "severity": "HIGH",
+      "description": "A secret such as a password, API key, or token is written in source code as a literal or a constant.",
+      "fullDescription": "Writing secrets such as passwords, API keys, or tokens in source code, as a literal, a constant, an expression built only from them, or the default value of a configurable variable, exposes them to anyone with access to the codebase or its version history, and makes rotating a compromised secret require a code change and redeploy. A password, passphrase, passcode, `passwd` or `pwd` is reported for any value that is not a placeholder, since a person chooses it, as is a secret whose name mentions one, such as `passwordToken`, or a value in a map of passwords. Other secrets, such as API keys, tokens, credentials and client secrets, are generated, so they are reported only for a value that looks generated: at least 8 characters, not made of words only, not a run of consecutive characters such as \"12345678\", and with at least 2.5 bits of entropy per character, about six distinct characters in eight. A run of more than 15 letters in one case, as in a base32 key, is not taken as a word, so it is checked for randomness: \"correcthorsebatterystaple\" is reported for an API key. A value such as \"true\", \"Basic \", \"No Proxy\" or \"my-secret-key\" is not reported for them. A placeholder is not reported for any secret: an empty value, one character or one repeated character, such as \"*\" or \"xxxxxxxx\", a template or variable reference, such as \"${DB_PASSWORD}\", \"{{password}}\" or \"<password>\", a value such as \"your-password-here\", or a dummy value such as \"changeme\" or \"redacted\". A password that contains a ${...} or {{...}} reference is not reported either, as its value is given elsewhere, while the rest of a key or token around such a reference is still checked.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-13",
+      "tags": [
+        "security",
+        "secrets",
+        "credentials"
+      ],
+      "standards": {
+        "cwe": [
+          798,
+          259
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "const string API_KEY = \"a1b2c3d4\"; // Noncompliant\n\npublic function main() {\n    string password = \"mySecurePassword123\"; // Noncompliant\n    string serviceUrl = \"https://admin:admin123@api.example.com\"; // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Read secrets from configurable variables so their values are supplied at deployment rather than stored in the source.",
+              "language": "ballerina",
+              "code": "configurable string password = ?;\nconfigurable string serviceUrl = ?;\n\npublic function main() {\n    connect(serviceUrl, password);\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.13.2",
+          "scanTool": "0.12.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Secrets should not be hard-coded",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "file"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/file:1",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "I/O function calls should not be vulnerable to path injection attacks",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina:14",
+      "id": 14,
+      "kind": "VULNERABILITY",
+      "name": "Non configurable secrets are security-sensitive",
+      "severity": "MEDIUM",
+      "description": "A secret is taken from a non-configurable variable that holds a fixed value.",
+      "fullDescription": "A secret taken from a non-configurable variable that holds a fixed value, such as a variable initialized with a literal and never assigned again, forces the same secret to be reused across environments and prevents it from being rotated or overridden without modifying and redeploying the code. Values computed at run time, such as the result of a function call, are not reported. A password, passphrase, passcode, `passwd` or `pwd` is reported for any value that is not a placeholder, since a person chooses it, as is a secret whose name mentions one, such as `passwordToken`, or a value in a map of passwords. Other secrets, such as API keys, tokens, credentials and client secrets, are generated, so they are reported only for a value that looks generated: at least 8 characters, not made of words only, not a run of consecutive characters such as \"12345678\", and with at least 2.5 bits of entropy per character, about six distinct characters in eight. A run of more than 15 letters in one case, as in a base32 key, is not taken as a word, so it is checked for randomness: \"correcthorsebatterystaple\" is reported for an API key. A value such as \"true\", \"Basic \", \"No Proxy\" or \"my-secret-key\" is not reported for them. A placeholder is not reported for any secret: an empty value, one character or one repeated character, such as \"*\" or \"xxxxxxxx\", a template or variable reference, such as \"${DB_PASSWORD}\", \"{{password}}\" or \"<password>\", a value such as \"your-password-here\", or a dummy value such as \"changeme\" or \"redacted\". A password that contains a ${...} or {{...}} reference is not reported either, as its value is given elsewhere, while the rest of a key or token around such a reference is still checked.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-14",
+      "tags": [
+        "security",
+        "secrets",
+        "configurable"
+      ],
+      "standards": {
+        "cwe": [
+          798
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "string defaultValue = \"password\";\n\npublic type Credential record {\n    string username;\n    string password;\n};\n\npublic function main() {\n    string password = defaultValue; // Noncompliant\n    Credential credential = {username: \"admin\", password: defaultValue}; // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Declare the secret as a configurable variable and reference it wherever the secret is needed.",
+              "language": "ballerina",
+              "code": "configurable string password = ?;\n\npublic type Credential record {\n    string username;\n    string password;\n};\n\npublic function main() {\n    Credential credential = {username: \"admin\", password};\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.13.2",
+          "scanTool": "0.12.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Secrets should be read from configurable variables",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "file",
-      "injection"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/file:2",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Avoid allowing default resource accessor",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina/crypto:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Avoid using insecure cipher modes or padding schemes",
+      "severity": "HIGH",
+      "description": "An encryption operation uses a cipher mode or padding scheme that is known to be insecure.",
+      "fullDescription": "Cipher modes such as ECB encrypt identical plaintext blocks to identical ciphertext blocks, revealing structure in the data, and padding schemes such as PKCS#1 v1.5 are open to padding oracle attacks that recover plaintext. Use an authenticated mode such as GCM, and OAEP padding for RSA.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-crypto-1",
+      "tags": [
+        "crypto",
+        "cipher"
+      ],
+      "standards": {
+        "cwe": [
+          327,
+          780
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "title": "AES Encryption",
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\nbyte[] cipherText = check crypto:encryptAesEcb(data, key); // Noncompliant\n",
+              "explanation": "For AES, the weakest mode is ECB (Electronic Codebook). Repeated blocks of data are encrypted to the same value, making them easy to identify and reducing the difficulty of recovering the original cleartext."
+            },
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\nbyte[] cipherText = check crypto:encryptAesCbc(data, key, initialVector); // Noncompliant\n",
+              "explanation": "Unauthenticated modes such as CBC (Cipher Block Chaining) may be used but are prone to attacks that manipulate the ciphertext (like padding oracle attacks). They must be used with caution and additional integrity checks."
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\nbyte[] cipherText = check crypto:encryptAesGcm(data, key, initialVector);\n",
+              "explanation": "AES-GCM (Galois/Counter Mode) provides authenticated encryption, ensuring both confidentiality and integrity of the encrypted data."
+            }
+          ]
+        },
+        {
+          "title": "RSA Encryption",
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\n// Default padding is PKCS1\nbyte[] cipherText = check crypto:encryptRsaEcb(data, publicKey); // Noncompliant\n\ncipherText = check crypto:encryptRsaEcb(data, publicKey, crypto:PKCS1); // Noncompliant\n",
+              "explanation": "For `RSA`, avoid using `PKCS1v1.5` padding as it is vulnerable to various attacks. Instead, use `OAEP` (Optimal Asymmetric Encryption Padding) which provides better security."
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\nbyte[] cipherText = check crypto:encryptRsaEcb(data, publicKey, crypto:OAEPWithSHA256AndMGF1);\n",
+              "explanation": "Use an `OAEP` padding with a SHA-2 digest, such as `OAEPWithSHA256AndMGF1`, `OAEPwithSHA384andMGF1` or `OAEPwithSHA512andMGF1`, for RSA encryption. Avoid `OAEPwithMD5andMGF1` and `OAEPWithSHA1AndMGF1`, which use weak digests."
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.9.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Encryption should use secure cipher modes and padding schemes",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "http",
-      "csrf"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/http:1",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Avoid permissive Cross-Origin Resource Sharing",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina/crypto:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Avoid using fast hashing algorithms",
+      "severity": "HIGH",
+      "description": "A password hashing function is configured with a work factor too low to resist brute-force attacks.",
+      "fullDescription": "A password hashing function such as BCrypt or Argon2 is only as strong as its cost parameters. Configured with too low a work factor, too little memory, or too few iterations, it degrades into a fast hash that an attacker who obtains the hashes can test billions of candidates against. Use a BCrypt work factor of at least 10, or Argon2id with at least 19456 KiB of memory and 2 iterations.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-crypto-2",
+      "tags": [
+        "crypto",
+        "hashing"
+      ],
+      "standards": {
+        "cwe": [
+          916,
+          327
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "title": "BCrypt Hashing",
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\nimport ballerina/io;\n\npublic function main() returns error? {\n    string password = \"mySecurePassword123\";\n    string hashedPassword = check crypto:hashBcrypt(password, 4); // Noncompliant: work factor is too low\n    io:println(\"Hashed Password: \", hashedPassword);\n}\n",
+              "explanation": "Using `BCrypt` with a work factor below 10 is insufficient and vulnerable to brute-force attacks."
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\nimport ballerina/io;\n\npublic function hashPassword() returns error? {\n    string password = \"mySecurePassword123\";\n    // Using sufficient work factor (14 or higher for better security)\n    string hashedPassword = check crypto:hashBcrypt(password, 14);\n    io:println(\"Hashed Password: \", hashedPassword);\n}\n"
+            }
+          ]
+        },
+        {
+          "title": "Argon2 Hashing",
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\nimport ballerina/io;\n\npublic function main() returns error? {\n    string password = \"mySecurePassword123\";\n    string hashedPassword = check crypto:hashArgon2(password, memory = 4096); // Noncompliant: memory configuration is too low\n    io:println(\"Hashed Password: \", hashedPassword);\n}\n",
+              "explanation": "Using `Argon2` with insufficient memory (less than 19,456 KB) makes it vulnerable to attacks."
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\nimport ballerina/io;\n\npublic function hashPassword() returns error? {\n    string password = \"mySecurePassword123\";\n    // Using recommended parameters: sufficient memory, iterations, and parallelism\n    string hashedPassword = check crypto:hashArgon2(password, iterations = 3, memory = 65536, parallelism = 4);\n    io:println(\"Hashed Password: \", hashedPassword);\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.9.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Passwords should be hashed with slow hashing algorithms",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "cors",
-      "http"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/http:2",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "I/O function calls should not be vulnerable to path injection attacks",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina/crypto:3",
+      "id": 3,
+      "kind": "VULNERABILITY",
+      "name": "Avoid hard-coded initialization vectors",
+      "severity": "HIGH",
+      "description": "An AES-CBC or AES-GCM encryption operation uses a hard-coded initialization vector.",
+      "fullDescription": "A hard-coded initialization vector is likely to be reused across encryptions with the same key. In GCM, reusing an initialization vector repeats the keystream, which can let an attacker recover plaintext by combining ciphertexts and can expose the authentication key. In CBC, a fixed initialization vector makes identical plaintext prefixes produce identical ciphertext. Generate a fresh, random initialization vector for every encryption.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-crypto-3",
+      "tags": [
+        "crypto",
+        "cipher"
+      ],
+      "standards": {
+        "cwe": [
+          323
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "title": "AES-GCM Encryption",
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\npublic function encryptData(string data, byte[16] key) returns byte[]|error {\n    byte[16] initialVector = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]; // Noncompliant\n    byte[] dataBytes = data.toBytes();\n    return crypto:encryptAesGcm(dataBytes, key, initialVector);\n}\n",
+              "explanation": "In this non-compliant example, the initialization vector is hardcoded, meaning every encryption operation uses the same IV. This completely undermines the security of AES-GCM encryption, regardless of key strength."
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptData(string data, byte[16] key) returns [byte[], byte[16]]|error {\n    byte[16] initialVector = [];\n    foreach int i in 0...15 {\n        initialVector[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[] dataBytes = data.toBytes();\n    byte[] encryptedData = check crypto:encryptAesGcm(dataBytes, key, initialVector);\n    return [encryptedData, initialVector];\n}\n",
+              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-GCM, an IV must never be reused with the same key. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929)). The caller passes the key, which comes from a key store or a secret manager rather than the source code."
+            }
+          ]
+        },
+        {
+          "title": "AES-CBC Encryption",
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\n\npublic function encryptMessage(string message, byte[16] key) returns byte[]|error {\n    byte[16] nonce = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]; // Noncompliant: static nonce\n    byte[] messageBytes = message.toBytes();\n    return crypto:encryptAesCbc(messageBytes, key, nonce);\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message, byte[16] key) returns [byte[], byte[16]]|error {\n    // Generate a new IV for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n",
+              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-CBC, the IV must also be unpredictable. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929)). The caller passes the key, which comes from a key store or a secret manager rather than the source code."
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.9.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Initialization vectors should not be hard-coded",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "io",
-      "injection"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/io:1",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Potentially-sensitive configurable variables are logged",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina/file:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Avoid using publicly writable directories for file operations without proper access controls",
+      "severity": "MEDIUM",
+      "description": "A file operation targets a publicly writable directory such as the system temporary directory.",
+      "fullDescription": "Any local user can read, replace, or remove files in a publicly writable directory, which allows information disclosure and opens the operation to symlink and race-condition attacks. Use a directory with restricted permissions, or create the file with explicit access controls.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-file-1",
+      "tags": [
+        "file",
+        "permissions"
+      ],
+      "standards": {
+        "cwe": [
+          377,
+          379
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/file;\nimport ballerina/os;\n\nstring tempFolderPath = os:getEnv(\"TMP\");\ncheck file:create(tempFolderPath + \"/\" + \"myfile.txt\"); // Noncompliant\ncheck file:getAbsolutePath(tempFolderPath + \"/\" + \"myfile.txt\"); // Noncompliant\ncheck file:createTemp(\"suffix\", \"prefix\"); // Noncompliant\ncheck file:createTempDir((), \"prefix\"); // Noncompliant\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Use dedicated sub-folders.",
+              "language": "ballerina",
+              "code": "import ballerina/file;\n\ncheck file:create(\"./myDirectory/myfile.txt\");\ncheck file:getAbsolutePath(\"./myDirectory/myfile.txt\");\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.5.0",
+          "library": "1.12.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Publicly writable directories should not be used for file operations",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "log",
-      "leak"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/log:1",
-    "scope": "All",
-    "quickfix": "unknown"
-  },
-  {
-    "title": "Avoid constructing system command arguments from user input without proper sanitization",
-    "type": "VULNERABILITY",
-    "status": "ready",
-    "remediation": {
-      "func": "Constant\/Issue",
-      "constantCost": "5min"
+    {
+      "key": "ballerina/file:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "File function calls should not be vulnerable to path injection attacks",
+      "severity": "HIGH",
+      "description": "A file path is built from user input, allowing access to files outside the intended directory.",
+      "fullDescription": "When user-controlled input is concatenated into a file path without validation, an attacker can supply traversal sequences such as `../` to read, write, or delete files outside the intended directory. Validate the input against an allow-list, or resolve the path and confirm it stays within the intended directory.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-file-2",
+      "tags": [
+        "file",
+        "injection"
+      ],
+      "standards": {
+        "cwe": [
+          22
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function get deleteFile(string fileName) returns string|error {\n        check file:remove(targetDirectory + fileName); // Noncompliant\n        // ...\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Conduct validation of canonical paths.",
+              "language": "ballerina",
+              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function get deleteFile(string fileName) returns string|error {\n        // Retrieve the normalized absolute path of the user provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(\n            targetDirectory +\n            fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(\n            absoluteUserFilePath,\n            file:CLEAN);\n\n        // Check whether the user provided file exists\n        boolean fileExists = check file:test(\n            normalizedAbsoluteUserFilePath,\n            file:EXISTS);\n        if !fileExists {\n            return \"File does not exist!\";\n        }\n\n        // Retrieve the normalized absolute path of parent directory of the user provided file\n        string canonicalDestinationPath = check file:parentPath(\n            normalizedAbsoluteUserFilePath);\n        string normalizedCanonicalDestinationPath = check file:normalizePath(\n            canonicalDestinationPath,\n            file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(\n            targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(\n            absoluteTargetFilePath,\n            file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        boolean dirMatch = normalizedTargetDirectoryPath == normalizedCanonicalDestinationPath;\n        if !dirMatch {\n            return \"Entry is not in the target directory!\";\n        }\n\n        check file:remove(normalizedAbsoluteUserFilePath);\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.5.0",
+          "library": "1.12.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "File function calls should not be vulnerable to path injection attacks",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
     },
-    "tags": [
-      "os",
-      "injection"
-    ],
-    "defaultSeverity": "Major",
-    "ruleSpecification": "N/A",
-    "sqKey": "ballerina/os:1",
-    "scope": "All",
-    "quickfix": "unknown"
-  }
-]
+    {
+      "key": "ballerina/http:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Avoid allowing default resource accessor",
+      "severity": "MEDIUM",
+      "description": "A resource is declared with the `default` accessor, so it responds to every HTTP method.",
+      "fullDescription": "A resource declared with the `default` accessor answers every HTTP method, including ones it was never meant to serve, which widens the attack surface and can expose state-changing behaviour to requests that bypass method-based protections. Declare only the accessors the resource is intended to support.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-1",
+      "tags": [
+        "http",
+        "csrf"
+      ],
+      "standards": {
+        "cwe": [
+          352,
+          749
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    resource function default deleteRequest(http:Request clientRequest, string username) returns string { // Noncompliant: all HTTP methods are allowed\n        // state of the application will be changed here\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "For every resource in an application, it\u2019s crucial to explicitly define the type of the HTTP resource, ensuring that\nsafe resources are exclusively used for read-only operations.",
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nservice / on endpoint {\n    resource function delete deleteRequest(http:Request clientRequest, string username) returns string {\n        // state of the application will be changed here\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.11.0",
+          "scanTool": "0.5.0",
+          "library": "2.13.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "HTTP resources should not use the \"default\" accessor",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/http:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Avoid permissive Cross-Origin Resource Sharing",
+      "severity": "MEDIUM",
+      "description": "A Cross-Origin Resource Sharing configuration accepts requests from any origin.",
+      "fullDescription": "Allowing any origin lets scripts on arbitrary websites read responses from the service, defeating the browser's same-origin protection for every endpoint that returns data without requiring credentials. Configure the specific origins that are trusted.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-2",
+      "tags": [
+        "http",
+        "cors"
+      ],
+      "standards": {
+        "cwe": [
+          942
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              2
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    @http:ResourceConfig {\n        cors: {\n            allowOrigins: [\"*\"] // Noncompliant\n        }\n    }\n\n    resource function get example() returns http:Response|error? {\n        // Return response\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "The resource configuration should be configured exclusively for trusted origins and specific resources.",
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    @http:ResourceConfig {\n        cors: {\n            allowOrigins: [\"trusted.example.com\"] // Compliant\n        }\n    }\n\n    resource function get example() returns http:Response|error? {\n        // Return response\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.11.0",
+          "scanTool": "0.5.0",
+          "library": "2.13.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Cross-Origin Resource Sharing policies should not be permissive",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/http:3",
+      "id": 3,
+      "kind": "VULNERABILITY",
+      "name": "Server-side requests should not be vulnerable to traversing attacks",
+      "severity": "HIGH",
+      "description": "A server-side request is sent to a URL derived from user input.",
+      "fullDescription": "When user-controlled input determines the target of a server-side request, an attacker can direct the service at internal addresses, cloud metadata endpoints, or arbitrary external hosts, using it as a proxy to reach systems that are otherwise unreachable. Validate the target against an allow-list of permitted hosts.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-3",
+      "tags": [
+        "http",
+        "ssrf"
+      ],
+      "standards": {
+        "cwe": [
+          918
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nservice /api/v1 on new http:Listener(8080) {\n    resource function get users(string id) returns http:Response|error {\n        http:Client userClient = check new (\"http://example.com\");\n        // User input is used directly in the URL\n        return userClient->/users/[id]; // Noncompliant\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nservice /api/v1 on new http:Listener(8080) {\n    resource function get users(string id) returns http:Response|error {\n        // Validate the user input\n        string validatedId = check getValidatedId(id);\n        http:Client userClient = check new (\"http://example.com\");\n        return userClient->/users/[validatedId];\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.14.7"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Server-side requests should not be vulnerable to traversing attacks",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/http:4",
+      "id": 4,
+      "kind": "VULNERABILITY",
+      "name": "HTTP request redirections should not be open to forging attacks",
+      "severity": "MEDIUM",
+      "description": "A redirect target is derived from user input, allowing redirection to an arbitrary site.",
+      "fullDescription": "When user-controlled input determines a redirect target, an attacker can craft a link on the trusted domain that sends victims to a site under their control, which is widely used for phishing and credential theft. Validate the target against an allow-list, or accept only relative paths.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-4",
+      "tags": [
+        "http",
+        "redirect"
+      ],
+      "standards": {
+        "cwe": [
+          601
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nservice /api/v1 on new http:Listener(8080) {\n    resource function get redirect(string location) returns http:TemporaryRedirect {\n        return {\n            headers: {\n                // User input is used directly in the Location header\n                \"Location\": location // Noncompliant\n            }\n        };\n    }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\n\nservice /api/v1 on new http:Listener(8080) {\n    resource function get redirect(string location) returns http:TemporaryRedirect|error {\n        // Validate the user input\n        string validatedLocation = check getValidatedLocation(location);\n        return {\n            headers: {\n                \"Location\": validatedLocation\n            }\n        };\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.14.7"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "HTTP request redirections should not be open to forging attacks",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/io:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "I/O function calls should not be vulnerable to path injection attacks",
+      "severity": "HIGH",
+      "description": "I/O function calls should not be vulnerable to path injection attacks",
+      "fullDescription": "A path passed to an I/O operation is built from user input, allowing access to unintended files. When user-controlled input is concatenated into a path passed to an I/O read or write, an attacker can supply traversal sequences such as `../` to reach files outside the intended location. Validate the input against an allow-list, or resolve the path and confirm it stays within the intended directory.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-io-1",
+      "tags": [
+        "io",
+        "injection"
+      ],
+      "standards": {
+        "cwe": [
+          22
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/http;\nimport ballerina/io;\n\nservice /fileService on new http:Listener(8080) {\n   resource function get file(string fileName) returns string|error {\n       // User input is directly concatenated into the file path\n       string filePath = \"./resources/\" + fileName;\n\n       // Reading file without validating the path\n       string content = check io:fileReadString(filePath); // Noncompliant\n       return content;\n   }\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Validate and normalize the path to ensure the accessed file remains within the intended target directory.",
+              "language": "ballerina",
+              "code": "import ballerina/file;\nimport ballerina/http;\nimport ballerina/io;\n\nservice /fileService on new http:Listener(8080) {\n    resource function get file(string fileName) returns string|error {\n        string targetDirectory = \"./resources/\";\n\n        // Retrieve the normalized absolute path of the user-provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(targetDirectory + fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(absoluteUserFilePath, file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(absoluteTargetFilePath, file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        boolean dirMatch = normalizedTargetDirectoryPath == check file:parentPath(normalizedAbsoluteUserFilePath);\n        if !dirMatch {\n            return \"Access to files outside the target directory is not allowed!\";\n        }\n\n        string content = check io:fileReadString(normalizedAbsoluteUserFilePath);\n        return content;\n    }\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.5.0",
+          "library": "1.8.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "I/O function calls should not be vulnerable to path injection attacks",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/io:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Configurable variables should not be printed to the console",
+      "severity": "HIGH",
+      "description": "Configurable variables should not be printed to the console",
+      "fullDescription": "Configurable variables carry the values supplied at deployment, which is where credentials and connection secrets live. Standard output is collected by the container runtime and forwarded to whatever log aggregator the platform uses, so printing one puts it in a durable store that far more people can read than can read the deployment configuration. Avoid printing configurable variables directly; if a value must be surfaced for diagnostics, mask or redact the sensitive parts first.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-io-2",
+      "tags": [
+        "io",
+        "logging"
+      ],
+      "standards": {
+        "cwe": [
+          532,
+          200
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              9
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/io;\n\nconfigurable string dbPassword = ?;\n\npublic function connect() {\n    io:println(dbPassword); // Noncompliant\n    io:println(string `Connecting with ${dbPassword}`); // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Print a value that identifies the configuration rather than the configuration itself, or omit the statement.",
+              "language": "ballerina",
+              "code": "import ballerina/io;\n\nconfigurable string dbPassword = ?;\n\npublic function connect() {\n    io:println(\"Connecting to the configured database\");\n}\n",
+              "explanation": "Every configurable is treated as sensitive, including one that holds no secret, so a compliant message names none of\nthem."
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "1.8.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Configurable variables should not be printed to the console",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/log:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Potentially-sensitive configurable variables are logged",
+      "severity": "MEDIUM",
+      "description": "A configurable value that may hold a secret is written to the log.",
+      "fullDescription": "Writing a configurable value that may hold a password, token, or key to the log copies that secret into log files and any downstream aggregation system, where it is retained and readable by anyone with log access. Omit the value, or redact it before logging.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-log-1",
+      "tags": [
+        "log",
+        "leak"
+      ],
+      "standards": {
+        "cwe": [
+          532
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              9
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/log;\n\nconfigurable string password = ?;\nconfigurable string user = ?;\n\npublic function main() {\n   log:printInfo(password); // Noncompliant\n   log:printError(string `Error: ${password}`); // Noncompliant\n   log:printWarn(`Error: ${password}`); // Noncompliant\n   log:printError(\"Error \" + password); // Noncompliant\n   log:printWarn(\"Warning\", password = password); // Noncompliant\n   log:printError(\"Error\", password = password, user = user); // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Avoid using configurable variables inside the logging statement.",
+              "language": "ballerina",
+              "code": "import ballerina/log;\n\nint id = 12345;\n\npublic function main() {\n   log:printInfo(\"task executed successfully.\", id = id);\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.5.0",
+          "library": "2.12.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Sensitive configurable variables should not be logged",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/log:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Avoid writing log files to world-writable directories",
+      "severity": "MEDIUM",
+      "description": "A log file is written to a directory that any local user can write to.",
+      "fullDescription": "A world-writable directory, such as /tmp, is readable by every local account and lets another user create the log file first, so the service ends up appending to a file it does not own. That other user can then read the log as it is written or replace it outright. Write logs under a directory the service owns instead.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-log-2",
+      "tags": [
+        "log",
+        "file-system"
+      ],
+      "standards": {
+        "cwe": [
+          379
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              1
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/log;\n\npublic function configureLogging() returns error? {\n    check log:setOutputFile(\"/tmp/application.log\"); // Noncompliant\n\n    log:Logger _ = check log:fromConfig({\n        destinations: [{'type: log:FILE, path: \"/var/tmp/service.log\"}] // Noncompliant\n    });\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Write logs under a directory the service owns, with permissions that exclude other accounts.",
+              "language": "ballerina",
+              "code": "import ballerina/log;\n\npublic function configureLogging() returns error? {\n    log:Logger _ = check log:fromConfig({\n        destinations: [{'type: log:FILE, path: \"./logs/service.log\"}]\n    });\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.13.0",
+          "scanTool": "0.11.0",
+          "library": "2.17.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Log files should not be written to world-writable directories",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/os:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Avoid constructing system command arguments from user input without proper sanitization",
+      "severity": "BLOCKER",
+      "description": "A system command argument is built from user input without sanitization.",
+      "fullDescription": "When user-controlled input is used to build the arguments of a system command, an attacker can inject additional arguments or shell metacharacters and run commands of their choosing with the privileges of the service. Pass arguments as a list rather than a constructed string, and validate the input against an allow-list.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-os-1",
+      "tags": [
+        "os",
+        "injection"
+      ],
+      "standards": {
+        "cwe": [
+          78,
+          88
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              5
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\nstring terminalPath = ...;\nstring input = request.getQueryParamValue(\"input\").toString();\nstring[] cmd = [..., input];\n\nos:Process result = check os:exec({ // Noncompliant\n    value: terminalPath,\n    arguments: cmd\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Use an allow-list to restrict the arguments to trusted values.",
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\nstring terminalPath = ...;\nstring input = request.getQueryParamValue(\"input\").toString();\nstring[] cmd = [..., input];\nstring[] allowed = [\"main\", \"main.bal\", \"bal\"];\n\nif allowed.some(keyword => keyword.equalsIgnoreCaseAscii(input)) {\n    os:Process result = check os:exec({\n        value: terminalPath,\n        arguments: cmd\n    });\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.5.0",
+          "library": "1.10.0"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "OS commands should not be vulnerable to argument injection attacks",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/os:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Avoid constructing environment variables from user input without proper sanitization",
+      "severity": "MEDIUM",
+      "description": "An environment variable value is built from user input without sanitization.",
+      "fullDescription": "Setting an environment variable from user-controlled input lets an attacker influence the behaviour of the current process and any child process it starts, including variables that change library loading or interpreter behaviour. Validate the input against an allow-list before using it.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-os-2",
+      "tags": [
+        "os",
+        "injection"
+      ],
+      "standards": {
+        "cwe": [
+          454,
+          15
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              2,
+              6
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\npublic function configure(string userInput) returns os:Error? {\n    check os:setEnv(\"APP_MODE\", userInput); // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Set environment variables from values the program controls. Where a caller must influence one, validate the value\nagainst the set the program expects.",
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\npublic function configure(string userInput) returns os:Error? {\n    if ![\"production\", \"staging\"].some(mode => mode == userInput) {\n        return error(\"unknown mode\");\n    }\n    check os:setEnv(\"APP_MODE\", userInput);\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "1.10.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Environment variables should not be set from user input",
+          "cleanCodeAttribute": "COMPLETE",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/os:3",
+      "id": 3,
+      "kind": "VULNERABILITY",
+      "name": "Avoid executing commands through a shell interpreter",
+      "severity": "HIGH",
+      "description": "A command is executed through a shell interpreter using a command string.",
+      "fullDescription": "Running a shell with a command string, through -c, /c, or the PowerShell equivalents, causes every argument to be re-parsed as shell syntax, so metacharacters such as ;, |, or $() are interpreted again and any value reaching the command string can run arbitrary commands with the privileges of the service. Run the executable directly and pass its arguments as separate list elements instead of building a shell command string.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-os-3",
+      "tags": [
+        "os",
+        "injection"
+      ],
+      "standards": {
+        "cwe": [
+          78
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              5
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\npublic function listFiles() returns os:Process|error {\n    return check os:exec({value: \"/bin/sh\", arguments: [\"-c\", \"ls /var/data\"]}); // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Run the executable directly and pass its arguments as separate list elements.",
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\npublic function listFiles() returns os:Process|error {\n    return check os:exec({value: \"/bin/ls\", arguments: [\"/var/data\"]});\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "1.10.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Commands should not be executed through a shell interpreter",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/os:4",
+      "id": 4,
+      "kind": "VULNERABILITY",
+      "name": "Avoid executing commands resolved through the PATH environment variable",
+      "severity": "HIGH",
+      "description": "An executable is invoked by name and resolved through the PATH environment variable.",
+      "fullDescription": "A bare executable name is resolved through PATH at run time, so the program that actually executes depends on the environment the service happens to start in. Anyone able to place a file earlier in PATH, or to set PATH itself, chooses the program that runs, with the full privileges of the service. Name the executable using an absolute path, or a path relative to a directory the service controls.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-os-4",
+      "tags": [
+        "os",
+        "untrusted-search-path"
+      ],
+      "standards": {
+        "cwe": [
+          426
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              5
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\npublic function status() returns os:Process|error {\n    return check os:exec({value: \"git\", arguments: [\"status\"]}); // Noncompliant\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Name the executable by an absolute path, or by a path relative to a directory the service controls.",
+              "language": "ballerina",
+              "code": "import ballerina/os;\n\npublic function status() returns os:Process|error {\n    return check os:exec({value: \"/usr/bin/git\", arguments: [\"status\"]});\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "1.10.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Commands should not be resolved through the \"PATH\" environment variable",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Avoid using weak cipher algorithms when signing and verifying JWTs",
+      "severity": "HIGH",
+      "description": "A JSON Web Token is signed or verified with a weak or unsuitable algorithm.",
+      "fullDescription": "Signing or verifying a JSON Web Token with a weak algorithm, or accepting one that declares `none`, allows an attacker to forge tokens and impersonate any user. Use a strong signature algorithm and reject any token whose declared algorithm is not the one the service expects.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-1",
+      "tags": [
+        "jwt",
+        "crypto"
+      ],
+      "standards": {
+        "cwe": [
+          327,
+          347
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:IssuerConfig issuerConfig = {\n    issuer: \"ballerina\",\n    expTime: 3600,\n    signatureConfig: {\n        algorithm: jwt:NONE // Noncompliant\n    }\n};\n\nstring token = check jwt:issue(issuerConfig);\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Use a strong signing algorithm like RS256, which uses RSA encryption with an SHA-256 hash function.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:IssuerConfig issuerConfig = {\n    issuer: \"ballerina\",\n    expTime: 3600,\n    signatureConfig: {\n        algorithm: jwt:RS256,\n        config: {\n            keyFile: \"private.key\"\n        }\n    }\n};\n\nstring token = check jwt:issue(issuerConfig);\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "JSON Web Tokens should be signed and verified with strong algorithms",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Avoid validating JSON Web Tokens without a signature configuration",
+      "severity": "HIGH",
+      "description": "A JSON Web Token is validated without a signature configuration, so its signature is never verified.",
+      "fullDescription": "Validating a JSON Web Token without a signature configuration means the token's signature is never cryptographically verified, so an attacker can submit a forged or tampered token with arbitrary claims and have it accepted as valid. Always provide a signature configuration, such as a certificate, a JWKS endpoint, or a trusted public key, when validating a token.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-2",
+      "tags": [
+        "jwt",
+        "authentication"
+      ],
+      "standards": {
+        "cwe": [
+          347
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, { // Noncompliant: no signature configuration\n    issuer: \"example-issuer\",\n    audience: \"ballerina\"\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Configure the signature check with the trusted certificate, a JWKS endpoint, or a trust store.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    signatureConfig: {\n        certFile: \"/path/to/public.crt\"\n    }\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "JSON Web Tokens should be validated with a signature configuration",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:3",
+      "id": 3,
+      "kind": "VULNERABILITY",
+      "name": "Avoid validating JSON Web Tokens without checking the issuer and the audience",
+      "severity": "MEDIUM",
+      "description": "A JSON Web Token is validated without checking that the issuer and the audience match what the service expects.",
+      "fullDescription": "Validating a JSON Web Token without checking its issuer and audience allows a token that was issued by a different issuer, or intended for a different service, to be accepted here. This can let a token obtained from one service be replayed against another. Always validate the issuer and the audience against the values the service expects.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-3",
+      "tags": [
+        "jwt",
+        "authentication"
+      ],
+      "standards": {
+        "cwe": [
+          287
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, { // Noncompliant: issuer and audience are not checked\n    signatureConfig: {\n        certFile: \"/path/to/public.crt\"\n    }\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Pin both the expected issuer and the audience the service is registered as.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    signatureConfig: {\n        certFile: \"/path/to/public.crt\"\n    }\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "JSON Web Token validation should check the issuer and the audience",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:4",
+      "id": 4,
+      "kind": "VULNERABILITY",
+      "name": "Avoid issuing JSON Web Tokens with a long expiry time",
+      "severity": "MEDIUM",
+      "description": "A JSON Web Token is issued with an expiry time that is longer than necessary.",
+      "fullDescription": "A JSON Web Token cannot be revoked once issued, so its expiry time is the window during which a leaked or stolen token remains usable. Issuing tokens with a long expiry time widens that window unnecessarily. Keep the expiry time as short as the use case allows, and rely on a refresh mechanism for longer sessions.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-4",
+      "tags": [
+        "jwt",
+        "session-management"
+      ],
+      "standards": {
+        "cwe": [
+          613
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\nstring token = check jwt:issue({\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    expTime: 604800, // Noncompliant\n    signatureConfig: {\n        algorithm: jwt:RS256,\n        config: {keyFile: \"/path/to/private.key\"}\n    }\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Issue short-lived tokens and let clients obtain a new one when it expires.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\nstring token = check jwt:issue({\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    expTime: 300,\n    signatureConfig: {\n        algorithm: jwt:RS256,\n        config: {keyFile: \"/path/to/private.key\"}\n    }\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "JSON Web Tokens should not be issued with a long expiry time",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:5",
+      "id": 5,
+      "kind": "VULNERABILITY",
+      "name": "Avoid validating JSON Web Tokens with a large clock skew",
+      "severity": "MEDIUM",
+      "description": "A JSON Web Token is validated with a clock skew allowance that is larger than necessary.",
+      "fullDescription": "Clock skew is applied to both ends of the expiry check, so a large clock skew allowance silently extends the effective lifetime of every token that is validated, including tokens that should already have expired. Keep the clock skew allowance small, only large enough to cover genuine clock drift between systems.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-5",
+      "tags": [
+        "jwt",
+        "session-management"
+      ],
+      "standards": {
+        "cwe": [
+          613
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    clockSkew: 3600, // Noncompliant\n    signatureConfig: {certFile: \"/path/to/public.crt\"}\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Keep the skew to what clock drift actually requires, and synchronise clocks rather than widening the window.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    clockSkew: 60,\n    signatureConfig: {certFile: \"/path/to/public.crt\"}\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "JSON Web Tokens should not be validated with a large clock skew",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:6",
+      "id": 6,
+      "kind": "VULNERABILITY",
+      "name": "Avoid disabling TLS validation on the JWKS endpoint client",
+      "severity": "HIGH",
+      "description": "TLS certificate validation is disabled on the client used to fetch signing keys from a JWKS endpoint.",
+      "fullDescription": "Disabling TLS certificate validation on the client used to fetch signing keys from a JWKS endpoint allows an attacker in a position to intercept the connection to serve their own signing keys, defeating signature verification entirely and allowing forged tokens to be accepted. Keep certificate validation enabled on the JWKS endpoint client.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-6",
+      "tags": [
+        "jwt",
+        "tls"
+      ],
+      "standards": {
+        "cwe": [
+          295,
+          296
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    signatureConfig: {\n        jwksConfig: {\n            url: \"https://idp.example.com/jwks\",\n            clientConfig: {\n                secureSocket: {disable: true} // Noncompliant\n            }\n        }\n    }\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Leave TLS validation enabled and supply the certificate the keys endpoint presents.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    signatureConfig: {\n        jwksConfig: {\n            url: \"https://idp.example.com/jwks\",\n            clientConfig: {\n                secureSocket: {cert: \"/path/to/public.crt\"}\n            }\n        }\n    }\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "TLS validation should not be disabled on JWKS endpoint clients",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/jwt:7",
+      "id": 7,
+      "kind": "VULNERABILITY",
+      "name": "Avoid decoding JSON Web Tokens without verifying them",
+      "severity": "LOW",
+      "description": "A JSON Web Token is decoded without verifying its signature, issuer, audience, or expiry.",
+      "fullDescription": "Decoding a JSON Web Token without verifying it reads its header and payload without checking the signature, issuer, audience, or expiry, so any decision made from the decoded content is a decision made on attacker-supplied data. Reading a token's header to select a verification key, for example by its `kid`, before validating is legitimate, but the decoded payload should not be trusted until the token has been validated.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-jwt-7",
+      "tags": [
+        "jwt",
+        "authentication"
+      ],
+      "standards": {
+        "cwe": [
+          347,
+          345
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\n[jwt:Header, jwt:Payload] [_, payload] = check jwt:decode(token); // Noncompliant\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Validate the token and read the claims from the validated payload.",
+              "language": "ballerina",
+              "code": "import ballerina/jwt;\n\njwt:Payload payload = check jwt:validate(token, {\n    issuer: \"example-issuer\",\n    audience: \"ballerina\",\n    signatureConfig: {certFile: \"/path/to/public.crt\"}\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.10.0",
+          "library": "2.15.2"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "JSON Web Tokens should not be decoded without being verified",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/email:1",
+      "id": 1,
+      "kind": "VULNERABILITY",
+      "name": "Avoid unverified server hostnames during SSL/TLS connections",
+      "severity": "HIGH",
+      "description": "An email client connects over TLS without verifying the server hostname.",
+      "fullDescription": "With hostname verification disabled the client accepts a certificate issued for any host, so an attacker positioned on the network can present their own valid certificate and read or alter the connection. Leave hostname verification enabled.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-email-1",
+      "tags": [
+        "email",
+        "tls"
+      ],
+      "standards": {
+        "cwe": [
+          297,
+          295
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              7
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\npublic function main() returns error? {\n    email:PopClient _ = check new (\"pop.example.com\", \"user@example.com\", \"pass123\", clientConfig = {\n        port: 465,\n        secureSocket: {\n            cert: \"path/to/certfile.crt\",\n            protocol: {\n                name: email:TLS,\n                versions: [\"TLSv1.2\", \"TLSv1.1\"]\n            },\n            ciphers: [\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\"],\n            verifyHostName: false // Noncompliant\n        }\n    });\n}\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Enable hostname verification to ensure the server's certificate matches the hostname.",
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\npublic function main() returns error? {\n    email:PopClient _ = check new (\"pop.example.com\", \"user@example.com\", \"pass123\", clientConfig = {\n        port: 465,\n        secureSocket: {\n            cert: \"path/to/certfile.crt\",\n            protocol: {\n                name: email:TLS,\n                versions: [\"TLSv1.2\"]\n            },\n            ciphers: [\"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA\"],\n            verifyHostName: true\n        }\n    });\n}\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.12.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Server hostnames should be verified during SSL/TLS connections",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/email:2",
+      "id": 2,
+      "kind": "VULNERABILITY",
+      "name": "Avoid connecting to mail servers without TLS",
+      "severity": "HIGH",
+      "description": "An email client is configured to never negotiate TLS, so mailbox credentials and messages are sent in plaintext.",
+      "fullDescription": "Setting the client's security mode to never negotiate TLS keeps the connection in plaintext for its entire lifetime, so the mailbox credentials and every message sent over it are exposed to anyone positioned on the network path. Configure the client to require TLS instead of disabling it.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-email-2",
+      "tags": [
+        "email",
+        "tls"
+      ],
+      "standards": {
+        "cwe": [
+          319
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\nemail:SmtpClient smtpClient = check new (\"smtp.example.com\", \"sender@example.com\", \"password\", clientConfig = {\n    port: 25,\n    security: email:START_TLS_NEVER // Noncompliant\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Use `SSL` for an implicitly encrypted connection, or `START_TLS_ALWAYS` where the protocol requires the upgrade form.",
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\nemail:SmtpClient smtpClient = check new (\"smtp.example.com\", \"sender@example.com\", \"password\", clientConfig = {\n    port: 587,\n    security: email:START_TLS_ALWAYS\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.14.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Mail server connections should use TLS",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/email:3",
+      "id": 3,
+      "kind": "VULNERABILITY",
+      "name": "Avoid falling back to cleartext when TLS is unavailable",
+      "severity": "MEDIUM",
+      "description": "An email client falls back to plaintext whenever the mail server does not advertise STARTTLS.",
+      "fullDescription": "Opportunistic TLS upgrades the connection only when the server advertises STARTTLS and continues in plaintext otherwise, so whether the credentials are encrypted is decided by the server's greeting. An attacker positioned on the network can strip that advertisement to force the client into plaintext with nothing to indicate a downgrade occurred. Require TLS instead of negotiating it opportunistically.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-email-3",
+      "tags": [
+        "email",
+        "tls"
+      ],
+      "standards": {
+        "cwe": [
+          757,
+          319
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\nemail:ImapClient imapClient = check new (\"imap.example.com\", \"reader@example.com\", \"password\", clientConfig = {\n    port: 143,\n    security: email:START_TLS_AUTO // Noncompliant\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Use `START_TLS_ALWAYS`, which fails the connection instead of downgrading it, or `SSL` for an implicitly encrypted\nconnection.",
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\nemail:ImapClient imapClient = check new (\"imap.example.com\", \"reader@example.com\", \"password\", clientConfig = {\n    port: 143,\n    security: email:START_TLS_ALWAYS\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.14.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Mail clients should not fall back to cleartext when TLS is unavailable",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    },
+    {
+      "key": "ballerina/email:4",
+      "id": 4,
+      "kind": "VULNERABILITY",
+      "name": "Avoid using weak TLS protocol versions",
+      "severity": "MEDIUM",
+      "description": "An email client names a withdrawn or broken TLS or SSL protocol version as an allowed protocol.",
+      "fullDescription": "TLS 1.0 and TLS 1.1 rely on MD5 and SHA-1 in the handshake and lack modern cipher suites, leaving them open to downgrade and padding-oracle attacks, and SSL 3.0 is broken outright. Naming any of them pins the connection to a protocol version a current server should refuse. Restrict the allowed protocol versions to TLS 1.2 or later.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-email-4",
+      "tags": [
+        "email",
+        "tls"
+      ],
+      "standards": {
+        "cwe": [
+          327,
+          326
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              4
+            ]
+          }
+        ]
+      },
+      "examples": [
+        {
+          "noncompliant": [
+            {
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\nemail:SmtpClient smtpClient = check new (\"smtp.example.com\", \"sender@example.com\", \"password\", clientConfig = {\n    secureSocket: {\n        cert: \"/path/to/public.crt\",\n        protocol: {\n            name: email:TLS,\n            versions: [\"TLSv1.2\", \"TLSv1.1\"] // Noncompliant\n        }\n    }\n});\n"
+            }
+          ],
+          "compliant": [
+            {
+              "description": "Name only TLS 1.2 and TLS 1.3, or leave `protocol` unset and take the runtime's defaults.",
+              "language": "ballerina",
+              "code": "import ballerina/email;\n\nemail:SmtpClient smtpClient = check new (\"smtp.example.com\", \"sender@example.com\", \"password\", clientConfig = {\n    secureSocket: {\n        cert: \"/path/to/public.crt\",\n        protocol: {\n            name: email:TLS,\n            versions: [\"TLSv1.2\", \"TLSv1.3\"]\n        }\n    }\n});\n"
+            }
+          ]
+        }
+      ],
+      "lifecycle": {
+        "added": {
+          "distribution": "2201.12.0",
+          "scanTool": "0.11.0",
+          "library": "2.14.1"
+        }
+      },
+      "extensions": {
+        "sonar": {
+          "title": "Weak TLS protocol versions should not be used",
+          "cleanCodeAttribute": "TRUSTWORTHY",
+          "remediation": {
+            "func": "Constant/Issue",
+            "constantCost": "5min"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -284,6 +284,8 @@ tasks.test {
     // Tests compile Ballerina projects against the distribution the tool is built for
     dependsOn ':unpackBallerinaDistribution'
     systemProperty 'ballerina.home', rootProject.ballerinaHome.absolutePath
+    // RuleInfoTest reads the file from the tool-scan directory, outside the test resources
+    inputs.file('tool-scan/resources/rule-info.json').withPathSensitivity(PathSensitivity.RELATIVE)
 
     useTestNG() {
         suites 'src/test/resources/testng.xml'

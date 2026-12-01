@@ -1,0 +1,35 @@
+name: Rule info
+
+on:
+  pull_request:
+    paths:
+      - 'scan-command/tool-scan/resources/rule-info.json'
+
+permissions:
+  contents: read
+
+jobs:
+  keep-rules:
+    name: Keep every published rule
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check that no rule is deleted
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RULE_INFO: scan-command/tool-scan/resources/rule-info.json
+        run: |
+          if ! git cat-file -e "$BASE_SHA:$RULE_INFO" 2>/dev/null; then
+            exit 0
+          fi
+          base_keys=$(git show "$BASE_SHA:$RULE_INFO" | jq -r 'if type == "object" then .rules[].key else .[].sqKey end' | sort)
+          head_keys=$(jq -r '.rules[].key' "$RULE_INFO" | sort)
+          deleted=$(comm -23 <(echo "$base_keys") <(echo "$head_keys") | paste -sd ' ' -)
+          if [ -n "$deleted" ]; then
+            echo "::error file=$RULE_INFO::Rules are never deleted from rule-info.json, since SonarQube servers and older scan tools still need them. Add lifecycle.removed to these rules instead: $deleted"
+            exit 1
+          fi
