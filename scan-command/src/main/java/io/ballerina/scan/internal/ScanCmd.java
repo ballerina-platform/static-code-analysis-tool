@@ -62,6 +62,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -73,10 +74,12 @@ import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_RULE_PREFIX;
 import static io.ballerina.scan.internal.ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.RUNNING_SCANS_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.SCAN_COMMAND;
@@ -97,6 +100,9 @@ public class ScanCmd implements BLauncherCmd {
     private static final String LIST_RULES_HINT = "  Run 'bal scan --list-rules' to see the available rules.";
     // The JSON report has been named both json and ballerina, and --help documents json
     private static final String JSON_FORMAT = "json";
+    // The value an option gets when it is written without one; a command-line argument cannot hold a NUL character
+    private static final String MISSING_VALUE = "\0";
+    private static final String RULE_IDS = "a comma-separated list of rule IDs";
 
     private final PrintStream outputStream;
     private final PrintStream errorStream;
@@ -109,6 +115,11 @@ public class ScanCmd implements BLauncherCmd {
     // Collects every positional argument, so that extra ones exit as a usage error instead of a launcher error
     @CommandLine.Parameters
     private List<String> targets = new ArrayList<>();
+
+    // Collects unknown options, so that they exit as a usage error instead of a launcher error. An option that takes a
+    // value has an optional arity with MISSING_VALUE as its fallback for the same reason.
+    @CommandLine.Unmatched
+    private List<String> unmatchedArgs = new ArrayList<>();
 
     @CommandLine.Spec
     private CommandLine.Model.CommandSpec spec;
@@ -123,29 +134,36 @@ public class ScanCmd implements BLauncherCmd {
             hidden = true)
     private boolean platformTriggered;
 
-    @CommandLine.Option(names = "--target-dir", description = "Target directory path")
+    @CommandLine.Option(names = "--target-dir", arity = "0..1", fallbackValue = MISSING_VALUE,
+            description = "Target directory path")
     private String targetDir;
+    // A --target-dir on the command line is resolved against the current directory. One given to the API constructor
+    // is resolved against the root of a package, and against the folder of a single file
+    private boolean targetDirFromCommandLine = true;
 
     @CommandLine.Option(names = "--scan-report", description = "Enable HTML scan report generation")
     private boolean scanReport;
 
     // Validated when the command runs, so that an invalid value exits as a usage error
-    @CommandLine.Option(names = "--format",
+    @CommandLine.Option(names = "--format", arity = "0..1", fallbackValue = MISSING_VALUE,
             description = "Specify the format of the report (json/sarif). Default is json")
     private String format = ReportFormat.BALLERINA.getFormat();
 
     @CommandLine.Option(names = "--list-rules", description = "List the rules available in the Ballerina scan tool")
     private boolean listRules;
 
-    @CommandLine.Option(names = "--include-rules", converter = StringToListConverter.class,
+    @CommandLine.Option(names = "--include-rules", arity = "0..1", fallbackValue = MISSING_VALUE,
+            converter = StringToListConverter.class,
             description = "Specify the comma separated list of rules to include specific analysis issues")
     private List<String> includeRules = new ArrayList<>();
 
-    @CommandLine.Option(names = "--exclude-rules", converter = StringToListConverter.class,
+    @CommandLine.Option(names = "--exclude-rules", arity = "0..1", fallbackValue = MISSING_VALUE,
+            converter = StringToListConverter.class,
             description = "Specify the comma separated list of rules to exclude specific analysis issues")
     private List<String> excludeRules = new ArrayList<>();
 
-    @CommandLine.Option(names = "--platforms", converter = StringToListConverter.class,
+    @CommandLine.Option(names = "--platforms", arity = "0..1", fallbackValue = MISSING_VALUE,
+            converter = StringToListConverter.class,
             description = "Specify the comma separated list of static code analysis platforms to report issues")
     private List<String> platforms = new ArrayList<>();
 
@@ -161,11 +179,11 @@ public class ScanCmd implements BLauncherCmd {
             description = "Fail the scan when a @scan:Suppress annotation names no rule")
     private boolean requireSuppressionRuleId;
 
-    @CommandLine.Option(names = FAIL_ON_SEVERITY_OPTION,
+    @CommandLine.Option(names = FAIL_ON_SEVERITY_OPTION, arity = "0..1", fallbackValue = MISSING_VALUE,
             description = "Fail the scan on issues at or above the severity (BLOCKER/HIGH/MEDIUM/LOW/INFO/NONE)")
     private String failOnSeverity;
 
-    @CommandLine.Option(names = FAIL_ON_COUNT_OPTION,
+    @CommandLine.Option(names = FAIL_ON_COUNT_OPTION, arity = "0..1", fallbackValue = MISSING_VALUE,
             description = "Fail the scan when the number of issues at or above --fail-on-severity reaches the count")
     private String failOnCount;
 
@@ -231,6 +249,7 @@ public class ScanCmd implements BLauncherCmd {
         this.helpFlag = helpFlag;
         this.platformTriggered = platformTriggered;
         this.targetDir = targetDir;
+        this.targetDirFromCommandLine = false;
         this.scanReport = scanReport;
         this.reportFormat = format == null ? ReportFormat.BALLERINA : format;
         this.format = this.reportFormat.getFormat();
@@ -359,6 +378,8 @@ public class ScanCmd implements BLauncherCmd {
      * Loads the target and scans it as a package or a single file.
      */
     private void run() {
+        // An unknown option or a missing value is a usage error even with --help, as the launcher made it before
+        failOnInvalidArguments();
         if (helpFlag) {
             StringBuilder builder = helpMessage();
             outputStream.println(builder);
@@ -378,14 +399,6 @@ public class ScanCmd implements BLauncherCmd {
      * Validates the command-line arguments, so that invalid input exits as a usage error before anything is loaded.
      */
     private void resolveOptions() {
-        if (excludeTestsOption != null && !isBoolean(excludeTestsOption) && isExcludeTestsWrittenAlone()) {
-            // picocli takes an unknown option after --exclude-tests as its value, so it is reported here instead
-            if (excludeTestsOption.startsWith("-")) {
-                throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.UNKNOWN_OPTION, excludeTestsOption));
-            }
-            targets.add(excludeTestsValuePosition(), excludeTestsOption);
-            excludeTestsOption = "true";
-        }
         if (targets.size() > 1) {
             throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.INVALID_NUMBER_OF_ARGUMENTS, targets.size(),
                     String.join(" ", targets)));
@@ -404,6 +417,15 @@ public class ScanCmd implements BLauncherCmd {
         }
         if (!platforms.isEmpty() && isStandaloneBalFile()) {
             throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.PLATFORMS_NOT_SUPPORTED));
+        }
+        if (targetDir != null && targetDirFromCommandLine) {
+            try {
+                targetDir = Paths.get(System.getProperty(ProjectConstants.USER_DIR)).resolve(targetDir)
+                        .toAbsolutePath().normalize().toString();
+            } catch (InvalidPathException ex) {
+                throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.INVALID_OPTION_VALUE, targetDir,
+                        "--target-dir", "a directory path"));
+            }
         }
         if (excludeTestsOption != null) {
             if (!isBoolean(excludeTestsOption)) {
@@ -428,8 +450,11 @@ public class ScanCmd implements BLauncherCmd {
         }
         if (failOnCount != null) {
             gateCount = ScanUtils.parseGateCount(failOnCount).orElseThrow(() -> ScanFailure.usage(
-                    DiagnosticLog.error(DiagnosticCode.INVALID_OPTION_VALUE, failOnCount, FAIL_ON_COUNT_OPTION,
-                            ScanUtils.GATE_COUNT_VALUES)));
+                    isPositiveWholeNumber(failOnCount)
+                            ? DiagnosticLog.error(DiagnosticCode.NUMBER_TOO_LARGE, failOnCount, FAIL_ON_COUNT_OPTION,
+                            Integer.MAX_VALUE)
+                            : DiagnosticLog.error(DiagnosticCode.INVALID_OPTION_VALUE, failOnCount,
+                            FAIL_ON_COUNT_OPTION, ScanUtils.GATE_COUNT_VALUES)));
         }
     }
 
@@ -454,6 +479,7 @@ public class ScanCmd implements BLauncherCmd {
         }
         PackageRules rules = loadRules(packageScan);
         failOnUnknownRuleOptions();
+        failOnUnknownTomlRules(packageScan, rules);
 
         printRunningScans();
         PackageResult result = scanPackage(packageScan, rules);
@@ -465,7 +491,7 @@ public class ScanCmd implements BLauncherCmd {
         printSummary(result.activeIssues().size(), result.suppressions().size());
         resultsPath.ifPresent(this::printResultsLocation);
         if (resultsPath.isPresent() && scanReport) {
-            printScanReportLocation(ScanUtils.generateScanReport(result.issues(), project, targetDir,
+            printScanReportLocation(ScanUtils.generateScanReport(result.issues(), project, reportDir(project),
                     result.suppressions(), packageScan.config().analyzedSources()));
         }
         // The results are saved before the platforms run, and a failed platform wins over the gate
@@ -485,6 +511,10 @@ public class ScanCmd implements BLauncherCmd {
     private PackageScan preparePackage(Project project) {
         section(Section.LOADING);
         ScanTomlFile scanTomlFile = ScanUtils.readScanTomlConfigurations(project, errorStream, listRules);
+        // A package's own file is checked in full once its analyzers are loaded, still before it is analyzed
+        if (!listRules && !isOwnScanToml(project, scanTomlFile)) {
+            failOnUnknownCoreRules(scanTomlFile, project.sourceRoot());
+        }
         PackageConfig config = resolveConfig(project, scanTomlFile);
 
         if (project.kind() == ProjectKind.SINGLE_FILE_PROJECT && !listRules) {
@@ -505,9 +535,97 @@ public class ScanCmd implements BLauncherCmd {
                 packageScan.config().analyzedSources());
         List<Rule> coreRules = CoreRule.rules();
         Map<String, List<Rule>> externalAnalyzers = projectAnalyzer.getExternalAnalyzers();
+        failOnUnresolvedAnalyzers(packageScan.project(), packageScan.scanTomlFile(),
+                projectAnalyzer.getUnresolvedAnalyzers());
         addRules(coreRules);
         externalAnalyzers.values().forEach(this::addRules);
         return new PackageRules(projectAnalyzer, coreRules, externalAnalyzers);
+    }
+
+    /**
+     * Fails with each [[analyzer]] of the Scan.toml file that could not be resolved, as a Scan.toml error at its
+     * position, since leaving it out would give a clean-looking scan without its rules.
+     */
+    private static void failOnUnresolvedAnalyzers(Project project, ScanTomlFile scanTomlFile,
+                                                  Map<ScanTomlFile.Analyzer, String> unresolvedAnalyzers) {
+        if (unresolvedAnalyzers.isEmpty()) {
+            return;
+        }
+        String displayPath = scanTomlFile.getDisplayPath(project.sourceRoot()).orElse(Constants.SCAN_FILE);
+        List<String> errors = new ArrayList<>();
+        unresolvedAnalyzers.forEach((analyzer, reason) -> {
+            String id = analyzer.org() + "/" + analyzer.name()
+                    + (analyzer.version() == null ? "" : ":" + analyzer.version())
+                    + (analyzer.repository() == null ? "" : " from the " + analyzer.repository() + " repository");
+            errors.add(DiagnosticLog.fileError(displayPath, scanTomlFile.getAnalyzerLocation(analyzer).orElseThrow(),
+                    DiagnosticLog.error(DiagnosticCode.ANALYZER_NOT_RESOLVED, id, reason.isEmpty() ? "" : ": "
+                            + reason)));
+        });
+        throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.CONFIG_FILE_HAS_ERRORS, displayPath,
+                errors.size()), errors);
+    }
+
+    /**
+     * Checks the rule IDs of the [rule] table of the Scan.toml file a package uses against the rules of the package.
+     * Its own Scan.toml must name only rules it has. A file shared with other packages, such as a remote one or a
+     * configPath outside the package, may name an analyzer that only some of them use, so a rule the package lacks is
+     * a warning.
+     */
+    private void failOnUnknownTomlRules(PackageScan packageScan, PackageRules rules) {
+        ScanTomlFile scanTomlFile = packageScan.scanTomlFile();
+        Project project = packageScan.project();
+        Set<String> packageRuleIds = ruleIds(ProjectAnalyzer.rules(rules.coreRules(), rules.externalAnalyzers()));
+        if (isOwnScanToml(project, scanTomlFile)) {
+            failOnUnknownTomlRules(scanTomlFile, project.sourceRoot(), ruleId -> !packageRuleIds.contains(ruleId), 0);
+        } else {
+            warnUnavailableRules(project, scanTomlFile, packageRuleIds);
+        }
+    }
+
+    // A Scan.toml in the folder of the package, or of a single file, rather than one it shares with other packages; a
+    // remote file is shared wherever its cached copy is
+    private static boolean isOwnScanToml(Project project, ScanTomlFile scanTomlFile) {
+        Path root = project.sourceRoot().toAbsolutePath().normalize();
+        Path packageRoot = project.kind() == ProjectKind.SINGLE_FILE_PROJECT ? root.getParent() : root;
+        return packageRoot != null && !scanTomlFile.isRemote() && scanTomlFile.getPath()
+                .map(path -> path.toAbsolutePath().normalize().startsWith(packageRoot))
+                .orElse(false);
+    }
+
+    /**
+     * Fails on a rule ID of the [rule] table of a shared Scan.toml file that is not a core rule, as every package has
+     * the same core rules. Done before the package is compiled, so that a typo does not wait for the scan.
+     */
+    private static void failOnUnknownCoreRules(ScanTomlFile scanTomlFile, Path root) {
+        Set<String> coreRuleIds = ruleIds(CoreRule.rules());
+        failOnUnknownTomlRules(scanTomlFile, root,
+                ruleId -> ruleId.startsWith(BALLERINA_RULE_PREFIX) && !coreRuleIds.contains(ruleId), 2);
+    }
+
+    /**
+     * Warns about the rules of the [rule] table of a shared Scan.toml file that a package does not provide, since they
+     * may come from an analyzer that only some of the packages use.
+     */
+    private void warnUnavailableRules(Project project, ScanTomlFile scanTomlFile, Set<String> packageRuleIds) {
+        List<String> unavailableRules = quoted(Stream.concat(scanTomlFile.getRulesToInclude().stream(),
+                        scanTomlFile.getRulesToExclude().stream())
+                .map(ScanTomlFile.RuleToFilter::id)
+                .filter(ruleId -> !packageRuleIds.contains(ruleId))
+                .distinct()
+                .toList());
+        if (unavailableRules.isEmpty()) {
+            return;
+        }
+        warn(DiagnosticLog.warning(DiagnosticCode.WORKSPACE_RULE_NOT_AVAILABLE, joinWith(unavailableRules, "and"),
+                scanTomlFile.getDisplayPath(project.sourceRoot()).orElse(Constants.SCAN_FILE),
+                unavailableRules.size(), project.currentPackage().packageOrg().value() + "/"
+                        + project.currentPackage().packageName().value()));
+    }
+
+    private static Set<String> ruleIds(List<Rule> rules) {
+        Set<String> ruleIds = new HashSet<>();
+        rules.forEach(rule -> ruleIds.add(rule.id()));
+        return ruleIds;
     }
 
     /**
@@ -698,6 +816,33 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
+     * Fails the scan with an error at each rule ID of the [rule] table of a Scan.toml file that is unknown, as an
+     * unknown rule on the command line is. The scope says what does not provide it: 0 the package, 2 the scan tool.
+     */
+    private static void failOnUnknownTomlRules(ScanTomlFile scanTomlFile, Path root, Predicate<String> isUnknown,
+                                               int scope) {
+        String displayPath = scanTomlFile.getDisplayPath(root).orElse(Constants.SCAN_FILE);
+        List<String> errors = new ArrayList<>(Stream.concat(scanTomlFile.getRulesToInclude().stream(),
+                        scanTomlFile.getRulesToExclude().stream())
+                .map(ScanTomlFile.RuleToFilter::id)
+                .filter(isUnknown)
+                .distinct()
+                .map(ruleId -> Map.entry(ruleId, scanTomlFile.getRuleLocation(ruleId).orElseThrow()))
+                .sorted(Comparator.comparing((Map.Entry<String, LineRange> rule) -> rule.getValue().startLine().line())
+                        .thenComparing(rule -> rule.getValue().startLine().offset()))
+                .map(rule -> DiagnosticLog.fileError(displayPath, rule.getValue(),
+                        DiagnosticLog.error(DiagnosticCode.UNKNOWN_CONFIG_RULE, rule.getKey(), scope)))
+                .toList());
+        if (errors.isEmpty()) {
+            return;
+        }
+        int errorCount = errors.size();
+        errors.add(LIST_RULES_HINT);
+        throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.CONFIG_FILE_HAS_ERRORS, displayPath,
+                errorCount), errors);
+    }
+
+    /**
      * Fails the scan when a rule named on the command line is not a rule of the scanned package.
      */
     private void failOnUnknownRuleOptions() {
@@ -749,6 +894,8 @@ public class ScanCmd implements BLauncherCmd {
 
         List<Issue> issues = projectAnalyzer.analyze(rules.coreRules());
         issues.addAll(externalIssues);
+        // Before rule selection and suppressions, so that leaving out an issue does not renumber the others
+        Fingerprints.assign(project, issues);
 
         PackageConfig config = packageScan.config();
         RuleSelection ruleSelection = config.ruleSelection();
@@ -777,12 +924,37 @@ public class ScanCmd implements BLauncherCmd {
         Project project = result.project();
         Map<Issue, SuppressedIssue> suppressions = result.suppressions();
         printIssues(result.activeIssues(), project);
-        if (!project.kind().equals(ProjectKind.BUILD_PROJECT)) {
+        if (project.kind() != ProjectKind.BUILD_PROJECT && project.kind() != ProjectKind.SINGLE_FILE_PROJECT) {
             return Optional.empty();
         }
+        // Through the API, such as an analyzer's test runner, a single file is saved only to a given directory, so
+        // that a test suite does not write report/ into its working directory
+        if (project.kind() == ProjectKind.SINGLE_FILE_PROJECT && targetDir == null && !targetDirFromCommandLine) {
+            return Optional.empty();
+        }
+        String reportDir = reportDir(project);
         return Optional.of(ReportFormat.SARIF.equals(reportFormat)
-                ? ScanUtils.saveSarifToDirectory(result.issues(), project, targetDir, suppressions)
-                : ScanUtils.saveToDirectory(result.issues(), project, targetDir, suppressions));
+                ? ScanUtils.saveSarifToDirectory(result.issues(), project, reportDir, suppressions)
+                : ScanUtils.saveToDirectory(result.issues(), project, reportDir, suppressions));
+    }
+
+    /**
+     * Returns the directory the results of a package or a single file are saved in, or null for the target directory
+     * of the package.
+     */
+    private String reportDir(Project project) {
+        if (project.kind() == ProjectKind.SINGLE_FILE_PROJECT) {
+            if (targetDir == null) {
+                // A single file has only a temporary target directory, so it is saved where the scan runs, as bal
+                // build saves the executable of a single file
+                return Paths.get(System.getProperty(ProjectConstants.USER_DIR)).toAbsolutePath().normalize()
+                        .toString();
+            }
+            // The root of a single file project is the file, so a relative directory from the API is resolved against
+            // the folder of the file
+            return project.sourceRoot().toAbsolutePath().normalize().resolveSibling(targetDir).normalize().toString();
+        }
+        return targetDir;
     }
 
     /**
@@ -872,14 +1044,6 @@ public class ScanCmd implements BLauncherCmd {
      * Warns about each option that has no effect on a single Ballerina file.
      */
     private void printUnsupportedSingleFileFlagWarnings() {
-        if (targetDir != null) {
-            warn(DiagnosticLog.warning(DiagnosticCode.REPORT_NOT_SUPPORTED));
-        }
-
-        if (scanReport) {
-            warn(DiagnosticLog.warning(DiagnosticCode.SCAN_REPORT_NOT_SUPPORTED));
-        }
-
         if (Boolean.TRUE.equals(excludeTests)) {
             warn(DiagnosticLog.warning(DiagnosticCode.EXCLUDE_TESTS_NOT_SUPPORTED));
         }
@@ -1093,6 +1257,107 @@ public class ScanCmd implements BLauncherCmd {
         return optionSpec != null && optionSpec.arity().max > 0;
     }
 
+    /**
+     * Fails on the arguments picocli could not give to an option: an unknown option, or an option without its value.
+     */
+    private void failOnInvalidArguments() {
+        if (excludeTestsOption != null && !isBoolean(excludeTestsOption) && isExcludeTestsWrittenAlone()) {
+            // picocli takes an unknown option after --exclude-tests as its value, so it is reported here instead
+            if (excludeTestsOption.length() > 1 && excludeTestsOption.startsWith("-")) {
+                unmatchedArgs.add(excludeTestsOption);
+            } else {
+                targets.add(excludeTestsValuePosition(), excludeTestsOption);
+            }
+            excludeTestsOption = "true";
+        }
+        failOnUnknownOptions();
+        failOnMissingValues();
+    }
+
+    /**
+     * Fails on the options the command does not have, in the order they were written. picocli gives an unknown option
+     * that starts with a single dash, such as {@code -x}, as a target, so a target that looks like an option is one
+     * unless it was written after {@code --}. The targets after {@code --} are the last ones, so they are matched from
+     * the end.
+     */
+    private void failOnUnknownOptions() {
+        List<String> args = originalArgs();
+        int endOfOptions = args.indexOf("--");
+        int pathCount = endOfOptions < 0 ? 0 : args.size() - endOfOptions - 1;
+        List<String> unknownOptions = new ArrayList<>(unmatchedArgs);
+        for (int i = 0; i < targets.size() - pathCount; i++) {
+            String target = targets.get(i);
+            if (target.length() > 1 && target.startsWith("-")) {
+                unknownOptions.add(target);
+            }
+        }
+        unknownOptions.addAll(unknownOptionsTakenAsValues(args, endOfOptions < 0 ? args.size() : endOfOptions));
+        if (!unknownOptions.isEmpty()) {
+            List<String> inOrder = unknownOptions.stream().distinct()
+                    .sorted(Comparator.comparingInt(option -> writtenAt(args, option)))
+                    .toList();
+            throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.UNKNOWN_OPTION,
+                    joinWith(quoted(inOrder), "and"), inOrder.size()));
+        }
+    }
+
+    /**
+     * Returns the unknown long options written right after an option that takes a value, which picocli gives to that
+     * option as its value, such as {@code --bogus} in {@code --target-dir --bogus}. A value that starts with a single
+     * dash, such as {@code -1}, stays a value, and one written with {@code =} is always a value.
+     */
+    private List<String> unknownOptionsTakenAsValues(List<String> args, int endOfOptions) {
+        List<String> unknownOptions = new ArrayList<>();
+        for (int i = 0; i < endOfOptions - 1; i++) {
+            CommandLine.Model.OptionSpec option = spec.findOption(args.get(i));
+            String next = args.get(i + 1);
+            if (option != null && option.arity().max() > 0 && !EXCLUDE_TESTS_OPTION.equals(args.get(i))
+                    && next.startsWith("--") && spec.findOption(next.split("=", 2)[0]) == null) {
+                unknownOptions.add(next);
+            }
+        }
+        return unknownOptions;
+    }
+
+    private static int writtenAt(List<String> args, String argument) {
+        int index = args.indexOf(argument);
+        return index < 0 ? Integer.MAX_VALUE : index;
+    }
+
+    /**
+     * Fails on the first option written without its value.
+     */
+    private void failOnMissingValues() {
+        Map<String, String> missing = new LinkedHashMap<>();
+        addIfMissing(missing, MISSING_VALUE.equals(targetDir), "--target-dir", "a directory path");
+        addIfMissing(missing, MISSING_VALUE.equals(format), "--format", "json or sarif");
+        addIfMissing(missing, includeRules.contains(MISSING_VALUE), "--include-rules", RULE_IDS);
+        addIfMissing(missing, excludeRules.contains(MISSING_VALUE), "--exclude-rules", RULE_IDS);
+        addIfMissing(missing, platforms.contains(MISSING_VALUE), "--platforms",
+                "a comma-separated list of platform names");
+        addIfMissing(missing, MISSING_VALUE.equals(failOnSeverity), FAIL_ON_SEVERITY_OPTION, GateSeverity.VALUES);
+        addIfMissing(missing, MISSING_VALUE.equals(failOnCount), FAIL_ON_COUNT_OPTION, ScanUtils.GATE_COUNT_VALUES);
+        List<String> args = originalArgs();
+        missing.entrySet().stream()
+                .min(Comparator.comparingInt(entry -> writtenAt(args, entry.getKey())))
+                .ifPresent(entry -> {
+                    throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.MISSING_OPTION_VALUE, entry.getKey(),
+                            entry.getValue()));
+                });
+    }
+
+    private static void addIfMissing(Map<String, String> missing, boolean isMissing, String option,
+                                     String expected) {
+        if (isMissing) {
+            missing.put(option, expected);
+        }
+    }
+
+    // A positive whole number that parseGateCount rejects does not fit in an int
+    private static boolean isPositiveWholeNumber(String value) {
+        return value.trim().matches("\\+?0*[1-9]\\d*");
+    }
+
     private List<String> originalArgs() {
         CommandLine.ParseResult parseResult = spec == null ? null : spec.commandLine().getParseResult();
         return parseResult == null ? List.of() : parseResult.originalArgs();
@@ -1113,6 +1378,9 @@ public class ScanCmd implements BLauncherCmd {
     private static class StringToListConverter implements CommandLine.ITypeConverter<List<String>> {
         @Override
         public List<String> convert(String value) {
+            if (MISSING_VALUE.equals(value)) {
+                return List.of(MISSING_VALUE);
+            }
             return Arrays.stream(value.split(",", -1)).map(String::trim).toList();
         }
     }

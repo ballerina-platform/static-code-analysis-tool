@@ -50,6 +50,7 @@ under the License.
             <class name="io.ballerina.scan.internal.LauncherPicocliTest"/>
             <class name="io.ballerina.scan.internal.ConsoleLayoutTest"/>
             <class name="io.ballerina.scan.internal.RegionConversionTest"/>
+            <class name="io.ballerina.scan.internal.FingerprintsTest"/>
             <class name="io.ballerina.scan.utils.ScanUtilsTest"/>
             <class name="io.ballerina.scan.utils.ScanTomlFileTest"/>
             <class name="io.ballerina.scan.utils.DiagnosticLogTest"/>

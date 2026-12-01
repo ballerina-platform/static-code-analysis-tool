@@ -14,12 +14,12 @@ bal scan [OPTIONS] [<package>|<source-file>]
 
 ## CLI Options
 
-- Specify target path for saving analysis reports (only for Ballerina projects). Default is the `target` directory of the package. A relative path is resolved against the package root, and the results are saved in `<path>/report`.
+- Specify target path for saving analysis reports. The results are saved in `<path>/report`. Default is the `target` directory of the package, or the current directory for a single Ballerina file. A relative path is resolved against the current directory.
 
 ```text
 --target-dir=<path>
 ```
--  Generate an HTML report containing the analysis results. (Only for ballerina build projects)
+- Generate an HTML report containing the analysis results.
 
 ```text
 --scan-report
@@ -99,13 +99,13 @@ bal scan [OPTIONS] [<package>|<source-file>]
 bal scan
 ```
 
-- Run analysis against a standalone Ballerina file and print results to the console. The file path of the Ballerina file can be relative or absolute.
+- Run analysis against a standalone Ballerina file, print results to the console and save them in the report directory of the current directory. The file path of the Ballerina file can be relative or absolute.
 
 ```bash
 bal scan main.bal
 ```
 
-- Run analysis and save analysis results in a specified directory.
+- Run analysis and save analysis results in a specified directory, relative to the current directory.
 
 ```bash
 bal scan --target-dir="results"
@@ -209,7 +209,9 @@ To generate a detailed HTML report of the analysis results, use the `--scan-repo
 bal scan --scan-report
 ```
 
-This produces an HTML report and the scan results in JSON format inside the `target/report` directory, or in the `report` directory under the path given with `--target-dir`. The report is only generated for Ballerina projects, not for standalone Ballerina files. It is generated even when the results are also reported to a platform.
+This produces an HTML report and the scan results in JSON format inside the `target/report` directory, or in the `report` directory under the path given with `--target-dir`. It is generated even when the results are also reported to a platform.
+
+A relative `--target-dir` is resolved against the current directory, so `bal scan ../orders --target-dir=out` saves to `out/report` in the current directory. A single Ballerina file has no `target` directory, so its results and HTML report are saved in the `report` folder of the current directory, as `bal build` saves the executable of a single file in the current directory, or in `<dir>/report` with `--target-dir=<dir>`. For example, `bal scan src/main.bal --scan-report` saves `report/scan_results.json` and `report/index.html` in the current directory.
 
 The HTML report includes a summary of the total number of files scanned and the number of code smells, bugs, and vulnerabilities found in each file. Every scanned file is listed, including files without issues, in a folder tree of the package. You can filter, search, and export the list of files.
 
@@ -229,13 +231,15 @@ The issues found in the file are listed in a table with the line, rule ID, kind 
 |------|---------|
 | `0` | The scan completed, and no gate is set or the gate was not tripped. |
 | `1` | The gate was tripped, or the scan could not be completed, for example because of an invalid `Scan.toml`, a package that cannot be loaded, such as one whose `Ballerina.toml` has an error, a compilation error, an empty package, a platform or plugin failure, an invalid suppression or a report that cannot be written. |
-| `2` | Invalid command-line input, such as an invalid option value, too many arguments, both `--include-rules` and `--exclude-rules`, a rule option that conflicts with the `[rule]` table of `Scan.toml`, an unknown option, `--platforms` with a single Ballerina file, or an unknown rule ID. |
+| `2` | Invalid command-line input, such as an invalid option value, an unknown option (write a path that starts with a dash after `--`, as in `bal scan -- -mypkg`), too many arguments, both `--include-rules` and `--exclude-rules`, a rule option that conflicts with the `[rule]` table of `Scan.toml`, an unknown option, an option written without its value, such as `--format` alone, `--platforms` with a single Ballerina file, or an unknown rule ID. |
 | `3` | The path is not a Ballerina package or standalone file, or is a `.bal` file inside a package. |
 | `130` | The scan was interrupted. |
 
 Every failure other than an interrupt is reported on standard error as `bal scan: error: <message>`, followed by the problems that caused it, such as `Scan.toml:2:18: error: <message>`. Warnings printed by the scan tool are reported as `bal scan: warning: <message>` and never change the exit code.
 
-`bal scan` checks the whole `Scan.toml` file and reports every mistake at once with its line and column, exiting with code `1`: an unknown table or key, such as `[gates]`, and a value of the wrong type in `[[platform]]`, `[rule]`, `[suppression]`, `[gate]` or `[analysis]`. The entries of `[[analyzer]]` are not validated.
+The `bal` launcher parses the options before the tool runs, and rejects two kinds of input itself, which exit with `1` and are reported as `ballerina: <message>`: a value given to an on/off option other than `true` or `false`, such as `--scan-report=yes`, and an option given twice, such as `--format=json --format=sarif` or `--scan-report --scan-report`. Only `--include-rules`, `--exclude-rules` and `--platforms` can be given more than once, and their values are combined.
+
+`bal scan` checks the whole `Scan.toml` file and reports every mistake at once with its line and column, exiting with code `1`: an unknown table or key, such as `[gates]`, a value of the wrong type in `[[platform]]`, `[rule]`, `[suppression]`, `[gate]` or `[analysis]`, and an `[[analyzer]]` entry with an unknown key, a missing or invalid `org` or `name`, an invalid `version`, a `repository` other than `"local"`, or `repository = "local"` without a `version`. An analyzer that cannot be resolved, such as one with a misspelled `org` or `name` or a `version` that does not exist, is an error too, instead of being skipped.
 
 By default no gate is set, so findings never fail the scan. The gate is set with `--fail-on-severity` and `--fail-on-count`, or with the `[gate]` table of `Scan.toml`, and fails the scan when the number of issues at or above the severity reaches the count:
 

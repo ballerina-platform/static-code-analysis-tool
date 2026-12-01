@@ -125,6 +125,16 @@ public class GateTest extends BaseTest {
                         "invalid value '-1' for --fail-on-count; expected a whole number of 1 or more"},
                 {new String[]{"--fail-on-count=ten"},
                         "invalid value 'ten' for --fail-on-count; expected a whole number of 1 or more"},
+                {new String[]{"--fail-on-count=99999999999"}, "invalid value '99999999999' for --fail-on-count; the "
+                        + "number is too large, expected at most 2147483647"},
+                {new String[]{"--fail-on-count=+2147483648"}, "invalid value '+2147483648' for --fail-on-count; the "
+                        + "number is too large, expected at most 2147483647"},
+                {new String[]{"--fail-on-count=-99999999999"},
+                        "invalid value '-99999999999' for --fail-on-count; expected a whole number of 1 or more"},
+                {new String[]{"--fail-on-count=00"},
+                        "invalid value '00' for --fail-on-count; expected a whole number of 1 or more"},
+                {new String[]{"--fail-on-count=1.5"},
+                        "invalid value '1.5' for --fail-on-count; expected a whole number of 1 or more"},
                 {new String[]{"--format=xml"}, "invalid value 'xml' for --format; expected json or sarif"},
                 {new String[]{"--include-rules=ballerina:1", "--exclude-rules=ballerina:2"},
                         "cannot include and exclude rules at the same time"},
@@ -151,6 +161,33 @@ public class GateTest extends BaseTest {
         Assert.assertEquals(run.exitCode(), 2, run.output());
         Assert.assertTrue(run.errorReport().startsWith(
                 "bal scan: error: unknown rules 'ballerina:98' and 'ballerina:99'\n"), run.output());
+    }
+
+    @Test(description = "test a [rule] ID of Scan.toml that the package lacks fails the scan at its location")
+    void testUnknownRuleInScanToml() throws IOException {
+        Path scanToml = gateConfigProject.resolve("Scan.toml");
+        String original = Files.readString(scanToml, StandardCharsets.UTF_8);
+        try {
+            Files.writeString(scanToml, original + """
+
+                    [rule]
+                    exclude = ["ballerina:999", "ballerina:1", "exampleOrg/example_module_static_code_analyzer:1"]
+                    """);
+            ScanRun run = scan(gateConfigProject);
+            Assert.assertEquals(run.exitCode(), 1, run.output());
+            Assert.assertEquals(run.errorReport(), """
+                    bal scan: error: Scan.toml has 2 errors
+                    Scan.toml:5:12: error: unknown rule 'ballerina:999'; the package does not provide it
+                    Scan.toml:5:44: error: unknown rule 'exampleOrg/example_module_static_code_analyzer:1'; the \
+                    package does not provide it
+                      Run 'bal scan --list-rules' to see the available rules.""", run.output());
+            Assert.assertFalse(run.output().contains("Running Scans"), run.output());
+
+            run = scan(gateConfigProject, "--list-rules");
+            Assert.assertEquals(run.exitCode(), 0, "the rules are still listed: " + run.output());
+        } finally {
+            Files.writeString(scanToml, original);
+        }
     }
 
     @Test(description = "test the gate set in Scan.toml")
@@ -309,10 +346,63 @@ public class GateTest extends BaseTest {
             Assert.assertTrue(report.startsWith("bal scan: error: Scan.toml has 2 errors\n"), report);
             Assert.assertTrue(report.contains("Scan.toml:2:1: error: unknown key 'includes' in [rule]; expected "
                     + "include or exclude"), report);
-            Assert.assertTrue(report.contains("Scan.toml:3:11: error: invalid value 'ballerina:1' for 'exclude'; "
-                    + "expected an array of rule IDs, such as [\"ballerina:1\"]"), report);
+            Assert.assertTrue(report.contains("Scan.toml:3:11: error: 'exclude' must be an array of rule IDs, such as "
+                    + "[\"ballerina:1\"], not the string \"ballerina:1\""), report);
         } finally {
             Files.deleteIfExists(scanToml);
+        }
+    }
+
+    @Test(description = "test an unknown rule option is reported before an unknown rule of Scan.toml")
+    void testUnknownRuleOptionWinsOverScanToml() throws IOException {
+        Path scanToml = gateConfigProject.resolve("Scan.toml");
+        String original = Files.readString(scanToml, StandardCharsets.UTF_8);
+        try {
+            Files.writeString(scanToml, original + """
+
+                    [rule]
+                    exclude = ["ballerina:999"]
+                    """);
+            ScanRun run = scan(gateConfigProject, "--exclude-rules=ballerina:998");
+            Assert.assertEquals(run.exitCode(), 2, run.output());
+            Assert.assertTrue(run.errorReport().startsWith("bal scan: error: unknown rule 'ballerina:998'"),
+                    run.output());
+        } finally {
+            Files.writeString(scanToml, original);
+        }
+    }
+
+    @Test(description = "test a Scan.toml shared through configPath only warns about an analyzer rule the package "
+            + "lacks, while an unknown core rule fails before the scan")
+    void testUnknownRuleInSharedScanToml() throws IOException {
+        Path ballerinaToml = gateConfigProject.resolve("Ballerina.toml");
+        String original = Files.readString(ballerinaToml, StandardCharsets.UTF_8);
+        Path shared = Files.createTempFile("shared-scan", ".toml");
+        try {
+            Files.writeString(ballerinaToml, original + "\n[scan]\nconfigPath = \""
+                    + shared.toString().replace("\\", "/") + "\"\n");
+            Files.writeString(shared, """
+                    [rule]
+                    exclude = ["exampleOrg/example_module_static_code_analyzer:1"]
+                    """);
+            ScanRun run = scan(gateConfigProject);
+            Assert.assertEquals(run.exitCode(), 0, run.output());
+            Assert.assertTrue(run.output().contains("'exampleOrg/example_module_static_code_analyzer:1' in [rule] "
+                    + "of "), run.output());
+            Assert.assertTrue(run.output().contains(" is not a rule of ballerina/"), run.output());
+
+            Files.writeString(shared, """
+                    [rule]
+                    exclude = ["ballerina:999"]
+                    """);
+            run = scan(gateConfigProject);
+            Assert.assertEquals(run.exitCode(), 1, run.output());
+            Assert.assertTrue(run.errorReport().contains("error: unknown rule 'ballerina:999'; it is not a rule of "
+                    + "the scan tool"), run.output());
+            Assert.assertFalse(run.output().contains("Running Scans"), run.output());
+        } finally {
+            Files.writeString(ballerinaToml, original);
+            Files.deleteIfExists(shared);
         }
     }
 
@@ -475,6 +565,48 @@ public class GateTest extends BaseTest {
         ScanRun run = scan(gateConfigProject, "--platform-triggered");
         Assert.assertEquals(run.exitCode(), 0, run.output());
         Assert.assertEquals(run.errorReport(), "", run.output());
+    }
+
+    @Test(description = "test a quoted or too large failOnCount in Scan.toml names the problem")
+    void testFailOnCountTypeAndRangeInScanToml() throws IOException {
+        Path scanToml = gateIssuesProject.resolve("Scan.toml");
+        try {
+            Files.writeString(scanToml, """
+                    [gate]
+                    failOnCount = "5"
+                    """);
+            ScanRun run = scan(gateIssuesProject);
+            Assert.assertEquals(run.exitCode(), 1, run.output());
+            Assert.assertTrue(run.errorReport().contains("Scan.toml:2:15: error: 'failOnCount' must be a whole number "
+                    + "of 1 or more, not the string \"5\""), run.output());
+
+            Files.writeString(scanToml, """
+                    [gate]
+                    failOnCount = 99999999999
+                    """);
+            run = scan(gateIssuesProject);
+            Assert.assertEquals(run.exitCode(), 1, run.output());
+            Assert.assertTrue(run.errorReport().contains("Scan.toml:2:15: error: invalid value '99999999999' for "
+                    + "'failOnCount'; the number is too large, expected at most 2147483647"), run.output());
+
+            Files.writeString(scanToml, """
+                    [gate]
+                    failOnCount = 2147483647
+                    """);
+            run = scan(gateIssuesProject);
+            Assert.assertEquals(run.exitCode(), 0, "the largest count is valid: " + run.output());
+
+            Files.writeString(scanToml, """
+                    [gate]
+                    failOnCount = 2.0
+                    """);
+            run = scan(gateIssuesProject);
+            Assert.assertEquals(run.exitCode(), 1, run.output());
+            Assert.assertTrue(run.errorReport().contains("Scan.toml:2:15: error: invalid value '2.0' for "
+                    + "'failOnCount'; expected a whole number of 1 or more"), run.output());
+        } finally {
+            Files.deleteIfExists(scanToml);
+        }
     }
 
     @Test(description = "test suppressed issues count toward the gate only when suppressions are disregarded")
