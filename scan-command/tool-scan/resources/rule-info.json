@@ -374,7 +374,7 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= int:MIN_VALUE; // Noncompliant\n}\n"
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a < int:MIN_VALUE; // Noncompliant\n}\n"
             }
           ],
           "compliant": [
@@ -927,15 +927,15 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\n\npublic function encryptData(string data) returns byte[]|error {\n    byte[16] initialVector = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]; // Noncompliant\n    byte[16] key = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];\n    byte[] dataBytes = data.toBytes();\n    return crypto:encryptAesGcm(dataBytes, key, initialVector);\n}\n",
+              "code": "import ballerina/crypto;\n\npublic function encryptData(string data, byte[16] key) returns byte[]|error {\n    byte[16] initialVector = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]; // Noncompliant\n    byte[] dataBytes = data.toBytes();\n    return crypto:encryptAesGcm(dataBytes, key, initialVector);\n}\n",
               "explanation": "In this non-compliant example, the initialization vector is hardcoded, meaning every encryption operation uses the same IV. This completely undermines the security of AES-GCM encryption, regardless of key strength."
             }
           ],
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptData(string data) returns [byte[], byte[16]]|error {\n    byte[16] initialVector = [];\n    foreach int i in 0...15 {\n        initialVector[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];\n    byte[] dataBytes = data.toBytes();\n    byte[] encryptedData = check crypto:encryptAesGcm(dataBytes, key, initialVector);\n    return [encryptedData, initialVector];\n}\n",
-              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-GCM, an IV must never be reused with the same key. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929))."
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptData(string data, byte[16] key) returns [byte[], byte[16]]|error {\n    byte[16] initialVector = [];\n    foreach int i in 0...15 {\n        initialVector[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[] dataBytes = data.toBytes();\n    byte[] encryptedData = check crypto:encryptAesGcm(dataBytes, key, initialVector);\n    return [encryptedData, initialVector];\n}\n",
+              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-GCM, an IV must never be reused with the same key. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929)). The caller passes the key, which comes from a key store or a secret manager rather than the source code."
             }
           ]
         },
@@ -944,14 +944,14 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\n\npublic function encryptMessage(string message) returns byte[]|error {\n    byte[16] nonce = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]; // Noncompliant: static nonce\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    return crypto:encryptAesCbc(messageBytes, key, nonce);\n}\n"
+              "code": "import ballerina/crypto;\n\npublic function encryptMessage(string message, byte[16] key) returns byte[]|error {\n    byte[16] nonce = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]; // Noncompliant: static nonce\n    byte[] messageBytes = message.toBytes();\n    return crypto:encryptAesCbc(messageBytes, key, nonce);\n}\n"
             }
           ],
           "compliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message) returns [byte[], byte[16]]|error {\n    // Generate a new IV for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[16] key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n",
-              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-CBC, the IV must also be unpredictable. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929))."
+              "code": "import ballerina/crypto;\nimport ballerina/random;\n\npublic function encryptMessage(string message, byte[16] key) returns [byte[], byte[16]]|error {\n    // Generate a new IV for each encryption\n    byte[16] nonce = [];\n    foreach int i in 0...15 {\n        nonce[i] = <byte>(check random:createIntInRange(0, 255));\n    }\n    byte[] messageBytes = message.toBytes();\n    byte[] encryptedData = check crypto:encryptAesCbc(messageBytes, key, nonce);\n    return [encryptedData, nonce];\n}\n",
+              "explanation": "This compliant approach generates a new initialization vector for each encryption operation and returns it along with the encrypted data. The IV must be stored alongside the encrypted data (but doesn't need to be kept secret) to allow for decryption later. With AES-CBC, the IV must also be unpredictable. `random:createIntInRange` is not cryptographically secure, so use a cryptographically secure random source for the IV in production code ([ballerina-library#7929](https://github.com/ballerina-platform/ballerina-library/issues/7929)). The caller passes the key, which comes from a key store or a secret manager rather than the source code."
             }
           ]
         }
@@ -1074,7 +1074,7 @@
             {
               "description": "Conduct validation of canonical paths.",
               "language": "ballerina",
-              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function get deleteFile(string fileName) returns string|error {\n        // Retrieve the normalized absolute path of the user provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(\n            targetDirectory +\n            fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(\n            absoluteUserFilePath,\n            file:CLEAN);\n\n        // Check whether the user provided file exists\n        boolean fileExists = check file:test(\n            normalizedAbsoluteUserFilePath,\n            file:EXISTS);\n        if !fileExists {\n            return \"File does not exist!\";\n        }\n\n        // Retrieve the normalized absolute path of parent directory of the user provided file\n        string canonicalDestinationPath = check file:parentPath(\n            normalizedAbsoluteUserFilePath);\n        string normalizedCanonicalDestinationPath = check file:normalizePath(\n            canonicalDestinationPath,\n            file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(\n            targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(\n            absoluteTargetFilePath,\n            file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        boolean dirMatch = normalizedTargetDirectoryPath.equalsIgnoreCaseAscii(\n            normalizedCanonicalDestinationPath);\n        if !dirMatch {\n            return \"Entry is not in the target directory!\";\n        }\n\n        check file:remove(normalizedAbsoluteUserFilePath);\n    }\n}\n"
+              "code": "import ballerina/file;\nimport ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\nstring targetDirectory = \"./path/to/target/directory/\";\n\nservice / on endpoint {\n    resource function get deleteFile(string fileName) returns string|error {\n        // Retrieve the normalized absolute path of the user provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(\n            targetDirectory +\n            fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(\n            absoluteUserFilePath,\n            file:CLEAN);\n\n        // Check whether the user provided file exists\n        boolean fileExists = check file:test(\n            normalizedAbsoluteUserFilePath,\n            file:EXISTS);\n        if !fileExists {\n            return \"File does not exist!\";\n        }\n\n        // Retrieve the normalized absolute path of parent directory of the user provided file\n        string canonicalDestinationPath = check file:parentPath(\n            normalizedAbsoluteUserFilePath);\n        string normalizedCanonicalDestinationPath = check file:normalizePath(\n            canonicalDestinationPath,\n            file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(\n            targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(\n            absoluteTargetFilePath,\n            file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        boolean dirMatch = normalizedTargetDirectoryPath == normalizedCanonicalDestinationPath;\n        if !dirMatch {\n            return \"Entry is not in the target directory!\";\n        }\n\n        check file:remove(normalizedAbsoluteUserFilePath);\n    }\n}\n"
             }
           ]
         }
@@ -1378,7 +1378,7 @@
             {
               "description": "Validate and normalize the path to ensure the accessed file remains within the intended target directory.",
               "language": "ballerina",
-              "code": "import ballerina/file;\nimport ballerina/http;\nimport ballerina/io;\n\nservice /fileService on new http:Listener(8080) {\n    resource function get file(string fileName) returns string|error {\n        string targetDirectory = \"./resources/\";\n\n        // Retrieve the normalized absolute path of the user-provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(targetDirectory + fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(absoluteUserFilePath, file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(absoluteTargetFilePath, file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        boolean dirMatch = normalizedTargetDirectoryPath.equalsIgnoreCaseAscii(\n        check file:parentPath(normalizedAbsoluteUserFilePath));\n        if !dirMatch {\n            return \"Access to files outside the target directory is not allowed!\";\n        }\n\n        string content = check io:fileReadString(normalizedAbsoluteUserFilePath);\n        return content;\n    }\n}\n"
+              "code": "import ballerina/file;\nimport ballerina/http;\nimport ballerina/io;\n\nservice /fileService on new http:Listener(8080) {\n    resource function get file(string fileName) returns string|error {\n        string targetDirectory = \"./resources/\";\n\n        // Retrieve the normalized absolute path of the user-provided file\n        string absoluteUserFilePath = check file:getAbsolutePath(targetDirectory + fileName);\n        string normalizedAbsoluteUserFilePath = check file:normalizePath(absoluteUserFilePath, file:CLEAN);\n\n        // Retrieve the normalized absolute path of the target directory\n        string absoluteTargetFilePath = check file:getAbsolutePath(targetDirectory);\n        string normalizedTargetDirectoryPath = check file:normalizePath(absoluteTargetFilePath, file:CLEAN);\n\n        // Perform comparison of user provided file path and target directory path\n        // Compare exactly, since a case-insensitive match can accept another directory on a case-sensitive filesystem\n        boolean dirMatch = normalizedTargetDirectoryPath == check file:parentPath(normalizedAbsoluteUserFilePath);\n        if !dirMatch {\n            return \"Access to files outside the target directory is not allowed!\";\n        }\n\n        string content = check io:fileReadString(normalizedAbsoluteUserFilePath);\n        return content;\n    }\n}\n"
             }
           ]
         }
@@ -1742,14 +1742,14 @@
           "noncompliant": [
             {
               "language": "ballerina",
-              "code": "import ballerina/os;\n\npublic function countFiles() returns os:Process|error {\n    return check os:exec({value: \"/bin/sh\", arguments: [\"-c\", \"ls /var/data | wc -l\"]}); // Noncompliant\n}\n"
+              "code": "import ballerina/os;\n\npublic function listFiles() returns os:Process|error {\n    return check os:exec({value: \"/bin/sh\", arguments: [\"-c\", \"ls /var/data\"]}); // Noncompliant\n}\n"
             }
           ],
           "compliant": [
             {
               "description": "Run the executable directly and pass its arguments as separate list elements.",
               "language": "ballerina",
-              "code": "import ballerina/os;\n\npublic function countFiles() returns os:Process|error {\n    return check os:exec({value: \"/bin/ls\", arguments: [\"/var/data\"]});\n}\n"
+              "code": "import ballerina/os;\n\npublic function listFiles() returns os:Process|error {\n    return check os:exec({value: \"/bin/ls\", arguments: [\"/var/data\"]});\n}\n"
             }
           ]
         }
