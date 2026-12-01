@@ -52,6 +52,7 @@ public class ScanTomlFile {
     private final Set<RuleToFilter> rulesToInclude = new LinkedHashSet<>();
     private final Set<RuleToFilter> rulesToExclude = new LinkedHashSet<>();
     private final Set<String> platformsWithoutPath = new LinkedHashSet<>();
+    private final Map<String, LineRange> ruleLocations = new LinkedHashMap<>();
     // Each setting the file writes, keyed by its name, with its value as written in TOML
     private final Map<String, String> writtenSettings = new LinkedHashMap<>();
     private boolean suppressionEnabled = true;
@@ -239,6 +240,21 @@ public class ScanTomlFile {
 
     void setRuleToExclude(RuleToFilter rule) {
         rulesToExclude.add(rule);
+    }
+
+    void setRuleLocation(String ruleId, LineRange location) {
+        ruleLocations.putIfAbsent(ruleId, location);
+    }
+
+    /**
+     * Returns where a rule ID of the [rule] table is first written in the file.
+     *
+     * @param ruleId the rule ID
+     * @return the location of the rule ID, or empty if the file does not write it
+     * @since 0.14.1
+     */
+    public Optional<LineRange> getRuleLocation(String ruleId) {
+        return Optional.ofNullable(ruleLocations.get(ruleId));
     }
 
     void setSuppressionEnabled(boolean enabled) {
