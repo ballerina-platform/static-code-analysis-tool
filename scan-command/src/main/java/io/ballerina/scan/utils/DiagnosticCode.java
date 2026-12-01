@@ -85,6 +85,7 @@ public enum DiagnosticCode {
     MISSING_OPTION_VALUE("STATIC_ANALYSIS_ERROR_061", "missing.option.value"),
     NUMBER_TOO_LARGE("STATIC_ANALYSIS_ERROR_062", "number.too.large"),
     INVALID_CONFIG_STRING_VALUE("STATIC_ANALYSIS_ERROR_063", "invalid.config.string.value"),
+    UNKNOWN_CONFIG_RULE("STATIC_ANALYSIS_ERROR_064", "unknown.config.rule"),
     REPORT_DIR_CONFLICT("STATIC_ANALYSIS_ERROR_065", "report.dir.conflict"),
     DEPRECATED_OPTION_CONFLICT("STATIC_ANALYSIS_ERROR_066", "deprecated.option.conflict"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
