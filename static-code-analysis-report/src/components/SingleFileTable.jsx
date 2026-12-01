@@ -48,6 +48,7 @@ import {
     cweLabel,
     formatLocation,
     getCweList,
+    getFingerprint,
     getIssueColor,
     getJustification,
     getLineRange,
@@ -159,12 +160,13 @@ const csvEscape = (value) => {
 };
 
 const downloadCsv = (issues, fileName) => {
-    const header = [...COLUMNS.map(({ label }) => label), "Description", "Status", "Justification"];
+    const header = [...COLUMNS.map(({ label }) => label), "Description", "Status", "Justification", "Fingerprint"];
     const rows = issues.map(({ issue }) => [
         ...COLUMNS.map(({ csv }) => csv(issue)),
         issue.details ?? issue.message,
         isSuppressed(issue) ? SUPPRESSED.label : "Active",
         getJustification(issue) ?? "",
+        getFingerprint(issue) ?? "",
     ]);
     const content = [header, ...rows].map((row) => row.map(csvEscape).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
@@ -582,6 +584,15 @@ const IssueDetails = ({ issue, onShowInCode }) => {
                 <Box sx={{ gridColumn: "1 / -1" }}>
                     <DetailField label="OWASP Top 10"><OwaspChips issue={issue} showTitles /></DetailField>
                 </Box>
+                {getFingerprint(issue) &&
+                    <Box sx={{ gridColumn: "1 / -1" }}>
+                        <DetailField label="Fingerprint">
+                            <Box component="span" sx={{ fontFamily: "consolas, monospace", wordBreak: "break-all" }}>
+                                {getFingerprint(issue)}
+                            </Box>
+                        </DetailField>
+                    </Box>
+                }
             </Box>
         </Box>
     );
