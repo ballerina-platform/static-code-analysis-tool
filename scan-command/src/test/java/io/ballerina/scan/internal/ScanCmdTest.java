@@ -360,6 +360,22 @@ public class ScanCmdTest extends BaseTest {
         Assert.assertEquals(readOutput(true).trim(), expected);
     }
 
+    @Test(description = "test a --target-dir that is not a valid path is a usage error")
+    void testInvalidTargetDir() throws IOException {
+        Path singleFileProject = testResources.resolve("test-resources").resolve("valid-single-file-project");
+        System.setProperty("user.dir", singleFileProject.toString());
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs("--target-dir=out\0dir");
+            scanCmd.execute();
+            Assert.assertEquals(scanCmd.exitCode(), 2);
+            Assert.assertTrue(readOutput(true).startsWith("bal scan: error: invalid value 'out\0dir' for "
+                    + "--target-dir; expected a directory path"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+    }
+
     @Test(description = "test a relative --target-dir is resolved against the current directory")
     void testRelativeTargetDirFromCurrentDirectory() throws IOException {
         Path workDir = Files.createTempDirectory("target-dir").toRealPath();
