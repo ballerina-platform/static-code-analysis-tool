@@ -264,9 +264,7 @@ public class ProjectAnalyzer {
                     .map(ResolvedPackageDependency::packageInstance)
                     .filter(pkg -> provides(pkg, analyzer))
                     .findFirst();
-            // A version that does not exist only gets a warning, and resolution keeps an older locked version
-            if (dependency.isPresent() && (analyzer.version() == null || !dependency.get().packageVersion().value()
-                    .lessThan(SemanticVersion.from(analyzer.version())))) {
+            if (dependency.isPresent() && acceptsVersion(analyzer, dependency.get())) {
                 continue;
             }
             String reason = packageResolution.diagnosticResult().diagnostics().stream()
@@ -277,6 +275,23 @@ public class ProjectAnalyzer {
                     .orElse("");
             unresolvedAnalyzers.put(analyzer, reason);
         }
+    }
+
+    /**
+     * Whether the resolved version of an analyzer is one it asks for. A version that does not exist only gets a
+     * warning, and resolution keeps the locked version, so an older one is refused, and from the local repository,
+     * where a package is found only by its exact version, any other one is.
+     */
+    private static boolean acceptsVersion(ScanTomlFile.Analyzer analyzer, Package resolved) {
+        if (analyzer.version() == null) {
+            return true;
+        }
+        SemanticVersion resolvedVersion = resolved.packageVersion().value();
+        SemanticVersion requested = SemanticVersion.from(analyzer.version());
+        if (analyzer.repository() != null) {
+            return !resolvedVersion.lessThan(requested) && !resolvedVersion.greaterThan(requested);
+        }
+        return !resolvedVersion.lessThan(requested);
     }
 
     /**
@@ -296,9 +311,9 @@ public class ProjectAnalyzer {
         return packages;
     }
 
-    // A remote file, or one outside the package, such as the workspace Scan.toml or a shared configPath
+    // A remote file, whose cached copy can be anywhere, or one outside the package, such as the workspace Scan.toml
     private boolean isSharedScanToml() {
-        return scanTomlFile.getPath()
+        return scanTomlFile.isRemote() || scanTomlFile.getPath()
                 .map(path -> !path.toAbsolutePath().normalize().startsWith(project.sourceRoot().toAbsolutePath()
                         .normalize()))
                 .orElse(true);

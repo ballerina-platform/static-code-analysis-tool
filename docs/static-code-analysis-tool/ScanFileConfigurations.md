@@ -97,14 +97,14 @@ version = "1.0.0"
 repository = "local"
 ```
 
-Each `[[analyzer]]` entry takes only `org`, `name`, `version` and `repository`. `org` and `name` are required and must be valid organization and package names; `name` can also name a module of the package, such as `name1.mod`. `version`, when given, must be a version such as `1.0.0`, and without it the latest version in Ballerina Central is used. `repository` can only be `"local"`, which requires a `version`, as a package is found in the local repository only by its exact version. An entry that breaks any of these is an error with its position, and so is an analyzer that cannot be resolved, such as one with a misspelled `org` or `name` or a `version` that does not exist, since leaving it out would give a clean-looking scan without its rules:
+Each `[[analyzer]]` entry takes only `org`, `name`, `version` and `repository`. `org` and `name` are required and must be valid organization and package names; `name` can also name a module of the package, such as `name1.mod`. `version`, when given, must be a version such as `1.0.0`. Without it, the analyzer is resolved as any dependency is: the version already locked in `Dependencies.toml` is kept, and otherwise the latest version in Ballerina Central is used. `repository` can only be `"local"`, which requires a `version`, as a package is found in the local repository only by its exact version. An entry that breaks any of these is an error with its position, and so is an analyzer that cannot be resolved, such as one with a misspelled `org` or `name` or a `version` that does not exist, since leaving it out would give a clean-looking scan without its rules:
 
 ```
 bal scan: error: Scan.toml has 1 error
 Scan.toml:1:1: error: analyzer 'org2/name2:9.9.9 from the local repository' cannot be resolved: Dependency version (9.9.9) cannot be found in the local repository. org: `org2` name: name2
 ```
 
-A `Scan.toml` shared by several packages, such as the workspace one, can name a package of the workspace as an analyzer. That package, and the packages that depend on it, are scanned without it, since importing it would be a cycle. A package's own `Scan.toml` cannot name the package itself or a package that depends on it. An analyzer of the workspace `Scan.toml` that cannot be resolved stops the scan at the first package it fails for, instead of failing every package.
+A `Scan.toml` shared by several packages, such as the workspace one, can name a package of the workspace as an analyzer. That package, and the packages it depends on, are scanned without it, since importing it would be a cycle. A package's own `Scan.toml` cannot name the package itself or a package that depends on it. An analyzer of the workspace `Scan.toml` that cannot be resolved stops the scan at the first package it fails for, instead of failing every package.
 
 # Configuration for Static Code Analyzer Rules
 

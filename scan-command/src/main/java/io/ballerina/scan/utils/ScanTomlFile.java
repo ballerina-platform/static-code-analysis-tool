@@ -161,6 +161,17 @@ public class ScanTomlFile {
     }
 
     /**
+     * Returns whether the configurations were read from a remote file, such as a URL in {@code configPath}, rather
+     * than from a file on disk; {@link #getPath()} then gives the cached copy.
+     *
+     * @return true for a remote file
+     * @since 0.14.1
+     */
+    public boolean isRemote() {
+        return remoteLocation != null;
+    }
+
+    /**
      * Returns the location of the file as shown to the user: the URL of a remote file, or the path relative to a
      * root.
      *

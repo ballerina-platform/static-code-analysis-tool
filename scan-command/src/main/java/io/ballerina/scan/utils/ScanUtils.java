@@ -1794,22 +1794,26 @@ public final class ScanUtils {
                 ANALYZER_ORG_VALUES, tableRange, errors);
         Optional<String> name = analyzerName(analyzerTable, ANALYZER_NAME, ProjectUtils::validatePackageName,
                 ANALYZER_NAME_VALUES, tableRange, errors);
-        Optional<String> version = analyzerTable.get(ANALYZER_VERSION).flatMap(value -> {
-            if (value.kind() == TomlType.STRING && isVersion(value.toNativeValue().toString())) {
-                return Optional.of(value.toNativeValue().toString());
-            }
-            errors.add(invalidStringSettingValue(value, ANALYZER_VERSION, ANALYZER_VERSION_VALUES));
-            return Optional.empty();
-        });
-        Optional<String> repository = analyzerTable.get(ANALYZER_REPOSITORY).flatMap(value -> {
-            if (value.kind() == TomlType.STRING && LOCAL_REPOSITORY_NAME.equals(value.toNativeValue())) {
-                return Optional.of(LOCAL_REPOSITORY_NAME);
-            }
-            errors.add(invalidStringSettingValue(value, ANALYZER_REPOSITORY, "\"" + LOCAL_REPOSITORY_NAME + "\""));
-            return Optional.empty();
-        });
+        // A value of another type, such as an inline table that Toml.get does not return, is an error too
+        checkStringEntry(analyzerTable, ANALYZER_VERSION, ANALYZER_VERSION_VALUES, errors);
+        checkStringEntry(analyzerTable, ANALYZER_REPOSITORY, "\"" + LOCAL_REPOSITORY_NAME + "\"", errors);
+        Optional<TomlValueNode> versionValue = analyzerTable.get(ANALYZER_VERSION)
+                .filter(value -> value.kind() == TomlType.STRING);
+        Optional<String> version = versionValue.map(value -> value.toNativeValue().toString())
+                .filter(ScanUtils::isVersion);
+        if (versionValue.isPresent() && version.isEmpty()) {
+            errors.add(invalidStringSettingValue(versionValue.get(), ANALYZER_VERSION, ANALYZER_VERSION_VALUES));
+        }
+        Optional<TomlValueNode> repositoryValue = analyzerTable.get(ANALYZER_REPOSITORY)
+                .filter(value -> value.kind() == TomlType.STRING);
+        Optional<String> repository = repositoryValue.map(value -> value.toNativeValue().toString())
+                .filter(LOCAL_REPOSITORY_NAME::equals);
+        if (repositoryValue.isPresent() && repository.isEmpty()) {
+            errors.add(invalidStringSettingValue(repositoryValue.get(), ANALYZER_REPOSITORY,
+                    "\"" + LOCAL_REPOSITORY_NAME + "\""));
+        }
         // A package is found in the local repository only by its exact version, as in a Ballerina.toml dependency
-        if (repository.isPresent() && analyzerTable.get(ANALYZER_VERSION).isEmpty()) {
+        if (repository.isPresent() && !analyzerTable.rootNode().entries().containsKey(ANALYZER_VERSION)) {
             errors.add(new ConfigError(tableRange, DiagnosticLog.error(DiagnosticCode.MISSING_CONFIG_KEY,
                     ANALYZER_VERSION, "[[" + ANALYZER_TABLE + "]] with " + ANALYZER_REPOSITORY + " = \""
                             + LOCAL_REPOSITORY_NAME + "\"")));

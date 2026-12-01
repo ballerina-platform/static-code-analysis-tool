@@ -312,6 +312,17 @@ public class ScanTomlValidationTest extends BaseTest {
                         "Scan.toml:2:1: error: unknown key 'nmae' in [[analyzer]]; expected org, name, version or "
                                 + "repository",
                         "Scan.toml:5:1: error: 'version' is required in [[analyzer]] with repository = \"local\"")},
+                // Toml.get does not return an inline table, which would otherwise be dropped without notice
+                {"""
+                        [[analyzer]]
+                        org = "exampleOrg"
+                        name = "example_module_static_code_analyzer"
+                        version = { value = "0.1.0" }
+                        repository = { name = "local" }
+                        """, List.of(
+                        "Scan.toml:4:11: error: invalid value '{value=0.1.0}' for 'version'; expected a version, such "
+                                + "as \"1.0.0\"",
+                        "Scan.toml:5:14: error: invalid value '{name=local}' for 'repository'; expected \"local\"")},
         };
     }
 
@@ -505,6 +516,22 @@ public class ScanTomlValidationTest extends BaseTest {
                     bal scan: error: Scan.toml has 1 error
                     Scan.toml:1:1: error: analyzer 'exampleOrg/example_module_static_code_analyzer:9.9.9 from the \
                     local repository' cannot be resolved: Dependency version (9.9.9) cannot be found in the local \
+                    repository. org: `exampleOrg` name: example_module_static_code_analyzer""");
+
+            // A package is found in the local repository only by its exact version, so a newer locked one is refused
+            Files.writeString(lockedProject.resolve("Scan.toml"), """
+                    [[analyzer]]
+                    org = "exampleOrg"
+                    name = "example_module_static_code_analyzer"
+                    version = "0.0.9"
+                    repository = "local"
+                    """);
+            run = scan(lockedProject);
+            Assert.assertEquals(run.exitCode(), 1, run.output());
+            Assert.assertEquals(run.errorReport(), """
+                    bal scan: error: Scan.toml has 1 error
+                    Scan.toml:1:1: error: analyzer 'exampleOrg/example_module_static_code_analyzer:0.0.9 from the \
+                    local repository' cannot be resolved: Dependency version (0.0.9) cannot be found in the local \
                     repository. org: `exampleOrg` name: example_module_static_code_analyzer""");
         } finally {
             ProjectUtils.deleteDirectory(lockedProject.getParent());
