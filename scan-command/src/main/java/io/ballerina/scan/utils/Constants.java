@@ -33,6 +33,7 @@ public class Constants {
     static final String RESULTS_HTML_FILE = "index.html";
     static final String REPORT_DATA_PLACEHOLDER = "__data__";
     public static final String IMPORT_GENERATOR_FILE = "scan_file";
+    public static final String FINGERPRINT_KEY = "ballerinaScanHash/v1";
     static final String SCAN_REPORT_PROJECT_NAME = "projectName";
     static final String SCAN_REPORT_PROJECT_VERSION = "projectVersion";
     static final String SCAN_REPORT_PROJECT_KIND = "projectKind";
@@ -64,6 +65,8 @@ public class Constants {
     static final String SCAN_REPORT_ISSUE_MESSAGE = "message";
     static final String SCAN_REPORT_ISSUE_TEXT_RANGE = "textRange";
     static final String SCAN_REPORT_ISSUE_SUPPRESSION = "suppression";
+    static final String SCAN_REPORT_ISSUE_FINGERPRINT = "fingerprint";
+    static final String PARTIAL_FINGERPRINTS = "partialFingerprints";
     static final String SCAN_REPORT_SUPPRESSION_RULES = "rules";
     static final String SCAN_REPORT_ISSUE_TEXT_RANGE_START_LINE = "startLine";
     static final String SCAN_REPORT_ISSUE_TEXT_RANGE_START_LINE_OFFSET = "startLineOffset";
@@ -101,7 +104,6 @@ public class Constants {
     static final String EXCLUDE_KEY = "exclude";
     public static final String MODULE_LEVEL_SYMBOL = "<module>";
     static final String JAR_PREDICATE = ".jar";
-    static final String CUSTOM_RULES_COMPILER_PLUGIN_VERSION_PATTERN = "^\\d+\\.\\d+\\.\\d+$";
     static final String RULE_ID_COLUMN = "RuleID";
     static final String RULE_KIND_COLUMN = "Rule Kind";
     static final String RULE_SEVERITY_COLUMN = "Severity";

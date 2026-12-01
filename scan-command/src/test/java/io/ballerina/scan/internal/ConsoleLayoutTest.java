@@ -166,21 +166,30 @@ public class ConsoleLayoutTest extends BaseTest {
         Path workspace = testResourcesRoot.resolve("workspace-with-gates");
         Path packageScanToml = workspace.resolve("pkg-a").resolve("Scan.toml");
         Path workspaceScanToml = workspace.resolve("Scan.toml");
+        Path otherScanToml = workspace.resolve("pkg-b").resolve("Scan.toml");
         String original = Files.readString(packageScanToml, StandardCharsets.UTF_8);
+        String otherOriginal = Files.readString(otherScanToml, StandardCharsets.UTF_8);
+        Path analyzerImport = workspace.resolve("pkg-b").resolve("analyzer_import.bal");
         try {
-            // pkg-a uses the workspace file, which names a rule pkg-a lacks; pkg-b's own file leaves it out
+            // Both packages use the workspace file, which names a rule of the analyzer only pkg-b imports, and the
+            // command line overrides its gate
             Files.delete(packageScanToml);
+            Files.delete(otherScanToml);
+            Files.writeString(analyzerImport, "import exampleOrg/example_module_static_code_analyzer as _;\n");
             Files.writeString(workspaceScanToml, """
                     [rule]
                     exclude = ["exampleOrg/example_module_static_code_analyzer:1"]
+
+                    [gate]
+                    failOnSeverity = "HIGH"
                     """);
-            String output = scan(workspace);
+            String output = scan(workspace, "--fail-on-severity=NONE");
             Assert.assertEquals(withoutWarnings(skeleton(output)), """
                     Resolving workspace dependencies
 
                     Loading scan tool configurations for the workspace from Scan.toml
                     Using the workspace scan tool configurations for pkg-a
-                    Loading scan tool configurations for pkg-b from pkg-b/Scan.toml
+                    Using the workspace scan tool configurations for pkg-b
 
                     <WARNING>
 
@@ -201,7 +210,9 @@ public class ConsoleLayoutTest extends BaseTest {
                     """, output);
         } finally {
             Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(analyzerImport);
             Files.writeString(packageScanToml, original);
+            Files.writeString(otherScanToml, otherOriginal);
         }
     }
 
@@ -327,7 +338,7 @@ public class ConsoleLayoutTest extends BaseTest {
                 """);
         try {
             String output = scan(gateIssuesProject, "--exclude-rules=ballerina:1", "--fail-on-severity=HIGH",
-                    "--scan-report");
+                    "--report=json,html");
             Assert.assertEquals(skeleton(output), """
                     Loading scan tool configurations from <PATH>
 
@@ -354,7 +365,7 @@ public class ConsoleLayoutTest extends BaseTest {
 
     @Test(description = "test the layout of a workspace scan")
     void testWorkspaceLayout() throws IOException {
-        String output = scan(testResourcesRoot.resolve("workspace-with-gates"), "--scan-report");
+        String output = scan(testResourcesRoot.resolve("workspace-with-gates"), "--report=json,html");
         Assert.assertEquals(skeleton(output), """
                 Resolving workspace dependencies
 
@@ -385,18 +396,25 @@ public class ConsoleLayoutTest extends BaseTest {
     @Test(description = "test the layout of a single file scan, whose warnings come before the scan")
     void testSingleFileLayout() throws IOException {
         Path singleFile = testResourcesRoot.resolve("valid-single-file-project").resolve("main.bal");
-        String output = scan(testResourcesRoot, singleFile.toAbsolutePath().toString(), "--target-dir=out",
-                "--scan-report");
-        Assert.assertEquals(skeleton(output), """
-                bal scan: warning: reports are not saved for a single bal file, ignoring --target-dir
-                bal scan: warning: the HTML report is not generated for a single bal file, ignoring --scan-report
+        // A single file is saved in the current directory, so the scan runs in a temporary one
+        Path workDir = Files.createTempDirectory("single-file-scan");
+        try {
+            String output = scan(workDir, singleFile.toAbsolutePath().toString(), "--exclude-tests");
+            Assert.assertEquals(skeleton(output), """
+                    bal scan: warning: a single bal file has no tests to exclude, ignoring --exclude-tests
 
-                Running Scans
+                    Running Scans
 
-                <ISSUES>
+                    <ISSUES>
 
-                <SUMMARY>
-                """, output);
+                    <SUMMARY>
+
+                    View scan results at:
+                    \t<URI>
+                    """, output);
+        } finally {
+            ProjectUtils.deleteDirectory(workDir);
+        }
     }
 
     @Test(description = "test --platforms on a single file is rejected as not supported")

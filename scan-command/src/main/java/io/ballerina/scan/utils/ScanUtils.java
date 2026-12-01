@@ -32,6 +32,7 @@ import io.ballerina.projects.ModuleId;
 import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
+import io.ballerina.projects.SemanticVersion;
 import io.ballerina.projects.TomlDocument;
 import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.WorkspaceProject;
@@ -87,9 +88,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -101,14 +103,15 @@ import static io.ballerina.scan.utils.Constants.ANALYZER_ORG;
 import static io.ballerina.scan.utils.Constants.ANALYZER_REPOSITORY;
 import static io.ballerina.scan.utils.Constants.ANALYZER_TABLE;
 import static io.ballerina.scan.utils.Constants.ANALYZER_VERSION;
-import static io.ballerina.scan.utils.Constants.CUSTOM_RULES_COMPILER_PLUGIN_VERSION_PATTERN;
 import static io.ballerina.scan.utils.Constants.EXCLUDE_KEY;
+import static io.ballerina.scan.utils.Constants.FINGERPRINT_KEY;
 import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_COUNT;
 import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_SEVERITY;
 import static io.ballerina.scan.utils.Constants.GATE_TABLE;
 import static io.ballerina.scan.utils.Constants.IMPORT_GENERATOR_FILE;
 import static io.ballerina.scan.utils.Constants.INCLUDE_KEY;
 import static io.ballerina.scan.utils.Constants.JAR_PREDICATE;
+import static io.ballerina.scan.utils.Constants.PARTIAL_FINGERPRINTS;
 import static io.ballerina.scan.utils.Constants.PATH_ARGUMENT_SUFFIX;
 import static io.ballerina.scan.utils.Constants.PLATFORM_NAME;
 import static io.ballerina.scan.utils.Constants.PLATFORM_PATH;
@@ -137,6 +140,7 @@ import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_PATH;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_RELATIVE_PATH;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_CWE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_DETAILS;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_FINGERPRINT;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_HELP_URI;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_KIND;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_MESSAGE;
@@ -191,6 +195,11 @@ public final class ScanUtils {
      */
     public static final String GATE_COUNT_VALUES = "a whole number of 1 or more";
 
+    private static final String ANALYZER_KEY_VALUES = "org, name, version or repository";
+    private static final String ANALYZER_ORG_VALUES = "an organization name, such as \"ballerina\"";
+    private static final String ANALYZER_NAME_VALUES = "a package name, such as \"example_analyzer\"";
+    private static final String ANALYZER_VERSION_VALUES = "a version, such as \"1.0.0\"";
+    private static final String PLATFORM_NAME_VALUES = "a platform name, such as \"sonarqube\"";
     private static final String RULE_LIST_VALUES = "an array of rule IDs, such as [\"ballerina:1\"]";
     // The top-level tables of a Scan.toml file, each written as it is expected
     private static final Map<String, String> TOP_LEVEL_TABLES = tableForms(List.of(ANALYZER_TABLE, PLATFORM_TABLE),
@@ -199,6 +208,14 @@ public final class ScanUtils {
     // A workspace Scan.toml cannot set platforms
     private static final String WORKSPACE_TABLE_VALUES = joinWith(TOP_LEVEL_TABLES.entrySet().stream()
             .filter(table -> !table.getKey().equals(PLATFORM_TABLE)).map(Map.Entry::getValue).toList(), "or");
+    private static final Comparator<Issue> LOCATION_AND_RULE_ORDER = Comparator
+            .comparingInt((Issue issue) -> issue.location().lineRange().startLine().line())
+            .thenComparingInt(issue -> issue.location().lineRange().startLine().offset())
+            .thenComparingInt(issue -> issue.location().lineRange().endLine().line())
+            .thenComparingInt(issue -> issue.location().lineRange().endLine().offset())
+            .thenComparing(issue -> ruleProvider(issue.rule().id()))
+            .thenComparingInt(issue -> issue.rule().numericId())
+            .thenComparing(Issue::source);
 
     private ScanUtils() {
     }
@@ -330,11 +347,12 @@ public final class ScanUtils {
      * @param issues       generated issues, including suppressed ones
      * @param project      the package or workspace the issues were found in, or null to give only the file name
      * @param suppressions the suppressed issues, keyed by the issue they suppress
-     * @return json string array of generated issues
+     * @return json string array of generated issues, in the order of {@link #inReportOrder}
      * @since 0.14.0
      */
     public static String convertIssuesToJsonString(List<Issue> issues, Project project,
                                                    Map<Issue, SuppressedIssue> suppressions) {
+        List<Issue> sortedIssues = inReportOrder(issues);
         // The location is built by toLocationJson instead of serializing the compiler's location
         Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping()
                 .setExclusionStrategies(new ExclusionStrategy() {
@@ -349,12 +367,12 @@ public final class ScanUtils {
                     }
                 })
                 .create();
-        JsonArray issuesAsJson = gson.toJsonTree(issues).getAsJsonArray();
+        JsonArray issuesAsJson = gson.toJsonTree(sortedIssues).getAsJsonArray();
 
         Path root = project == null ? null : project.sourceRoot().toAbsolutePath().normalize();
         Map<String, String> fileContentCache = new HashMap<>();
-        for (int i = 0; i < issues.size(); i++) {
-            IssueImpl issueImpl = (IssueImpl) issues.get(i);
+        for (int i = 0; i < sortedIssues.size(); i++) {
+            IssueImpl issueImpl = (IssueImpl) sortedIssues.get(i);
             JsonObject issueAsJson = new JsonObject();
             issueAsJson.add("location", toLocationJson(issueImpl, root));
             issuesAsJson.get(i).getAsJsonObject().entrySet()
@@ -365,6 +383,7 @@ public final class ScanUtils {
             if (snippetText != null) {
                 issueAsJson.getAsJsonObject("location").addProperty("snippet", snippetText);
             }
+            addPartialFingerprints(issueAsJson, issueImpl);
             SuppressedIssue suppressedIssue = suppressions.get(issueImpl);
             if (suppressedIssue != null) {
                 issueAsJson.add(SUPPRESSIONS, toSuppressionsJson(suppressedIssue));
@@ -403,6 +422,15 @@ public final class ScanUtils {
         return relativePath == null || relativePath.isEmpty() ? issue.location().lineRange().fileName() : relativePath;
     }
 
+    private static void addPartialFingerprints(JsonObject result, Issue issue) {
+        Map<String, String> fingerprints = issue.partialFingerprints();
+        if (!fingerprints.isEmpty()) {
+            JsonObject partialFingerprints = new JsonObject();
+            new TreeMap<>(fingerprints).forEach(partialFingerprints::addProperty);
+            result.add(PARTIAL_FINGERPRINTS, partialFingerprints);
+        }
+    }
+
     private static JsonArray toSuppressionsJson(SuppressedIssue suppressedIssue) {
         JsonObject suppression = new JsonObject();
         suppression.addProperty(SUPPRESSION_KIND, SUPPRESSION_KIND_IN_SOURCE);
@@ -433,11 +461,12 @@ public final class ScanUtils {
      * @param issues       generated issues, including suppressed ones
      * @param project      Ballerina project
      * @param suppressions the suppressed issues, keyed by the issue they suppress
-     * @return SARIF string representation of generated issues
+     * @return SARIF string representation of generated issues, in the order of {@link #inReportOrder}
      * @since 0.13.0
      */
     public static String convertIssuesToSarifString(List<Issue> issues, Project project,
                                                     Map<Issue, SuppressedIssue> suppressions) {
+        List<Issue> sortedIssues = inReportOrder(issues);
         Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
         Path root = project.sourceRoot().toAbsolutePath().normalize();
 
@@ -464,7 +493,7 @@ public final class ScanUtils {
         Set<String> addedRuleIds = new HashSet<>();
 
         // Collect unique rules from issues
-        for (Issue issue : issues) {
+        for (Issue issue : sortedIssues) {
             IssueImpl issueImpl = (IssueImpl) issue;
             Rule rule = issueImpl.rule();
             String ruleId = rule.id();
@@ -484,7 +513,7 @@ public final class ScanUtils {
         JsonArray results = new JsonArray();
         Map<String, String> fileContentCache = new HashMap<>();
 
-        for (Issue issue : issues) {
+        for (Issue issue : sortedIssues) {
             IssueImpl issueImpl = (IssueImpl) issue;
             Rule rule = issueImpl.rule();
             JsonObject result = new JsonObject();
@@ -528,6 +557,7 @@ public final class ScanUtils {
             location.add("physicalLocation", physicalLocation);
             locations.add(location);
             result.add("locations", locations);
+            addPartialFingerprints(result, issueImpl);
 
             // SARIF requires the suppressions of a run's results to be all present or all absent; an empty array
             // marks a result as not suppressed
@@ -546,6 +576,61 @@ public final class ScanUtils {
         sarif.add("runs", runs);
 
         return gson.toJson(sarif);
+    }
+
+    /**
+     * Returns issues produced by the scan tool in the order the reports list them: by file path, start line, start
+     * column, end line, end column and rule ID, so that a report does not depend on the order the modules and
+     * packages were scanned in. Rule IDs of the same provider are compared by number, so {@code ballerina:2} comes
+     * before {@code ballerina:10}.
+     *
+     * @param issues the issues, as reported by the scan tool
+     * @return a sorted copy of the issues
+     * @since 0.14.1
+     */
+    public static List<Issue> inReportOrder(List<Issue> issues) {
+        // Each file's path is split once, instead of on every comparison
+        Map<String, List<String>> segments = new HashMap<>();
+        List<Issue> sortedIssues = new ArrayList<>(issues);
+        sortedIssues.sort(Comparator
+                .comparing((Issue issue) -> segments.computeIfAbsent(((IssueImpl) issue).filePath(),
+                        ScanUtils::pathSegments), ScanUtils::compareSegments)
+                .thenComparing(LOCATION_AND_RULE_ORDER));
+        return sortedIssues;
+    }
+
+    /**
+     * Compares two file paths folder by folder, starting from their roots, so that the files of a folder stay
+     * together and the order is the same on every OS.
+     */
+    static int comparePaths(String first, String second) {
+        return compareSegments(pathSegments(first), pathSegments(second));
+    }
+
+    private static int compareSegments(List<String> firstSegments, List<String> secondSegments) {
+        for (int i = 0; i < Math.min(firstSegments.size(), secondSegments.size()); i++) {
+            int comparison = firstSegments.get(i).compareTo(secondSegments.get(i));
+            if (comparison != 0) {
+                return comparison;
+            }
+        }
+        return Integer.compare(firstSegments.size(), secondSegments.size());
+    }
+
+    // The root comes first, as Path iterates only the names, so that files on different drives stay apart. A file
+    // with no path on disk has only its name, which is not resolved, so that the order does not depend on the
+    // working directory
+    private static List<String> pathSegments(String filePath) {
+        Path path = Path.of(filePath).normalize();
+        List<String> segments = new ArrayList<>();
+        segments.add(String.valueOf(path.getRoot()));
+        path.forEach(segment -> segments.add(segment.toString()));
+        return segments;
+    }
+
+    // Compared apart from the numeric ID, so that ballerina:2 comes before ballerina:10
+    private static String ruleProvider(String ruleId) {
+        return ruleId.substring(0, Math.max(ruleId.lastIndexOf(':'), 0));
     }
 
     /**
@@ -850,7 +935,8 @@ public final class ScanUtils {
                                           Function<Package, AnalyzedSources> analyzedSources) {
         JsonObject scannedProject = new JsonObject();
         String name;
-        if (project.kind() == ProjectKind.WORKSPACE_PROJECT) {
+        // The source root of a single file is the file, and its package is anonymous
+        if (project.kind() == ProjectKind.WORKSPACE_PROJECT || project.kind() == ProjectKind.SINGLE_FILE_PROJECT) {
             name = Optional.of(project.sourceRoot().getFileName()).get().toString();
         } else {
             name = project.currentPackage().packageName().toString();
@@ -862,9 +948,12 @@ public final class ScanUtils {
                     project.currentPackage().packageVersion().toString());
         }
 
-        Path reportRoot = project.sourceRoot().toAbsolutePath().normalize();
+        Path reportRoot = project.kind() == ProjectKind.SINGLE_FILE_PROJECT
+                ? project.sourceRoot().toAbsolutePath().normalize().getParent()
+                : project.sourceRoot().toAbsolutePath().normalize();
         JsonArray scannedPackages = new JsonArray();
-        Map<String, JsonObject> scanReportPathAndFile = new LinkedHashMap<>();
+        // Keyed by path, so that the files are listed in the same order as the issues of the other reports
+        Map<String, JsonObject> scanReportPathAndFile = new TreeMap<>(ScanUtils::comparePaths);
         for (Package analyzedPackage : getAnalyzedPackages(project)) {
             String packageName = analyzedPackage.packageName().toString();
             JsonObject scannedPackage = new JsonObject();
@@ -893,7 +982,7 @@ public final class ScanUtils {
             }
         }
         scannedProject.add(SCAN_REPORT_PACKAGES, scannedPackages);
-        for (Issue issue : issues) {
+        for (Issue issue : inReportOrder(issues)) {
             IssueImpl issueImpl = (IssueImpl) issue;
             JsonObject scanReportFile = scanReportPathAndFile.computeIfAbsent(toReportFileKey(issueImpl.filePath()),
                     key -> createScanReportFile(issueImpl.fileName(), issueImpl.filePath()));
@@ -956,6 +1045,8 @@ public final class ScanUtils {
         if (project instanceof WorkspaceProject workspaceProject) {
             return workspaceProject.getResolution().dependencyGraph().toTopologicallySortedList().stream()
                     .filter(buildProject -> !ProjectUtils.isProjectEmpty(buildProject))
+                    .sorted(Comparator.comparing(buildProject -> buildProject.sourceRoot().toString(),
+                            ScanUtils::comparePaths))
                     .map(Project::currentPackage)
                     .toList();
         }
@@ -981,8 +1072,13 @@ public final class ScanUtils {
     /**
      * Returns a path relative to a root, with forward slashes on every OS so that the report can split paths into
      * folders, or null when the path is outside the root.
+     *
+     * @param root the root the path is made relative to
+     * @param path the path
+     * @return the relative path, which is empty for the root itself, or null when the path is outside the root
+     * @since 0.15.0
      */
-    private static String toRelativePath(Path root, Path path) {
+    public static String toRelativePath(Path root, Path path) {
         Path normalizedRoot = root.toAbsolutePath().normalize();
         Path normalizedPath = path.toAbsolutePath().normalize();
         if (!normalizedPath.startsWith(normalizedRoot)) {
@@ -1056,6 +1152,10 @@ public final class ScanUtils {
                 .offset());
 
         scanReportIssue.add(SCAN_REPORT_ISSUE_TEXT_RANGE, scanReportIssueTextRange);
+        String fingerprint = issueImpl.partialFingerprints().get(FINGERPRINT_KEY);
+        if (fingerprint != null) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_FINGERPRINT, fingerprint);
+        }
         if (suppressedIssue != null) {
             scanReportIssue.add(SCAN_REPORT_ISSUE_SUPPRESSION, getJsonSuppression(suppressedIssue));
         }
@@ -1513,7 +1613,10 @@ public final class ScanUtils {
         }
         TopLevelNode analyzerNode = entries.get(ANALYZER_TABLE);
         if (analyzerNode instanceof TomlTableArrayNode) {
-            scanTomlDocumentContent.getTables(ANALYZER_TABLE).forEach(loadAnalyzer(scanTomlFile));
+            for (Toml analyzerTable : scanTomlDocumentContent.getTables(ANALYZER_TABLE)) {
+                loadAnalyzer(analyzerTable, scanTomlFile, analyzerErrors);
+            }
+            errors.addAll(analyzerErrors);
         } else if (analyzerNode != null && !isEmptyArray(analyzerNode)) {
             ConfigError error = new ConfigError(analyzerNode.location().lineRange(),
                     DiagnosticLog.error(DiagnosticCode.INVALID_ANALYZER_LIST));
@@ -1570,6 +1673,7 @@ public final class ScanUtils {
             }
         });
         errors.sort(ConfigError.BY_POSITION);
+        analyzerErrors.sort(ConfigError.BY_POSITION);
         switch (validation) {
             case ALL -> failOnConfigErrors(displayPath, errors);
             case RULES -> failOnConfigErrors(displayPath, analyzerErrors);
@@ -1645,13 +1749,20 @@ public final class ScanUtils {
             if (severity.isPresent()) {
                 scanTomlFile.setFailOnSeverity(severity.get());
             } else {
-                errors.add(invalidConfigValue(value, GATE_FAIL_ON_SEVERITY, GateSeverity.VALUES));
+                errors.add(new ConfigError(value.location().lineRange(),
+                        DiagnosticLog.error(DiagnosticCode.INVALID_CONFIG_VALUE,
+                                String.valueOf(value.toNativeValue()), GATE_FAIL_ON_SEVERITY, GateSeverity.VALUES)));
             }
         });
 
         gateTable.get(GATE_FAIL_ON_COUNT).ifPresent(value -> {
             if (value.kind() == TomlType.INTEGER && value.toNativeValue() instanceof Number count
-                    && count.longValue() >= 1 && count.longValue() <= Integer.MAX_VALUE) {
+                    && count.longValue() > Integer.MAX_VALUE) {
+                errors.add(new ConfigError(value.location().lineRange(),
+                        DiagnosticLog.error(DiagnosticCode.NUMBER_TOO_LARGE, String.valueOf(count),
+                                "'" + GATE_FAIL_ON_COUNT + "'", Integer.MAX_VALUE)));
+            } else if (value.kind() == TomlType.INTEGER && value.toNativeValue() instanceof Number count
+                    && count.longValue() >= 1) {
                 scanTomlFile.setFailOnCount(count.intValue());
             } else {
                 errors.add(invalidConfigValue(value, GATE_FAIL_ON_COUNT, GATE_COUNT_VALUES));
@@ -1679,10 +1790,21 @@ public final class ScanUtils {
         });
     }
 
+    /**
+     * Returns the error for an invalid value of a key that does not take a string. A quoted value, such as
+     * {@code failOnCount = "5"}, is named as a string, since it reads like a valid value.
+     */
     private static ConfigError invalidConfigValue(TomlValueNode value, String key, String expected) {
+        DiagnosticCode code = value.kind() == TomlType.STRING
+                ? DiagnosticCode.INVALID_CONFIG_STRING_VALUE : DiagnosticCode.INVALID_CONFIG_VALUE;
         return new ConfigError(value.location().lineRange(),
-                DiagnosticLog.error(DiagnosticCode.INVALID_CONFIG_VALUE, String.valueOf(value.toNativeValue()), key,
-                        expected));
+                DiagnosticLog.error(code, String.valueOf(value.toNativeValue()), key, expected));
+    }
+
+    // A setting that takes a string gets the plain message, as a string value is wrong in content, not in type
+    private static ConfigError invalidStringSettingValue(TomlValueNode value, String key, String expected) {
+        return new ConfigError(value.location().lineRange(), DiagnosticLog.error(DiagnosticCode.INVALID_CONFIG_VALUE,
+                String.valueOf(value.toNativeValue()), key, expected));
     }
 
     /**
@@ -1719,65 +1841,115 @@ public final class ScanUtils {
     }
 
     /**
-     * Loads an analyzer to the {@link ScanTomlFile} representation of the Scan.toml
-     * file.
+     * Loads an analyzer to the {@link ScanTomlFile} representation of the Scan.toml file, adding an error for an
+     * unknown key or a missing or invalid value, since the analyzer would otherwise be left out without notice.
      *
-     * @param scanTomlFile the in-memory representation of the Scan.toml file
+     * @param analyzerTable the [[analyzer]] table
+     * @param scanTomlFile  the in-memory representation of the Scan.toml file
+     * @param errors        the errors found in the file
      */
-    private static Consumer<Toml> loadAnalyzer(ScanTomlFile scanTomlFile) {
-        return analyzerTable -> {
-            Map<String, Object> properties = analyzerTable.toMap();
-            Object analyzerOrg = properties.remove(ANALYZER_ORG);
-            String org = (analyzerOrg instanceof String) ? analyzerOrg.toString() : null;
-            Object analyzerName = properties.remove(ANALYZER_NAME);
-            String name = (analyzerName instanceof String) ? analyzerName.toString() : null;
-            Pattern versionPattern = Pattern.compile(CUSTOM_RULES_COMPILER_PLUGIN_VERSION_PATTERN);
-            Object analyzerVersion = properties.remove(ANALYZER_VERSION);
-            String version = (analyzerVersion instanceof String) && versionPattern.matcher(analyzerVersion.toString())
-                    .matches() ? analyzerVersion.toString() : null;
-            Object analyzerRepository = properties.remove(ANALYZER_REPOSITORY);
-            String repository = (analyzerRepository instanceof String) ? analyzerRepository.toString() : null;
-
-            if (org == null || org.isEmpty() || name == null || name.isEmpty()) {
-                return;
+    private static void loadAnalyzer(Toml analyzerTable, ScanTomlFile scanTomlFile, List<ConfigError> errors) {
+        List<String> keys = List.of(ANALYZER_ORG, ANALYZER_NAME, ANALYZER_VERSION, ANALYZER_REPOSITORY);
+        analyzerTable.rootNode().entries().forEach((key, node) -> {
+            if (!keys.contains(key)) {
+                errors.add(new ConfigError(node.location().lineRange(),
+                        DiagnosticLog.error(DiagnosticCode.UNKNOWN_CONFIG_KEY, key, "[" + ANALYZER_TABLE + "]",
+                                ANALYZER_KEY_VALUES)));
             }
-            boolean isLocalRepository = repository != null && repository.equals(LOCAL_REPOSITORY_NAME) &&
-                    version != null && !version.isEmpty();
-            String repo = isLocalRepository ? repository : null;
-            ScanTomlFile.Analyzer analyzer = new ScanTomlFile.Analyzer(org, name, version, repo);
-            scanTomlFile.setAnalyzer(analyzer);
-        };
+        });
+        LineRange tableRange = analyzerTable.rootNode().location().lineRange();
+        // Checked with the compiler's own rules, which also keeps a value from adding text to the generated import
+        Optional<String> org = analyzerName(analyzerTable, ANALYZER_ORG, ProjectUtils::validateOrgName,
+                ANALYZER_ORG_VALUES, tableRange, errors);
+        Optional<String> name = analyzerName(analyzerTable, ANALYZER_NAME, ProjectUtils::validatePackageName,
+                ANALYZER_NAME_VALUES, tableRange, errors);
+        // A value of another type, such as an inline table that Toml.get does not return, is an error too
+        checkStringEntry(analyzerTable, ANALYZER_VERSION, ANALYZER_VERSION_VALUES, errors);
+        checkStringEntry(analyzerTable, ANALYZER_REPOSITORY, "\"" + LOCAL_REPOSITORY_NAME + "\"", errors);
+        Optional<TomlValueNode> versionValue = analyzerTable.get(ANALYZER_VERSION)
+                .filter(value -> value.kind() == TomlType.STRING);
+        Optional<String> version = versionValue.map(value -> value.toNativeValue().toString())
+                .filter(ScanUtils::isVersion);
+        if (versionValue.isPresent() && version.isEmpty()) {
+            errors.add(invalidStringSettingValue(versionValue.get(), ANALYZER_VERSION, ANALYZER_VERSION_VALUES));
+        }
+        Optional<TomlValueNode> repositoryValue = analyzerTable.get(ANALYZER_REPOSITORY)
+                .filter(value -> value.kind() == TomlType.STRING);
+        Optional<String> repository = repositoryValue.map(value -> value.toNativeValue().toString())
+                .filter(LOCAL_REPOSITORY_NAME::equals);
+        if (repositoryValue.isPresent() && repository.isEmpty()) {
+            errors.add(invalidStringSettingValue(repositoryValue.get(), ANALYZER_REPOSITORY,
+                    "\"" + LOCAL_REPOSITORY_NAME + "\""));
+        }
+        // A package is found in the local repository only by its exact version, as in a Ballerina.toml dependency
+        if (repository.isPresent() && !analyzerTable.rootNode().entries().containsKey(ANALYZER_VERSION)) {
+            errors.add(new ConfigError(tableRange, DiagnosticLog.error(DiagnosticCode.MISSING_CONFIG_KEY,
+                    ANALYZER_VERSION, "[[" + ANALYZER_TABLE + "]] with " + ANALYZER_REPOSITORY + " = \""
+                            + LOCAL_REPOSITORY_NAME + "\"")));
+        }
+        if (org.isEmpty() || name.isEmpty()) {
+            return;
+        }
+        String repo = version.isPresent() ? repository.orElse(null) : null;
+        scanTomlFile.setAnalyzer(new ScanTomlFile.Analyzer(org.get(), name.get(), version.orElse(null), repo),
+                tableRange);
     }
 
     /**
-     * Loads a platform to the {@link ScanTomlFile} representation of the Scan.toml file. A platform without a name or
-     * a path is skipped.
+     * Returns the org or name of an [[analyzer]] table, adding an error when it is missing or not a valid name.
+     */
+    private static Optional<String> analyzerName(Toml analyzerTable, String key, Predicate<String> isValid,
+                                                 String expected, LineRange tableRange, List<ConfigError> errors) {
+        Optional<TomlValueNode> value = analyzerTable.get(key);
+        if (value.isEmpty()) {
+            errors.add(new ConfigError(tableRange, DiagnosticLog.error(DiagnosticCode.MISSING_CONFIG_KEY, key,
+                    "[[" + ANALYZER_TABLE + "]]")));
+            return Optional.empty();
+        }
+        if (value.get().kind() == TomlType.STRING) {
+            String text = value.get().toNativeValue().toString();
+            if (!text.isEmpty() && isValid.test(text)) {
+                return Optional.of(text);
+            }
+        }
+        errors.add(invalidStringSettingValue(value.get(), key, expected));
+        return Optional.empty();
+    }
+
+    private static boolean isVersion(String version) {
+        try {
+            SemanticVersion.from(version);
+            return true;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /**
+     * Loads a platform to the {@link ScanTomlFile} representation of the Scan.toml file, adding an error for a
+     * platform without a name. A platform without a path is recorded as such, since it fails only when it is selected.
      *
      * @param scanTomlFile the in-memory representation of the Scan.toml file
      * @param baseDir      the directory relative paths are resolved against
      */
     private static void loadPlatform(Toml platformTable, ScanTomlFile scanTomlFile, Path baseDir,
                                      List<ConfigError> errors) {
-        // A name or path of another type would otherwise read as missing
+        // Past these checks, the name is a non-blank string and the path is a string or missing
         int errorCount = errors.size();
-        checkStringEntry(platformTable, PLATFORM_NAME, "a platform name, such as \"sonarqube\"", errors);
+        checkStringEntry(platformTable, PLATFORM_NAME, PLATFORM_NAME_VALUES, errors);
         checkStringEntry(platformTable, PLATFORM_PATH, "the path or URL of the plugin JAR", errors);
+        checkPlatformName(platformTable, errors);
         if (errors.size() > errorCount) {
             return;
         }
         Map<String, Object> properties = platformTable.toMap();
-        Object platformName = properties.remove(PLATFORM_NAME);
-        Optional<String> name = (platformName instanceof String) ? Optional.of(platformName.toString())
-                : Optional.empty();
+        String name = (String) properties.remove(PLATFORM_NAME);
         Object platformPath = properties.remove(PLATFORM_PATH);
         Optional<String> path = (platformPath instanceof String) ? Optional.of(platformPath.toString())
                 : Optional.empty();
 
-        if (name.isEmpty() || name.get().isEmpty()) {
-            return;
-        }
         if (path.isEmpty()) {
-            scanTomlFile.addPlatformWithoutPath(name.get());
+            scanTomlFile.addPlatformWithoutPath(name);
             return;
         }
 
@@ -1797,8 +1969,23 @@ public final class ScanUtils {
             }
         }
 
-        ScanTomlFile.Platform platform = new ScanTomlFile.Platform(name.get(), jarPath, properties);
+        ScanTomlFile.Platform platform = new ScanTomlFile.Platform(name, jarPath, properties);
         scanTomlFile.setPlatform(platform);
+    }
+
+    /**
+     * Adds an error for a platform whose name is missing or blank, since --platforms could never select it, and a
+     * misspelled key such as {@code nmae} would otherwise leave the platform out without notice.
+     */
+    private static void checkPlatformName(Toml platformTable, List<ConfigError> errors) {
+        TopLevelNode nameNode = platformTable.rootNode().entries().get(PLATFORM_NAME);
+        if (nameNode == null) {
+            errors.add(new ConfigError(platformTable.rootNode().location().lineRange(),
+                    DiagnosticLog.error(DiagnosticCode.PLATFORM_NAME_MISSING)));
+        } else if (nameNode instanceof TomlKeyValueNode keyValue && keyValue.value().kind() == TomlType.STRING
+                && keyValue.value().toNativeValue().toString().isBlank()) {
+            errors.add(invalidStringSettingValue(keyValue.value(), PLATFORM_NAME, PLATFORM_NAME_VALUES));
+        }
     }
 
     /**
@@ -1871,6 +2058,8 @@ public final class ScanUtils {
             errors.add(invalidConfigValue(rules, key, RULE_LIST_VALUES));
             return;
         }
+        rulesArray.elements().forEach(rule -> scanTomlFile.setRuleLocation(rule.toNativeValue().toString(),
+                rule.location().lineRange()));
         List<String> ruleIds = rulesArray.toNativeValue().stream().map(Object::toString).toList();
         ruleIds.forEach(rule -> {
             ScanTomlFile.RuleToFilter ruleToFilter = new ScanTomlFile.RuleToFilter(rule);

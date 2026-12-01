@@ -19,29 +19,10 @@
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
-    "filePath": "<ABS_SOURCE_ROOT>/main.bal"
-  },
-  {
-    "location": {
-      "filePath": "main.bal",
-      "startLine": 17,
-      "endLine": 22,
-      "startColumn": 1,
-      "endColumn": 2,
-      "startOffset": 648,
-      "length": 134,
-      "snippet": "function getResult() returns int|error => 1;\n\npublic function main() {\n    // Non-compliant\n    int result = checkpanic getResult();\n}"
-    },
-    "rule": {
-      "id": "exampleOrg/example_module_static_code_analyzer:1",
-      "numericId": 1,
-      "description": "rule 1",
-      "tags": [],
-      "ruleKind": "CODE_SMELL"
-    },
-    "source": "EXTERNAL",
-    "fileName": "main.bal",
-    "filePath": "<ABS_SOURCE_ROOT>/main.bal"
+    "filePath": "<ABS_SOURCE_ROOT>/main.bal",
+    "partialFingerprints": {
+      "ballerinaScanHash/v1": "39eabff86dc578a102130939e7ede1de:1"
+    }
   },
   {
     "location": {
@@ -63,6 +44,34 @@
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
-    "filePath": "<ABS_SOURCE_ROOT>/main.bal"
+    "filePath": "<ABS_SOURCE_ROOT>/main.bal",
+    "partialFingerprints": {
+      "ballerinaScanHash/v1": "c60ac9c75e5a827a21a64bddbd789541:1"
+    }
+  },
+  {
+    "location": {
+      "filePath": "main.bal",
+      "startLine": 17,
+      "endLine": 22,
+      "startColumn": 1,
+      "endColumn": 2,
+      "startOffset": 648,
+      "length": 134,
+      "snippet": "function getResult() returns int|error => 1;\n\npublic function main() {\n    // Non-compliant\n    int result = checkpanic getResult();\n}"
+    },
+    "rule": {
+      "id": "exampleOrg/example_module_static_code_analyzer:1",
+      "numericId": 1,
+      "description": "rule 1",
+      "tags": [],
+      "ruleKind": "CODE_SMELL"
+    },
+    "source": "EXTERNAL",
+    "fileName": "main.bal",
+    "filePath": "<ABS_SOURCE_ROOT>/main.bal",
+    "partialFingerprints": {
+      "ballerinaScanHash/v1": "3f39008718f82dc686798a3a9c33b6d2:1"
+    }
   }
 ]
