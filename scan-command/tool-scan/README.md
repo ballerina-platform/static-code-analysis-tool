@@ -239,7 +239,7 @@ Every failure other than an interrupt is reported on standard error as `bal scan
 
 The `bal` launcher parses the options before the tool runs, and rejects two kinds of input itself, which exit with `1` and are reported as `ballerina: <message>`: a value given to an on/off option other than `true` or `false`, such as `--scan-report=yes`, and an option given twice, such as `--format=json --format=sarif` or `--scan-report --scan-report`. Only `--include-rules`, `--exclude-rules` and `--platforms` can be given more than once, and their values are combined.
 
-`bal scan` checks the whole `Scan.toml` file and reports every mistake at once with its line and column, exiting with code `1`: an unknown table or key, such as `[gates]`, and a value of the wrong type in `[[platform]]`, `[rule]`, `[suppression]`, `[gate]` or `[analysis]`. The entries of `[[analyzer]]` are not validated.
+`bal scan` checks the whole `Scan.toml` file and reports every mistake at once with its line and column, exiting with code `1`: an unknown table or key, such as `[gates]`, a value of the wrong type in `[[platform]]`, `[rule]`, `[suppression]`, `[gate]` or `[analysis]`, and an `[[analyzer]]` entry with an unknown key, a missing or invalid `org` or `name`, an invalid `version`, a `repository` other than `"local"`, or `repository = "local"` without a `version`. An analyzer that cannot be resolved, such as one with a misspelled `org` or `name` or a `version` that does not exist, is an error too, instead of being skipped.
 
 By default no gate is set, so findings never fail the scan. The gate is set with `--fail-on-severity` and `--fail-on-count`, or with the `[gate]` table of `Scan.toml`, and fails the scan when the number of issues at or above the severity reaches the count:
 
