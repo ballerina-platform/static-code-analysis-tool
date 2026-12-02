@@ -168,6 +168,8 @@ The console output is printed as sections, in this order, with one blank line be
 
 The scan uses the dependency versions locked in `Dependencies.toml`, as `bal build --locking-mode=hard` does. A package without `Dependencies.toml` is not scanned, in the command line or the editor, and neither are its rules listed; run `bal build` first to lock its dependencies. An empty package needs none. When a package uses a dependency that its `Dependencies.toml` does not lock, such as one imported by generated code, the scan resolves the dependencies as `bal build` does, which can look up newer versions in Central, since the locked mode would use the version bundled with the distribution; in a workspace, it does so for every package. The command-line scan warns, naming the unlocked dependencies, and asks to run `bal build`; the scan in the editor does not show the warning. The scan does not update `Dependencies.toml`. Only the analyzers declared in `Scan.toml` are resolved by the scan, since they are not dependencies of the package. In a workspace, each package needs its own `Dependencies.toml`, and the issues of every package are printed as one document.
 
+Before compiling, `bal scan` runs the build tools of each package, the `[[tool]]` entries of `Ballerina.toml`, as `bal build` does, so that the modules they generate, such as the client of `bal persist`, exist on a clean checkout. A build tool that fails stops the scan. The scan in the editor does not run build tools, so it needs the generated modules, for example from an earlier `bal build`.
+
 ## Scan report
 
 To generate a detailed HTML report of the analysis results, add `html` to `--report`:

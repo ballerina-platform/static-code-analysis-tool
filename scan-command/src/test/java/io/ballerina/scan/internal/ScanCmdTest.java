@@ -23,6 +23,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.projects.Project;
+import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
@@ -47,6 +48,7 @@ import picocli.CommandLine;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +64,7 @@ import static io.ballerina.scan.TestConstants.LINUX_LINE_SEPARATOR;
 import static io.ballerina.scan.TestConstants.WINDOWS_LINE_SEPARATOR;
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINAX_ORG;
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_ORG;
+import static io.ballerina.scan.utils.DiagnosticCode.BUILD_TOOLS_FAILED;
 import static io.ballerina.scan.utils.DiagnosticCode.COMPILATION_CONTAINS_ERRORS;
 import static io.ballerina.scan.utils.DiagnosticCode.EMPTY_PACKAGE;
 import static io.ballerina.scan.utils.DiagnosticCode.MISSING_DEPENDENCIES_TOML;
@@ -1240,6 +1243,106 @@ public class ScanCmdTest extends BaseTest {
         } finally {
             ProjectUtils.deleteDirectory(root);
         }
+    }
+
+    @Test(description = "test the build tools of a package run before the scan, and a tool that fails stops it",
+            dataProvider = "build-tool-targets")
+    void testScanCommandRunsBuildTools(boolean workspace, String header) throws IOException {
+        Path root = Files.createTempDirectory("scan-build-tools");
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.nonexistenttool]]
+                    id = "generate"
+                    targetModule = "tools.generated"
+                    """, StandardOpenOption.APPEND);
+            if (workspace) {
+                Files.writeString(root.resolve("Ballerina.toml"), """
+                        [workspace]
+                        packages = ["tools"]
+                        """);
+            }
+            System.setProperty("user.dir", (workspace ? root : ballerinaProject).toString());
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.startsWith(header), output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "build tool execution contains errors")), output);
+            Assert.assertSame(Thread.currentThread().getContextClassLoader(), contextClassLoader);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test the modules a build tool generates are scanned, and the context class loader the "
+            + "tool changes is restored")
+    void testScanCommandScansGeneratedModules() throws IOException {
+        Path root = Files.createTempDirectory("scan-generated-modules");
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.generator]]
+                    id = "generate"
+                    targetModule = "tools.gen"
+                    """, StandardOpenOption.APPEND);
+            Files.writeString(ballerinaProject.resolve("generated.bal"), """
+                    import tools.gen;
+
+                    function useGenerated() returns int => gen:value();
+                    """);
+            List<Path> generatedFor = new ArrayList<>();
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    generatedFor.add(buildProject.sourceRoot());
+                    Path module = buildProject.sourceRoot().resolve("generated").resolve("gen");
+                    try {
+                        Files.createDirectories(module);
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    toolStream.println("\tgenerator(generate)");
+                    Thread.currentThread().setContextClassLoader(ClassLoader.getSystemClassLoader());
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertEquals(generatedFor, List.of(ballerinaProject));
+            Assert.assertTrue(output.startsWith("\tgenerator(generate)\n\nRunning Scans\n"), output);
+            Assert.assertSame(Thread.currentThread().getContextClassLoader(), contextClassLoader);
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @DataProvider(name = "build-tool-targets")
+    Object[][] buildToolTargets() {
+        return new Object[][]{
+                {false, "Executing Build Tools\n"},
+                {true, "Executing Build Tools\n\tdemo/tools:0.1.0\n"},
+        };
     }
 
     @Test(description = "test a workspace prints the issues of all its packages as one document on standard output")
