@@ -391,17 +391,6 @@ public class ScanCmd implements BLauncherCmd {
 
         resolveOptions();
         Project project = getProject();
-        // Listing the rules does not need the generated modules, so it does not write them
-        if (!listRules && project instanceof BuildProject buildProject
-                && !buildProject.currentPackage().manifest().tools().isEmpty()) {
-            // A package without a lock file is reported before the tools write anything
-            if (!ProjectUtils.isProjectEmpty(project)) {
-                ScanUtils.requireLockedDependencies(project);
-            }
-            runBuildTools(buildProject);
-            // Loaded again, so that the generated modules are read
-            project = getProject();
-        }
         if (ProjectUtils.isProjectEmpty(project)) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.EMPTY_PACKAGE));
         }
@@ -1141,13 +1130,25 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Loads the project to scan.
+     * Loads the project to scan, after running the build tools of the package unless the rules are listed.
      *
      * @return the project
      * @throws RuntimeException if the path is not a valid Ballerina project, which exits as an invalid target
      */
     protected Project getProject() {
-        return loadTarget();
+        Project project = loadTarget();
+        // Listing the rules does not need the generated modules, so it does not write them
+        if (!listRules && project instanceof BuildProject buildProject
+                && !buildProject.currentPackage().manifest().tools().isEmpty()) {
+            // A package without a lock file is reported before the tools write anything
+            if (!ProjectUtils.isProjectEmpty(project)) {
+                ScanUtils.requireLockedDependencies(project);
+            }
+            runBuildTools(buildProject);
+            // Loaded again, so that the generated modules are read
+            project = loadTarget();
+        }
+        return project;
     }
 
     private Project loadTarget() {
