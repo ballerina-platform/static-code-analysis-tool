@@ -263,6 +263,86 @@ public class ReporterImplTest {
         Assert.assertTrue(ownContext.getReporter().getIssues().isEmpty());
     }
 
+    @Test(description = "test the recording context passes a report with a rule to the wrapped reporter and reads "
+            + "the other settings from the wrapped context")
+    void testRecordingScannerContextWithAcceptingDelegate() {
+        Rule rule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG);
+        List<Rule> received = new ArrayList<>();
+        Reporter accepting = new Reporter() {
+            @Override
+            public void reportIssue(Document reportedDocument, Location location, int ruleId) {
+                Assert.fail("reported by ID " + ruleId);
+            }
+
+            @Override
+            public void reportIssue(Document reportedDocument, Location location, Rule reportedRule) {
+                received.add(reportedRule);
+            }
+        };
+        Map<String, Object> userData = Map.of("key", "value");
+        RecordingScannerContext context = new RecordingScannerContext(new ScannerContext() {
+            @Override
+            public Reporter getReporter() {
+                return accepting;
+            }
+
+            @Override
+            public Map<String, Object> userData() {
+                return userData;
+            }
+
+            @Override
+            public boolean isExcludeTests() {
+                return true;
+            }
+        }, List.of(rule));
+        Document document = mainDocument();
+
+        context.getReporter().reportIssue(document, document.syntaxTree().rootNode().location(), rule);
+
+        Assert.assertEquals(received, List.of(rule));
+        Assert.assertEquals(context.issues().size(), 1);
+        Assert.assertEquals(context.issues().get(0).rule(), rule);
+        Assert.assertSame(context.userData(), userData);
+        Assert.assertTrue(context.isExcludeTests());
+    }
+
+    @Test(description = "test a rule implemented elsewhere whose tags are null is reported without tags")
+    void testReporterWithRuleWithNullTags() {
+        Rule rule = new Rule() {
+            @Override
+            public String id() {
+                return "exampleOrg/exampleName:7";
+            }
+
+            @Override
+            public int numericId() {
+                return 7;
+            }
+
+            @Override
+            public String description() {
+                return "rule implemented by an analyzer";
+            }
+
+            @Override
+            public RuleKind kind() {
+                return RuleKind.BUG;
+            }
+
+            @Override
+            public List<String> tags() {
+                return null;
+            }
+        };
+        ReporterImpl reporter = new ReporterImpl(List.of());
+        Document document = mainDocument();
+
+        reporter.reportIssue(document, document.syntaxTree().rootNode().location(), rule);
+
+        Assert.assertEquals(reporter.getIssues().get(0).rule().tags(), List.of());
+    }
+
     private static Document mainDocument() {
         Path validBalProject = Paths.get("src", "test", "resources", "test-resources",
                 "valid-single-file-project", "main.bal");
