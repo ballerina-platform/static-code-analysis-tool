@@ -391,27 +391,29 @@ public class ScanCmd implements BLauncherCmd {
 
         resolveOptions();
         Project project = getProject();
+        // Listing the rules does not need the generated modules, so it does not write them
+        if (!listRules && project instanceof BuildProject buildProject
+                && !buildProject.currentPackage().manifest().tools().isEmpty()) {
+            // A package without a lock file is reported before the tools write anything
+            if (!ProjectUtils.isProjectEmpty(project)) {
+                ScanUtils.requireLockedDependencies(project);
+            }
+            runBuildTools(buildProject);
+            // Loaded again, so that the generated modules are read
+            project = getProject();
+        }
         if (ProjectUtils.isProjectEmpty(project)) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.EMPTY_PACKAGE));
         }
         ScanUtils.requireLockedDependencies(project);
-        if (project instanceof BuildProject buildProject && runBuildTools(buildProject)) {
-            // Loaded again, so that the generated modules are read
-            project = getProject();
-        }
         executeProject(project);
     }
 
     /**
      * Runs the build tools of the package, the {@code [[tool]]} entries of its Ballerina.toml, as {@code bal build}
      * does, so that the modules they generate exist on a clean checkout.
-     *
-     * @return whether the package has build tools
      */
-    private boolean runBuildTools(BuildProject buildProject) {
-        if (buildProject.currentPackage().manifest().tools().isEmpty()) {
-            return false;
-        }
+    private void runBuildTools(BuildProject buildProject) {
         section(Section.BUILD_TOOLS);
         // The task starts with a blank line of its own, which the layout adds where needed
         PrintStream toolStream = new PrintStream(new LeadingLineFeedFilter(errorStream), true,
@@ -419,7 +421,8 @@ public class ScanCmd implements BLauncherCmd {
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
         try {
             executeBuildTools(buildProject, toolStream);
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | ServiceConfigurationError | LinkageError ex) {
+            // A tool jar built for another distribution fails to load with an error
             Package currentPackage = buildProject.currentPackage();
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.BUILD_TOOLS_FAILED,
                     currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value(),
@@ -428,7 +431,6 @@ public class ScanCmd implements BLauncherCmd {
             Thread.currentThread().setContextClassLoader(contextClassLoader);
             toolStream.flush();
         }
-        return true;
     }
 
     /**

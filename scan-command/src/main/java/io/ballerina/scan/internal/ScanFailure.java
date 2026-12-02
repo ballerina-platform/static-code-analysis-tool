@@ -23,6 +23,7 @@ import io.ballerina.scan.utils.ScanToolException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Stops a scan with an exit code and the error report written to standard error: a {@code bal scan: error:} line,
@@ -84,7 +85,9 @@ final class ScanFailure extends RuntimeException {
     static String describe(Throwable exception) {
         // A launcher exception, such as for dependencies that are not locked, carries its message in a list
         if (exception instanceof BLauncherException launcherException && !launcherException.getMessages().isEmpty()) {
-            return String.join(System.lineSeparator(), launcherException.getMessages()).replaceFirst("^error: ", "");
+            return launcherException.getMessages().stream()
+                    .map(message -> message.replaceFirst("^error: ", ""))
+                    .collect(Collectors.joining(System.lineSeparator()));
         }
         String message = exception.getMessage();
         return message != null && !message.isBlank() ? message : exception.getClass().getName();

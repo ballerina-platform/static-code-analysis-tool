@@ -1114,6 +1114,15 @@ public class ScanCmdTest extends BaseTest {
                 LauncherUtils.createLauncherException("build tool execution contains errors")),
                 "build tool execution contains errors");
         Assert.assertEquals(ScanFailure.describe(new BLauncherException()), BLauncherException.class.getName());
+        Assert.assertEquals(ScanFailure.describe(new TwoMessagesException()),
+                "first" + System.lineSeparator() + "second");
+    }
+
+    private static final class TwoMessagesException extends BLauncherException {
+        @Override
+        public List<String> getMessages() {
+            return List.of("error: first", "error: second");
+        }
     }
 
     @Test(description = "test the build tools of a package run before the scan, and a tool that fails stops it")
@@ -1139,6 +1148,91 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
         } finally {
             Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test --list-rules does not run the build tools of a package")
+    void testListRulesDoesNotRunBuildTools() throws IOException {
+        Path root = Files.createTempDirectory("list-rules-build-tools");
+        try {
+            Path ballerinaProject = createToolPackage(root, "nonexistenttool");
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            try {
+                new CommandLine(scanCmd).parseArgs("--list-rules");
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertFalse(output.contains("Executing Build Tools"), output);
+            Assert.assertTrue(output.contains("ballerina:1"), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package whose modules are all generated needs Dependencies.toml once they are")
+    void testGeneratedPackageRequiresDependenciesToml() throws IOException {
+        Path root = Files.createTempDirectory("generated-package");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator");
+            Files.delete(ballerinaProject.resolve("main.bal"));
+            Files.delete(ballerinaProject.resolve("Dependencies.toml"));
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream) {
+                    Path module = buildProject.sourceRoot().resolve("generated").resolve("gen");
+                    try {
+                        Files.createDirectories(module);
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(MISSING_DEPENDENCIES_TOML,
+                    "demo/tools")), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a build tool that fails to load stops the scan with an error that names the package")
+    void testBuildToolLinkageError() throws IOException {
+        Path root = Files.createTempDirectory("build-tool-linkage-error");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator");
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream) {
+                    throw new NoClassDefFoundError("io/example/Missing");
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "io/example/Missing")), output);
+        } finally {
             ProjectUtils.deleteDirectory(root);
         }
     }

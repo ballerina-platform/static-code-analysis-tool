@@ -199,9 +199,9 @@ Each issue in the JSON output has a `location` with one-based lines and columns,
 
 Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON, or SARIF with `--format=sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
 
-The console output is printed as sections, in this order, with one blank line between them: configuration, warnings, progress, issues, issue summary, report locations, platform output and the gate result. A section that prints nothing is left out, and warnings raised during the scan, such as unmatched suppressions, are printed before the section that follows them.
+The console output is printed as sections, in this order, with one blank line between them: build tool output, configuration, warnings, progress, issues, issue summary, report locations, platform output and the gate result. A section that prints nothing is left out, and warnings raised during the scan, such as unmatched suppressions, are printed before the section that follows them.
 
-Before compiling, `bal scan` runs the build tools of the package, the `[[tool]]` entries of `Ballerina.toml`, as `bal build` does, so that the modules they generate, such as the client of `bal persist`, exist on a clean checkout. A build tool that fails stops the scan. The scan in the editor does not run build tools, so it needs the generated modules, for example from an earlier `bal build`.
+Before compiling, `bal scan` runs the build tools of the package, the `[[tool]]` entries of `Ballerina.toml`, as `bal build` does, so that the modules they generate, such as the client of `bal persist`, exist on a clean checkout. A build tool that fails stops the scan. `--list-rules` and the scan in the editor do not run build tools, so it needs the generated modules, for example from an earlier `bal build`.
 
 ## Scan report
 
