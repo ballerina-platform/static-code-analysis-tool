@@ -19,6 +19,7 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.cli.BLauncherCmd;
+import io.ballerina.cli.task.RunBuildToolsTask;
 import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
@@ -91,6 +92,7 @@ import java.util.stream.Stream;
 
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_RULE_PREFIX;
 import static io.ballerina.scan.internal.ScanToolConstants.COMBINING_RESULTS_LOG;
+import static io.ballerina.scan.internal.ScanToolConstants.EXECUTING_BUILD_TOOLS_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.LOADING_CONFIGURATIONS_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.RESOLVING_WORKSPACE_DEPENDENCIES_LOG;
@@ -412,7 +414,7 @@ public class ScanCmd implements BLauncherCmd {
      * are loaded or the packages are scanned, so that those lines stay together.
      */
     private void section(Section section) {
-        boolean continuesBlock = section == Section.LOADING
+        boolean continuesBlock = section == Section.LOADING || section == Section.BUILD_TOOLS
                 || (section == Section.RUNNING && layout.current() == Section.RUNNING);
         if (!continuesBlock) {
             flushWarnings();
@@ -1744,16 +1746,108 @@ public class ScanCmd implements BLauncherCmd {
      *                          if the dependencies of a package are not locked
      */
     protected Project getProject() {
-        Project project = loadProject();
+        // The warnings of a load that the build tools make out of date are dropped
+        List<String> loadWarnings = new ArrayList<>();
+        Project project = loadProject(loadWarnings::add);
         ScanUtils.requireLockedDependencies(project);
+        // Listing the rules does not need the generated modules, so it does not write them
+        if (!listRules && runBuildTools(project)) {
+            // Loaded again, so that the generated modules and the dependencies they import are read
+            project = loadProject(this::warnOnce);
+            // A package whose modules are all generated was empty before, so its lock file was not required
+            ScanUtils.requireLockedDependencies(project);
+        } else {
+            loadWarnings.forEach(this::warnOnce);
+        }
         return project;
+    }
+
+    /**
+     * Runs the build tools of each package, the {@code [[tool]]} entries of its Ballerina.toml, as {@code bal build}
+     * does, so that the modules they generate exist on a clean checkout.
+     *
+     * @return whether any package has build tools
+     */
+    private boolean runBuildTools(Project project) {
+        List<BuildProject> packages = switch (project) {
+            case BuildProject buildProject -> List.of(buildProject);
+            case WorkspaceProject workspaceProject -> List.copyOf(workspaceProject.projects());
+            default -> List.of();
+        };
+        List<BuildProject> withTools = packages.stream()
+                .filter(buildProject -> !buildProject.currentPackage().manifest().tools().isEmpty())
+                .toList();
+        if (withTools.isEmpty()) {
+            return false;
+        }
+        section(Section.BUILD_TOOLS);
+        boolean workspace = project.kind() == ProjectKind.WORKSPACE_PROJECT;
+        // The task starts with a blank line of its own, which the layout adds where needed
+        PrintStream toolStream = new PrintStream(new LeadingLineFeedFilter(errorStream), true,
+                errorStream.charset());
+        if (workspace) {
+            toolStream.println(EXECUTING_BUILD_TOOLS_LOG);
+        }
+        // The task sets the context class loader of the thread to the system class loader when it finishes
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            for (BuildProject buildProject : withTools) {
+                try {
+                    executeBuildTools(buildProject, toolStream, workspace);
+                } catch (RuntimeException | ServiceConfigurationError | LinkageError ex) {
+                    // A tool jar built for another distribution fails to load with an error
+                    Package currentPackage = buildProject.currentPackage();
+                    throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.BUILD_TOOLS_FAILED,
+                            currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value(),
+                            ScanFailure.describe(ex)));
+                }
+            }
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            toolStream.flush();
+        }
+        return true;
+    }
+
+    /**
+     * Runs the build tools of a package with the task that {@code bal build} uses. Tests replace it, since a build
+     * tool cannot be installed for them.
+     */
+    void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+        new RunBuildToolsTask(toolStream, false, new ArrayList<>(), workspace).execute(buildProject);
+    }
+
+    /**
+     * Drops the line feeds written before the first other character.
+     */
+    private static final class LeadingLineFeedFilter extends OutputStream {
+        private final OutputStream target;
+        private boolean started;
+
+        LeadingLineFeedFilter(OutputStream target) {
+            this.target = target;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            if (!started && (b == '\n' || b == '\r')) {
+                return;
+            }
+            started = true;
+            target.write(b);
+        }
+
+        @Override
+        public void flush() throws IOException {
+            target.flush();
+        }
     }
 
     /**
      * Loads the package, workspace or file to scan, failing as an invalid target when the path is not one, and as a
      * runtime error when it cannot be loaded.
      */
-    private Project loadProject() {
+    private Project loadProject(Consumer<String> warn) {
         if (!isBallerinaProjectPath()) {
             Optional<Path> packageRoot = getEnclosingPackageRoot();
             if (packageRoot.isPresent()) {
@@ -1767,7 +1861,7 @@ public class ScanCmd implements BLauncherCmd {
         String loadFailure = DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath);
         ProjectLoadResult loadResult;
         try {
-            loadResult = ScanUtils.loadProject(projectPath, BuildOptions.builder().build(), this::warn);
+            loadResult = ScanUtils.loadProject(projectPath, BuildOptions.builder().build(), warn);
         } catch (RuntimeException ex) {
             throw ScanFailure.runtime(loadFailure, List.of("error: " + ScanFailure.describe(ex)));
         }

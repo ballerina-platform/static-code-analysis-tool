@@ -23,6 +23,7 @@ import io.ballerina.scan.utils.ScanToolException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Stops a scan with an exit code and the error report written to standard error: a {@code bal scan: error:} line,
@@ -76,11 +77,6 @@ final class ScanFailure extends RuntimeException {
         if (exception instanceof ScanToolException toolException) {
             return runtime(toolException.getMessage(), toolException.diagnostics());
         }
-        // A launcher exception, such as for dependencies that are not locked, carries its message in a list
-        if (exception instanceof BLauncherException launcherException && !launcherException.getMessages().isEmpty()) {
-            return runtime(String.join(System.lineSeparator(), launcherException.getMessages())
-                    .replaceFirst("^error: ", ""));
-        }
         return runtime(describe(exception));
     }
 
@@ -88,6 +84,17 @@ final class ScanFailure extends RuntimeException {
      * Returns the message of an exception, or its class name when it has none.
      */
     static String describe(Throwable exception) {
+        // A launcher exception, such as for dependencies that are not locked, carries its message in a list
+        if (exception instanceof BLauncherException launcherException) {
+            // A tool that throws an exception without a message is reported as 'error: null'
+            String messages = launcherException.getMessages().stream()
+                    .map(message -> message.replaceFirst("^error: ", ""))
+                    .filter(message -> !message.isBlank() && !message.equals("null"))
+                    .collect(Collectors.joining(System.lineSeparator()));
+            if (!messages.isEmpty()) {
+                return messages;
+            }
+        }
         String message = exception.getMessage();
         return message != null && !message.isBlank() ? message : exception.getClass().getName();
     }
