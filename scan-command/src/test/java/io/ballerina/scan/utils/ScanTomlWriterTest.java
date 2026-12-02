@@ -183,6 +183,22 @@ public class ScanTomlWriterTest extends BaseTest {
                 "opts = { \"sonar.x\" = \"y\" }"));
     }
 
+    @Test(description = "test a top-level key outside the known tables is kept, quoted when it is not a bare key")
+    void testTopLevelKeyPreserved() throws IOException {
+        Files.writeString(scanTomlPath, """
+                "custom.key" = "x"
+
+                [rule]
+                exclude = ["ballerina:1"]
+                """, StandardCharsets.UTF_8);
+
+        ScanTomlWriter.addGlobalExclusion(scanTomlPath, "ballerina:2");
+
+        String content = Files.readString(scanTomlPath, StandardCharsets.UTF_8);
+        Assert.assertTrue(content.contains("\"custom.key\" = \"x\"\n"), content);
+        Assert.assertTrue(content.contains("exclude = [\"ballerina:1\", \"ballerina:2\"]"), content);
+    }
+
     @Test(description = "test a Scan.toml with errors is not rewritten", dataProvider = "scan-tomls-with-errors")
     void testFileWithErrorsNotRewritten(String original) throws IOException {
         Files.writeString(scanTomlPath, original, StandardCharsets.UTF_8);

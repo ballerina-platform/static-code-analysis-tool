@@ -139,10 +139,14 @@ final class TomlKeys {
     }
 
     private static boolean tableArrayAndGeneratedTable(TopLevelNode first, TopLevelNode second) {
-        return first instanceof TomlTableArrayNode array && !array.children().isEmpty()
-                && second instanceof TomlTableNode table && table.generated()
-                || second instanceof TomlTableArrayNode otherArray && !otherArray.children().isEmpty()
-                && first instanceof TomlTableNode other && other.generated();
+        return isSubTableOf(first, second) || isSubTableOf(second, first);
+    }
+
+    // A table defined before the array, such as [platform.settings] before [["platform"]], is a duplicate in TOML
+    private static boolean isSubTableOf(TopLevelNode arrayNode, TopLevelNode tableNode) {
+        return arrayNode instanceof TomlTableArrayNode array && !array.children().isEmpty()
+                && tableNode instanceof TomlTableNode table && table.generated()
+                && BY_POSITION.compare(array.children().get(0), table) < 0;
     }
 
     // The element of a table array written last before a node, or the first element when the node comes before all
