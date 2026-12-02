@@ -35,6 +35,7 @@ final class ConsoleLayout {
      * The sections of the console output.
      */
     enum Section {
+        BUILD_TOOLS,
         RESOLVING,
         LOADING,
         WARNINGS,

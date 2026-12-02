@@ -85,6 +85,7 @@ public enum DiagnosticCode {
     INVALID_CONFIG_STRING_VALUE("STATIC_ANALYSIS_ERROR_063", "invalid.config.string.value"),
     UNKNOWN_CONFIG_RULE("STATIC_ANALYSIS_ERROR_064", "unknown.config.rule"),
     INCOMPLETE_RULE("STATIC_ANALYSIS_ERROR_067", "incomplete.rule"),
+    BUILD_TOOLS_FAILED("STATIC_ANALYSIS_ERROR_068", "build.tools.failed"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
     UNKNOWN_RULE_PROVIDER("STATIC_ANALYSIS_WARNING_006", "unknown.rule.provider"),
