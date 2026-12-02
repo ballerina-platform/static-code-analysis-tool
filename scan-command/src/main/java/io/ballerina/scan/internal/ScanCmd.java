@@ -25,9 +25,7 @@ import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.ProjectLoadResult;
 import io.ballerina.projects.directory.BuildProject;
-import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.directory.WorkspaceProject;
-import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectConstants;
 import io.ballerina.projects.util.ProjectPaths;
 import io.ballerina.projects.util.ProjectUtils;
@@ -1769,10 +1767,7 @@ public class ScanCmd implements BLauncherCmd {
         String loadFailure = DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath);
         ProjectLoadResult loadResult;
         try {
-            // The scan never updates Dependencies.toml, so it uses the locked versions instead of looking for
-            // newer ones in Central after every source change.
-            BuildOptions buildOptions = BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).build();
-            loadResult = ProjectLoader.load(projectPath, buildOptions);
+            loadResult = ScanUtils.loadProject(projectPath, BuildOptions.builder().build(), this::warn);
         } catch (RuntimeException ex) {
             throw ScanFailure.runtime(loadFailure, List.of("error: " + ScanFailure.describe(ex)));
         }

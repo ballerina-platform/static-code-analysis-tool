@@ -20,11 +20,14 @@ package io.ballerina.scan.utils;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.ProjectLoader;
+import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.LockedPackages;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.Test;
@@ -378,5 +381,80 @@ public class ScanUtilsTest extends BaseTest {
         Assert.assertEquals(analyzer.name(), name);
         Assert.assertEquals(analyzer.version(), version);
         Assert.assertEquals(analyzer.repository(), repository);
+    }
+
+    @Test(description = "test a package whose Dependencies.toml locks every dependency is loaded with those versions")
+    void testLoadProjectWithLockedDependencies() throws IOException {
+        Path root = Files.createTempDirectory("locked-dependencies");
+        try {
+            Path pkg = LockedPackages.create(root, "locked", true);
+            List<String> warnings = new ArrayList<>();
+
+            Project project = ScanUtils.loadProject(pkg, BuildOptions.builder().build(), warnings::add).project();
+
+            Assert.assertEquals(warnings, List.of());
+            Assert.assertEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that uses a dependency its Dependencies.toml does not lock is loaded as "
+            + "bal build loads it")
+    void testLoadProjectWithUnlockedDependency() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-dependency");
+        try {
+            Path pkg = LockedPackages.create(root, "unlocked", false);
+            List<String> warnings = new ArrayList<>();
+
+            Project project = ScanUtils.loadProject(pkg, BuildOptions.builder().build(), warnings::add).project();
+
+            Assert.assertEquals(warnings, List.of(DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY,
+                    "demo/unlocked", "ballerina/lang.regexp")));
+            Assert.assertNotEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package without Dependencies.toml is loaded with locked versions, as the scan "
+            + "reports it")
+    void testLoadProjectWithoutDependenciesToml() throws IOException {
+        Path root = Files.createTempDirectory("no-dependencies-toml");
+        try {
+            Path pkg = LockedPackages.create(root, "nolock", false);
+            Files.delete(pkg.resolve("Dependencies.toml"));
+            List<String> warnings = new ArrayList<>();
+
+            Project project = ScanUtils.loadProject(pkg, BuildOptions.builder().build(), warnings::add).project();
+
+            Assert.assertEquals(warnings, List.of());
+            Assert.assertEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a workspace is loaded as bal build loads it when one of its packages uses a "
+            + "dependency that its Dependencies.toml does not lock")
+    void testLoadWorkspaceWithUnlockedDependency() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-workspace");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "unlocked"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            LockedPackages.create(root, "unlocked", false);
+            List<String> warnings = new ArrayList<>();
+
+            Project project = ScanUtils.loadProject(root, BuildOptions.builder().build(), warnings::add).project();
+
+            Assert.assertEquals(warnings, List.of(DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY,
+                    "demo/unlocked", "ballerina/lang.regexp")));
+            Assert.assertNotEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
     }
 }

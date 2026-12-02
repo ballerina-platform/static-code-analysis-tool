@@ -28,9 +28,7 @@ import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.ProjectLoadResult;
 import io.ballerina.projects.directory.BuildProject;
-import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.directory.WorkspaceProject;
-import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectPaths;
 import io.ballerina.scan.ExcludedIssue;
 import io.ballerina.scan.Issue;
@@ -239,10 +237,9 @@ public class ScanLanguageServerTool {
         BuildOptions buildOptions = BuildOptions.builder()
                 .setOffline(isOffline)
                 .setSkipTests(isSkipTests)
-                .setLockingMode(PackageLockingMode.HARD)
                 .build();
 
-        ProjectLoadResult loadResult = ProjectLoader.load(projectPath, buildOptions);
+        ProjectLoadResult loadResult = ScanUtils.loadProject(projectPath, buildOptions, warning -> { });
         Project project = loadResult.project();
 
         if (project.kind() == ProjectKind.WORKSPACE_PROJECT) {
@@ -258,7 +255,7 @@ public class ScanLanguageServerTool {
         // workspace root and load it to get proper workspace resolution
         Optional<Path> wsRoot = ProjectPaths.workspaceRoot(projectPath);
         if (wsRoot.isPresent()) {
-            ProjectLoadResult wsResult = ProjectLoader.load(wsRoot.get(), buildOptions);
+            ProjectLoadResult wsResult = ScanUtils.loadProject(wsRoot.get(), buildOptions, warning -> { });
             if (wsResult.project().kind() == ProjectKind.WORKSPACE_PROJECT) {
                 WorkspaceProject workspaceProject = (WorkspaceProject) wsResult.project();
                 for (BuildProject bp : workspaceProject.projects()) {
@@ -285,9 +282,8 @@ public class ScanLanguageServerTool {
                 BuildOptions wsBuildOptions = BuildOptions.builder()
                         .setOffline(isOffline)
                         .setSkipTests(isSkipTests)
-                        .setLockingMode(PackageLockingMode.HARD)
                         .build();
-                ProjectLoadResult wsResult = ProjectLoader.load(wsRoot.get(), wsBuildOptions);
+                ProjectLoadResult wsResult = ScanUtils.loadProject(wsRoot.get(), wsBuildOptions, warning -> { });
                 if (wsResult.project().kind() == ProjectKind.WORKSPACE_PROJECT) {
                     WorkspaceProject wsProject = (WorkspaceProject) wsResult.project();
                     for (BuildProject bp : wsProject.projects()) {
