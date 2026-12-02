@@ -414,7 +414,7 @@ public class ScanCmd implements BLauncherCmd {
      * are loaded or the packages are scanned, so that those lines stay together.
      */
     private void section(Section section) {
-        boolean continuesBlock = section == Section.LOADING
+        boolean continuesBlock = section == Section.LOADING || section == Section.BUILD_TOOLS
                 || (section == Section.RUNNING && layout.current() == Section.RUNNING);
         if (!continuesBlock) {
             flushWarnings();
@@ -1746,14 +1746,18 @@ public class ScanCmd implements BLauncherCmd {
      *                          if the dependencies of a package are not locked
      */
     protected Project getProject() {
-        Project project = loadProject();
+        // The warnings of a load that the build tools make out of date are dropped
+        List<String> loadWarnings = new ArrayList<>();
+        Project project = loadProject(loadWarnings::add);
         ScanUtils.requireLockedDependencies(project);
         // Listing the rules does not need the generated modules, so it does not write them
         if (!listRules && runBuildTools(project)) {
             // Loaded again, so that the generated modules and the dependencies they import are read
-            project = loadProject();
+            project = loadProject(this::warnOnce);
             // A package whose modules are all generated was empty before, so its lock file was not required
             ScanUtils.requireLockedDependencies(project);
+        } else {
+            loadWarnings.forEach(this::warnOnce);
         }
         return project;
     }
@@ -1843,7 +1847,7 @@ public class ScanCmd implements BLauncherCmd {
      * Loads the package, workspace or file to scan, failing as an invalid target when the path is not one, and as a
      * runtime error when it cannot be loaded.
      */
-    private Project loadProject() {
+    private Project loadProject(Consumer<String> warn) {
         if (!isBallerinaProjectPath()) {
             Optional<Path> packageRoot = getEnclosingPackageRoot();
             if (packageRoot.isPresent()) {
@@ -1857,7 +1861,7 @@ public class ScanCmd implements BLauncherCmd {
         String loadFailure = DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath);
         ProjectLoadResult loadResult;
         try {
-            loadResult = ScanUtils.loadProject(projectPath, BuildOptions.builder().build(), this::warnOnce);
+            loadResult = ScanUtils.loadProject(projectPath, BuildOptions.builder().build(), warn);
         } catch (RuntimeException ex) {
             throw ScanFailure.runtime(loadFailure, List.of("error: " + ScanFailure.describe(ex)));
         }

@@ -1253,14 +1253,23 @@ public class ScanCmdTest extends BaseTest {
                 LauncherUtils.createLauncherException("build tool execution contains errors")),
                 "build tool execution contains errors");
         Assert.assertEquals(ScanFailure.describe(new BLauncherException()), BLauncherException.class.getName());
-        Assert.assertEquals(ScanFailure.describe(new TwoMessagesException()),
+        Assert.assertEquals(ScanFailure.describe(new LauncherMessagesException("error: first", "error: second")),
                 "first" + System.lineSeparator() + "second");
+        // A tool that throws an exception without a message is wrapped as 'error: null'
+        Assert.assertEquals(ScanFailure.describe(new LauncherMessagesException("error: null")),
+                LauncherMessagesException.class.getName());
     }
 
-    private static final class TwoMessagesException extends BLauncherException {
+    private static final class LauncherMessagesException extends BLauncherException {
+        private final List<String> messages;
+
+        LauncherMessagesException(String... messages) {
+            this.messages = List.of(messages);
+        }
+
         @Override
         public List<String> getMessages() {
-            return List.of("error: first", "error: second");
+            return messages;
         }
     }
 
@@ -1473,6 +1482,62 @@ public class ScanCmdTest extends BaseTest {
                     """);
         }
         return pkg;
+    }
+
+    @Test(description = "test the unlocked dependencies are warned about once, for the modules the build tools "
+            + "generate, after the tool output")
+    void testUnlockedDependenciesOfGeneratedModules() throws IOException {
+        Path root = Files.createTempDirectory("generated-unlocked-dependencies");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", false);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.generator]]
+                    id = "generate"
+                    targetModule = "tools.gen"
+                    """, StandardOpenOption.APPEND);
+            // The module an earlier build generated, which imports less than the module the tool generates now
+            Path module = Files.createDirectories(ballerinaProject.resolve("generated").resolve("gen"));
+            Files.writeString(module.resolve("value.bal"), """
+                    import ballerina/lang.regexp as _;
+
+                    public function value() returns int => 1;
+                    """);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    try {
+                        Files.writeString(module.resolve("value.bal"), """
+                                import ballerina/lang.regexp as _;
+                                import ballerina/lang.array as _;
+
+                                public function value() returns int => 1;
+                                """);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    toolStream.println("\tgenerator(generate)");
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            // The warning is printed once, after the tool output, for the dependencies of the regenerated module
+            Assert.assertEquals(output.split("does not lock", -1).length - 1, 1, output);
+            Assert.assertTrue(output.startsWith("\tgenerator(generate)\n\nbal scan: warning: Dependencies.toml of "
+                    + "package 'demo/tools' does not lock "), output);
+            String warning = output.lines().filter(line -> line.contains("does not lock")).findFirst().orElseThrow();
+            Assert.assertTrue(warning.contains("'ballerina/lang.array'") && warning.contains("'ballerina/lang.regexp'"),
+                    warning);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
     }
 
     @DataProvider(name = "build-tool-targets")
