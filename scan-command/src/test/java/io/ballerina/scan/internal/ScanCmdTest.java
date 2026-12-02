@@ -1623,6 +1623,15 @@ public class ScanCmdTest extends BaseTest {
                 LauncherUtils.createLauncherException("build tool execution contains errors")),
                 "build tool execution contains errors");
         Assert.assertEquals(ScanFailure.describe(new BLauncherException()), BLauncherException.class.getName());
+        Assert.assertEquals(ScanFailure.describe(new TwoMessagesException()),
+                "first" + System.lineSeparator() + "second");
+    }
+
+    private static final class TwoMessagesException extends BLauncherException {
+        @Override
+        public List<String> getMessages() {
+            return List.of("error: first", "error: second");
+        }
     }
 
     @Test(description = "test the build tools of a package run before the scan, and a tool that fails stops it",
@@ -1717,6 +1726,123 @@ public class ScanCmdTest extends BaseTest {
             Thread.currentThread().setContextClassLoader(contextClassLoader);
             ProjectUtils.deleteDirectory(root);
         }
+    }
+
+    @Test(description = "test --list-rules does not run the build tools of a package")
+    void testListRulesDoesNotRunBuildTools() throws IOException {
+        Path root = Files.createTempDirectory("list-rules-build-tools");
+        try {
+            Path ballerinaProject = createToolPackage(root, "nonexistenttool", true);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            try {
+                new CommandLine(scanCmd).parseArgs("--list-rules");
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertFalse(output.contains("Executing Build Tools"), output);
+            Assert.assertTrue(output.contains("ballerina:1"), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package whose modules are all generated needs Dependencies.toml once they are")
+    void testGeneratedPackageRequiresDependenciesToml() throws IOException {
+        Path root = Files.createTempDirectory("generated-package");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator", false);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    Path module = buildProject.sourceRoot().resolve("generated").resolve("gen");
+                    try {
+                        Files.createDirectories(module);
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(MISSING_DEPENDENCIES_TOML,
+                    "demo/tools")), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a build tool that fails to load stops the scan with an error that names the package")
+    void testBuildToolLinkageError() throws IOException {
+        Path root = Files.createTempDirectory("build-tool-linkage-error");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator", true);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    throw new NoClassDefFoundError("io/example/Missing");
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "io/example/Missing")), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    // A package with a [[tool]] entry of the given tool, which generates tools.gen, and only an empty main.bal
+    private static Path createToolPackage(Path root, String tool, boolean withSources) throws IOException {
+        Path pkg = Files.createDirectories(root.resolve("tools"));
+        Files.writeString(pkg.resolve("Ballerina.toml"), """
+                [package]
+                org = "demo"
+                name = "tools"
+                version = "0.1.0"
+
+                [[tool.TOOL]]
+                id = "generate"
+                targetModule = "tools.gen"
+                """.replace("TOOL", tool));
+        if (withSources) {
+            Files.writeString(pkg.resolve("main.bal"), """
+                    public function main() {
+                    }
+                    """);
+            Files.writeString(pkg.resolve("Dependencies.toml"), """
+                    [ballerina]
+                    dependencies-toml-version = "2"
+
+                    [[package]]
+                    org = "demo"
+                    name = "tools"
+                    version = "0.1.0"
+                    modules = [
+                    \t{org = "demo", packageName = "tools", moduleName = "tools"}
+                    ]
+                    """);
+        }
+        return pkg;
     }
 
     @DataProvider(name = "build-tool-targets")
