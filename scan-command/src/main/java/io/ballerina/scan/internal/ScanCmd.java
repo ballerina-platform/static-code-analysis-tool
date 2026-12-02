@@ -375,7 +375,7 @@ public class ScanCmd implements BLauncherCmd {
      * loaded, so that those lines stay together.
      */
     private void section(Section section) {
-        if (section != Section.LOADING) {
+        if (section != Section.LOADING && section != Section.BUILD_TOOLS) {
             flushWarnings();
         }
         layout.enter(section);
