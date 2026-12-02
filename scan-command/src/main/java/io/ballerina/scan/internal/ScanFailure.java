@@ -76,11 +76,6 @@ final class ScanFailure extends RuntimeException {
         if (exception instanceof ScanToolException toolException) {
             return runtime(toolException.getMessage(), toolException.diagnostics());
         }
-        // A launcher exception, such as for dependencies that are not locked, carries its message in a list
-        if (exception instanceof BLauncherException launcherException && !launcherException.getMessages().isEmpty()) {
-            return runtime(String.join(System.lineSeparator(), launcherException.getMessages())
-                    .replaceFirst("^error: ", ""));
-        }
         return runtime(describe(exception));
     }
 
@@ -88,6 +83,10 @@ final class ScanFailure extends RuntimeException {
      * Returns the message of an exception, or its class name when it has none.
      */
     static String describe(Throwable exception) {
+        // A launcher exception, such as for dependencies that are not locked, carries its message in a list
+        if (exception instanceof BLauncherException launcherException && !launcherException.getMessages().isEmpty()) {
+            return String.join(System.lineSeparator(), launcherException.getMessages()).replaceFirst("^error: ", "");
+        }
         String message = exception.getMessage();
         return message != null && !message.isBlank() ? message : exception.getClass().getName();
     }

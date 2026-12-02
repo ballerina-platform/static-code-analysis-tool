@@ -96,6 +96,7 @@ public enum DiagnosticCode {
     UNRESOLVED_DEPENDENCIES("STATIC_ANALYSIS_ERROR_070", "unresolved.dependencies"),
     INVALID_JSON_FORMAT_RULE_FIELD("STATIC_ANALYSIS_ERROR_071", "invalid.json.format.rule.field"),
     INVALID_JSON_RULES_FILE("STATIC_ANALYSIS_ERROR_072", "invalid.json.rules.file"),
+    BUILD_TOOLS_FAILED("STATIC_ANALYSIS_ERROR_073", "build.tools.failed"),
     INVALID_JSON_FORMAT_RULE_MESSAGE("STATIC_ANALYSIS_ERROR_074", "invalid.json.format.rule.message"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
