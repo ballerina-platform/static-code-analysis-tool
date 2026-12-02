@@ -166,6 +166,40 @@ public class ScanTomlValidationTest extends BaseTest {
                         path = "plugin.jar"
                         """, List.of("Scan.toml:3:1: error: duplicate key 'name'; a quoted name and the same bare "
                         + "name are one key")},
+                {"""
+                        [[platform]]
+                        name = "examplePlatform"
+                        path = "plugin.jar"
+                        "settings" = 1
+                        settings.mode = "x"
+                        """, List.of("Scan.toml:5:1: error: duplicate key 'settings'; a quoted name and the same bare "
+                        + "name are one key")},
+                {"""
+                        [[platform]]
+                        name = "examplePlatform"
+                        path = "plugin.jar"
+                        settings.mode = "x"
+                        "settings" = 1
+                        """, List.of("Scan.toml:5:1: error: duplicate key 'settings'; a quoted name and the same bare "
+                        + "name are one key")},
+                {"""
+                        ["platform"]
+                        name = "examplePlatform"
+
+                        [[platform]]
+                        name = "otherPlatform"
+                        path = "plugin.jar"
+                        """, List.of("Scan.toml:4:1: error: duplicate table 'platform'; a quoted name and the same "
+                        + "bare name are one table")},
+                {"""
+                        [platform.settings]
+                        mode = "x"
+
+                        [["platform"]]
+                        name = "examplePlatform"
+                        path = "plugin.jar"
+                        """, List.of("Scan.toml:4:1: error: duplicate table 'platform'; a quoted name and the same "
+                        + "bare name are one table")},
         };
     }
 
@@ -237,6 +271,58 @@ public class ScanTomlValidationTest extends BaseTest {
 
         Assert.assertEquals(scanTomlFile.getPlatforms().iterator().next().arguments(),
                 Map.of("settings", Map.of("mode", "x")));
+    }
+
+    @Test(description = "test a table created by a dotted name and the same table written quoted are one table")
+    void testQuotedTableOfDottedName() throws IOException {
+        Files.writeString(scanToml, """
+                [[platform]]
+                name = "first"
+                path = "first.jar"
+
+                [platform.args.child]
+                value = 1
+
+                [platform."args"]
+                mode = "x"
+
+                [[platform]]
+                name = "second"
+                path = "second.jar"
+
+                [platform."args".child]
+                value = 2
+
+                [platform.args]
+                mode = "y"
+
+                [[platform]]
+                name = "third"
+                path = "third.jar"
+
+                [platform."args"]
+                mode = "z"
+
+                [platform.args.child]
+                value = 3
+                """);
+        Project loaded = ProjectLoader.loadProject(project);
+        // This line reads the Scan.toml file of a package from the current directory
+        String userDir = System.getProperty("user.dir");
+        ScanTomlFile scanTomlFile;
+        try {
+            System.setProperty("user.dir", project.toString());
+            scanTomlFile = ScanUtils.readScanTomlConfigurations(loaded, printStream);
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+
+        Map<String, Map<String, Object>> arguments = scanTomlFile.getPlatforms().stream()
+                .collect(Collectors.toMap(ScanTomlFile.Platform::name, ScanTomlFile.Platform::arguments));
+        Assert.assertEquals(arguments, Map.of(
+                "first", Map.of("args", Map.of("child", Map.of("value", 1L), "mode", "x")),
+                "second", Map.of("args", Map.of("child", Map.of("value", 2L), "mode", "y")),
+                "third", Map.of("args", Map.of("child", Map.of("value", 3L), "mode", "z"))));
     }
 
     @Test(description = "test a sub-table after a quoted [[platform]] header belongs to that platform")
