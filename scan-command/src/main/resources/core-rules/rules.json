@@ -6,7 +6,7 @@
     "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
     "severity": "LOW",
     "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-    "fullDescription": "The `checkpanic` expression causes the program to panic and terminate abruptly when the checked expression evaluates to an error, instead of allowing the error to be handled. Prefer `check` with explicit error handling so callers can recover instead of crashing.",
+    "fullDescription": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
     "tags": [
       "error-handling"
     ],
@@ -130,8 +130,8 @@
     "name": "This operation always evaluates to the same value",
     "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-9",
     "severity": "LOW",
-    "description": "An operation always reduces to one of its own operands, making the operation itself redundant.",
-    "fullDescription": "This operation always reduces to the value of one of its own operands regardless of the other (e.g. `a || false`, `a && true`), making the operation itself redundant and the code harder to read.",
+    "description": "An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant.",
+    "fullDescription": "This operation always evaluates to the same value regardless of one of its operands: either to the other operand (e.g. `a || false`, `a && true`) or to a constant (e.g. `x % 1`, which is always `0`). The operation is redundant and makes the code harder to read.",
     "tags": [
       "trivial"
     ],
@@ -182,7 +182,7 @@
     "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-12",
     "severity": "LOW",
     "description": "A range expression's bounds never produce any elements, making it dead code.",
-    "fullDescription": "A range expression whose lower bound is greater than (or, for the inclusive `...` operator, greater than or equal to) its upper bound never produces any elements, so any loop or operation over it is dead code.",
+    "fullDescription": "A range expression whose lower bound is greater than its upper bound, or for the exclusive `..<` operator, greater than or equal to it, never produces any elements, so any loop or operation over it is dead code.",
     "tags": [
       "pitfall"
     ],

@@ -129,7 +129,7 @@ Running `bal scan` reports each finding as a JSON issue with its location and fu
       "numericId": 1,
       "name": "Avoid checkpanic",
       "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "details": "The `checkpanic` expression causes the program to panic and terminate abruptly when the checked expression evaluates to an error, instead of allowing the error to be handled. Prefer `check` with explicit error handling so callers can recover instead of crashing.",
+      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "severity": "LOW",
       "tags": [
@@ -336,7 +336,7 @@ The language-level rules below are defined within this tool.
 | `ballerina:6` | [Non isolated public object](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
 | `ballerina:7` | [This operation always evaluates to true](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation always evaluates to `true` regardless of its operands' runtime values. |
 | `ballerina:8` | [This operation always evaluates to false](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation always evaluates to `false` regardless of its operands' runtime values. |
-| `ballerina:9` | [This operation always evaluates to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always reduces to one of its own operands, making the operation itself redundant. |
+| `ballerina:9` | [This operation always evaluates to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant. |
 | `ballerina:10` | [This variable is assigned to itself](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable is assigned to itself, which has no effect and usually signals a mistake. |
 | `ballerina:11` | [Unused class private fields](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
 | `ballerina:12` | [Invalid range expression](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds never produce any elements, making it dead code. |
