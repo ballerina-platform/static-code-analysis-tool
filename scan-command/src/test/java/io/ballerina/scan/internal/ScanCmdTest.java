@@ -1114,14 +1114,23 @@ public class ScanCmdTest extends BaseTest {
                 LauncherUtils.createLauncherException("build tool execution contains errors")),
                 "build tool execution contains errors");
         Assert.assertEquals(ScanFailure.describe(new BLauncherException()), BLauncherException.class.getName());
-        Assert.assertEquals(ScanFailure.describe(new TwoMessagesException()),
+        Assert.assertEquals(ScanFailure.describe(new LauncherMessagesException("error: first", "error: second")),
                 "first" + System.lineSeparator() + "second");
+        // A tool that throws an exception without a message is wrapped as 'error: null'
+        Assert.assertEquals(ScanFailure.describe(new LauncherMessagesException("error: null")),
+                LauncherMessagesException.class.getName());
     }
 
-    private static final class TwoMessagesException extends BLauncherException {
+    private static final class LauncherMessagesException extends BLauncherException {
+        private final List<String> messages;
+
+        LauncherMessagesException(String... messages) {
+            this.messages = List.of(messages);
+        }
+
         @Override
         public List<String> getMessages() {
-            return List.of("error: first", "error: second");
+            return messages;
         }
     }
 
