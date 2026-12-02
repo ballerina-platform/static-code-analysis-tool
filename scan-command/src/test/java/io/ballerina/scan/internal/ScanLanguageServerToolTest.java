@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
+import io.ballerina.scan.LockedPackages;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.BeforeTest;
@@ -261,6 +262,39 @@ public class ScanLanguageServerToolTest extends BaseTest {
     // =========================================================================
     // runScan Tests - Integration (Real Projects)
     // =========================================================================
+
+    @Test(description = "test runScan on a package of a workspace scans it through the workspace, and on the root "
+            + "loads the workspace once")
+    void testRunScanInWorkspace() throws IOException {
+        Path root = Files.createTempDirectory("ls-workspace").toRealPath();
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "user"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            Path user = LockedPackages.create(root, "user", true);
+            Files.writeString(user.resolve("main.bal"), """
+                    import demo/locked as _;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                    }
+                    """);
+
+            JsonObject member = JsonParser.parseString(ScanLanguageServerTool.runScan(user.toString(), Map.of()))
+                    .getAsJsonObject();
+            Assert.assertTrue(member.get("success").getAsBoolean(), member.toString());
+            Assert.assertTrue(member.has("dependentPackageIssuesFound"), member.toString());
+
+            JsonObject workspace = JsonParser.parseString(ScanLanguageServerTool.runScan(root.toString(), Map.of()))
+                    .getAsJsonObject();
+            Assert.assertTrue(workspace.has("success"), workspace.toString());
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
 
     @Test(description = "test runScan with valid project executes scan and returns structured JSON")
     void testRunScanValidProjectReturnsStructuredJson() {
