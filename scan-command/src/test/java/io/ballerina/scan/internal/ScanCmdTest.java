@@ -22,6 +22,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.ballerina.cli.launcher.BLauncherException;
+import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
@@ -1083,6 +1085,8 @@ public class ScanCmdTest extends BaseTest {
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }
+                    // The task starts with a blank line, which ends with \r\n on Windows
+                    toolStream.print("\r\n");
                     toolStream.println("\tgenerator(generate)");
                     Thread.currentThread().setContextClassLoader(ClassLoader.getSystemClassLoader());
                 }
@@ -1102,6 +1106,14 @@ public class ScanCmdTest extends BaseTest {
             Thread.currentThread().setContextClassLoader(contextClassLoader);
             ProjectUtils.deleteDirectory(root);
         }
+    }
+
+    @Test(description = "test the message of a launcher exception is read from its messages, or is its class name")
+    void testDescribeLauncherException() {
+        Assert.assertEquals(ScanFailure.describe(
+                LauncherUtils.createLauncherException("build tool execution contains errors")),
+                "build tool execution contains errors");
+        Assert.assertEquals(ScanFailure.describe(new BLauncherException()), BLauncherException.class.getName());
     }
 
     @Test(description = "test the build tools of a package run before the scan, and a tool that fails stops it")
