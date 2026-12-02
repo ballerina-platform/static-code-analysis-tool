@@ -19,6 +19,7 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.cli.BLauncherCmd;
+import io.ballerina.cli.task.RunBuildToolsTask;
 import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
@@ -52,6 +53,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -409,7 +411,74 @@ public class ScanCmd implements BLauncherCmd {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.EMPTY_PACKAGE));
         }
         ScanUtils.requireLockedDependencies(project);
+        if (project instanceof BuildProject buildProject && runBuildTools(buildProject)) {
+            // Loaded again, so that the generated modules are read
+            project = getProject();
+        }
         executeProject(project);
+    }
+
+    /**
+     * Runs the build tools of the package, the {@code [[tool]]} entries of its Ballerina.toml, as {@code bal build}
+     * does, so that the modules they generate exist on a clean checkout.
+     *
+     * @return whether the package has build tools
+     */
+    private boolean runBuildTools(BuildProject buildProject) {
+        if (buildProject.currentPackage().manifest().tools().isEmpty()) {
+            return false;
+        }
+        section(Section.BUILD_TOOLS);
+        // The task starts with a blank line of its own, which the layout adds where needed
+        PrintStream toolStream = new PrintStream(new LeadingLineFeedFilter(errorStream), true,
+                errorStream.charset());
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            executeBuildTools(buildProject, toolStream);
+        } catch (RuntimeException ex) {
+            Package currentPackage = buildProject.currentPackage();
+            throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.BUILD_TOOLS_FAILED,
+                    currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value(),
+                    ScanFailure.describe(ex)));
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            toolStream.flush();
+        }
+        return true;
+    }
+
+    /**
+     * Runs the build tools of a package with the task that {@code bal build} uses. Tests replace it, since a build
+     * tool cannot be installed for them.
+     */
+    void executeBuildTools(BuildProject buildProject, PrintStream toolStream) {
+        new RunBuildToolsTask(toolStream).execute(buildProject);
+    }
+
+    /**
+     * Drops the line feeds written before the first other character.
+     */
+    private static final class LeadingLineFeedFilter extends OutputStream {
+        private final OutputStream target;
+        private boolean started;
+
+        LeadingLineFeedFilter(OutputStream target) {
+            this.target = target;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            if (!started && (b == '\n' || b == '\r')) {
+                return;
+            }
+            started = true;
+            target.write(b);
+        }
+
+        @Override
+        public void flush() throws IOException {
+            target.flush();
+        }
     }
 
     /**

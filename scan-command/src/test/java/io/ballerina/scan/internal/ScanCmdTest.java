@@ -45,6 +45,7 @@ import picocli.CommandLine;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -63,6 +64,7 @@ import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
 import static io.ballerina.scan.TestConstants.WINDOWS_LINE_SEPARATOR;
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINAX_ORG;
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_ORG;
+import static io.ballerina.scan.utils.DiagnosticCode.BUILD_TOOLS_FAILED;
 import static io.ballerina.scan.utils.DiagnosticCode.COMPILATION_CONTAINS_ERRORS;
 import static io.ballerina.scan.utils.DiagnosticCode.EMPTY_PACKAGE;
 import static io.ballerina.scan.utils.DiagnosticCode.MISSING_DEPENDENCIES_TOML;
@@ -1298,6 +1300,112 @@ public class ScanCmdTest extends BaseTest {
                 + "bal scan: error: " + error(COMPILATION_CONTAINS_ERRORS) + "\n"
                 + "main.bal:18:17: error: incompatible types: expected 'int', found 'string'");
         Assert.assertEquals(scanCmd.exitCode(), 1);
+    }
+
+    @Test(description = "test the modules a build tool generates are scanned, and the context class loader the "
+            + "tool changes is restored")
+    void testScanCommandScansGeneratedModules() throws IOException {
+        Path root = Files.createTempDirectory("scan-generated-modules");
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator");
+            Files.writeString(ballerinaProject.resolve("generated.bal"), """
+                    import tools.gen;
+
+                    function useGenerated() returns int => gen:value();
+                    """);
+            List<Path> generatedFor = new ArrayList<>();
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream) {
+                    generatedFor.add(buildProject.sourceRoot());
+                    Path module = buildProject.sourceRoot().resolve("generated").resolve("gen");
+                    try {
+                        Files.createDirectories(module);
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    toolStream.println("\tgenerator(generate)");
+                    Thread.currentThread().setContextClassLoader(ClassLoader.getSystemClassLoader());
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertEquals(generatedFor, List.of(ballerinaProject));
+            Assert.assertTrue(output.startsWith("\tgenerator(generate)\n\nRunning Scans\n"), output);
+            Assert.assertSame(Thread.currentThread().getContextClassLoader(), contextClassLoader);
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test the build tools of a package run before the scan, and a tool that fails stops it")
+    void testScanCommandRunsBuildTools() throws IOException {
+        Path root = Files.createTempDirectory("scan-build-tools");
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            Path ballerinaProject = createToolPackage(root, "nonexistenttool");
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.startsWith("Executing Build Tools\n"), output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "build tool execution contains errors")), output);
+            Assert.assertSame(Thread.currentThread().getContextClassLoader(), contextClassLoader);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    // A package with its dependencies locked and a [[tool]] entry of the given tool, which generates tools.gen
+    private static Path createToolPackage(Path root, String tool) throws IOException {
+        Path pkg = Files.createDirectories(root.resolve("tools"));
+        Files.writeString(pkg.resolve("Ballerina.toml"), """
+                [package]
+                org = "demo"
+                name = "tools"
+                version = "0.1.0"
+
+                [[tool.TOOL]]
+                id = "generate"
+                targetModule = "tools.gen"
+                """.replace("TOOL", tool));
+        Files.writeString(pkg.resolve("main.bal"), """
+                public function main() {
+                }
+                """);
+        Files.writeString(pkg.resolve("Dependencies.toml"), """
+                [ballerina]
+                dependencies-toml-version = "2"
+                distribution-version = "2201.12.0"
+
+                [[package]]
+                org = "demo"
+                name = "tools"
+                version = "0.1.0"
+                modules = [
+                \t{org = "demo", packageName = "tools", moduleName = "tools"}
+                ]
+                """);
+        return pkg;
     }
 
     @Test(description = "test a package whose dependencies are not locked is neither scanned nor has its rules listed")
