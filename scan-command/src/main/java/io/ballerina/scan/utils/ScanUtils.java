@@ -31,7 +31,6 @@ import io.ballerina.projects.Document;
 import io.ballerina.projects.Module;
 import io.ballerina.projects.ModuleId;
 import io.ballerina.projects.Package;
-import io.ballerina.projects.PackageDescriptor;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.ProjectLoadResult;
@@ -285,7 +284,8 @@ public final class ScanUtils {
      *
      * @param path         the path of the package, workspace or file
      * @param buildOptions the options to load the project with, without a locking mode
-     * @param warn         receives the warning that names the dependency, when the project is loaded again
+     * @param warn         receives a warning for each package that names its unlocked dependencies, when the
+     *                     project is loaded again
      * @return the result of loading the project
      */
     public static ProjectLoadResult loadProject(Path path, BuildOptions buildOptions, Consumer<String> warn) {
@@ -294,21 +294,24 @@ public final class ScanUtils {
         if (lockedResult.diagnostics().hasErrors()) {
             return lockedResult;
         }
-        Optional<String> unlockedDependency = findUnlockedDependency(lockedResult.project());
-        if (unlockedDependency.isEmpty()) {
+        List<String> warnings = findUnlockedDependencies(lockedResult.project());
+        if (warnings.isEmpty()) {
             return lockedResult;
         }
-        warn.accept(unlockedDependency.get());
+        warnings.forEach(warn);
         return ProjectLoader.load(path, buildOptions);
     }
 
-    // The warning for the first dependency that a package resolves but its Dependencies.toml does not lock
-    private static Optional<String> findUnlockedDependency(Project project) {
+    // A warning for each package that resolves dependencies its Dependencies.toml does not lock
+    private static List<String> findUnlockedDependencies(Project project) {
         Collection<BuildProject> packages = switch (project) {
             case BuildProject buildProject -> List.of(buildProject);
             case WorkspaceProject workspaceProject -> workspaceProject.projects();
             default -> List.of();
         };
+        // A workspace is loaded again as a whole, so every package of it is resolved again
+        int workspace = project.kind() == ProjectKind.WORKSPACE_PROJECT ? 1 : 0;
+        List<String> warnings = new ArrayList<>();
         for (BuildProject buildProject : packages) {
             Package currentPackage = buildProject.currentPackage();
             // A package without Dependencies.toml is reported as such by the scan
@@ -318,17 +321,23 @@ public final class ScanUtils {
             Set<String> locked = currentPackage.dependencyManifest().packages().stream()
                     .map(dependency -> dependency.org().value() + "/" + dependency.name().value())
                     .collect(Collectors.toSet());
-            for (ResolvedPackageDependency dependency : currentPackage.getResolution().dependencyGraph().getNodes()) {
-                PackageDescriptor descriptor = dependency.packageInstance().descriptor();
-                String name = descriptor.org().value() + "/" + descriptor.name().value();
-                if (!descriptor.equals(currentPackage.descriptor()) && !locked.contains(name)) {
-                    String packageName = currentPackage.packageOrg().value() + "/"
-                            + currentPackage.packageName().value();
-                    return Optional.of(DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY, packageName, name));
-                }
+            // The package itself and the packages of its workspace are built from source, so they are not locked
+            List<String> unlocked = currentPackage.getResolution().dependencyGraph().getNodes().stream()
+                    .map(ResolvedPackageDependency::packageInstance)
+                    .filter(dependency -> !(dependency.project() instanceof BuildProject))
+                    .map(dependency -> dependency.packageOrg().value() + "/" + dependency.packageName().value())
+                    .filter(name -> !locked.contains(name))
+                    .distinct()
+                    .sorted()
+                    .map(name -> "'" + name + "'")
+                    .toList();
+            if (!unlocked.isEmpty()) {
+                String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
+                warnings.add(DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY, packageName,
+                        joinWith(unlocked, "and"), workspace));
             }
         }
-        return Optional.empty();
+        return warnings;
     }
 
     /**

@@ -239,33 +239,31 @@ public class ScanLanguageServerTool {
                 .setSkipTests(isSkipTests)
                 .build();
 
-        ProjectLoadResult loadResult = ScanUtils.loadProject(projectPath, buildOptions, warning -> { });
-        Project project = loadResult.project();
-
-        if (project.kind() == ProjectKind.WORKSPACE_PROJECT) {
-            WorkspaceProject workspaceProject = (WorkspaceProject) project;
-            for (BuildProject bp : workspaceProject.projects()) {
-                if (bp.sourceRoot().equals(projectPath)) {
-                    return bp;
-                }
-            }
-        }
-
-        // If the loaded project is a BuildProject without workspace context, try to find the
-        // workspace root and load it to get proper workspace resolution
+        // A package of a workspace is loaded through the workspace, to get proper workspace resolution. Loading it
+        // only once matters, since each load resolves the dependencies to check them against Dependencies.toml.
         Optional<Path> wsRoot = ProjectPaths.workspaceRoot(projectPath);
         if (wsRoot.isPresent()) {
             ProjectLoadResult wsResult = ScanUtils.loadProject(wsRoot.get(), buildOptions, warning -> { });
-            if (wsResult.project().kind() == ProjectKind.WORKSPACE_PROJECT) {
-                WorkspaceProject workspaceProject = (WorkspaceProject) wsResult.project();
-                for (BuildProject bp : workspaceProject.projects()) {
-                    if (bp.sourceRoot().equals(projectPath)) {
-                        return bp;
-                    }
-                }
+            Optional<BuildProject> member = workspaceMember(wsResult.project(), projectPath);
+            if (member.isPresent()) {
+                return member.get();
+            }
+            if (wsRoot.get().equals(projectPath)) {
+                return wsResult.project();
             }
         }
-        return project;
+
+        Project project = ScanUtils.loadProject(projectPath, buildOptions, warning -> { }).project();
+        return workspaceMember(project, projectPath).map(Project.class::cast).orElse(project);
+    }
+
+    private static Optional<BuildProject> workspaceMember(Project project, Path projectPath) {
+        if (project.kind() != ProjectKind.WORKSPACE_PROJECT) {
+            return Optional.empty();
+        }
+        return ((WorkspaceProject) project).projects().stream()
+                .filter(bp -> bp.sourceRoot().equals(projectPath))
+                .findFirst();
     }
 
     private static boolean hasDependentPackageIssues(Project project, Path projectPath,

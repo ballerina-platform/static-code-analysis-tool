@@ -1231,7 +1231,7 @@ public class ScanCmdTest extends BaseTest {
 
             Assert.assertEquals(scanCmd.exitCode(), 0, output);
             Assert.assertTrue(output.contains("bal scan: warning: " + DiagnosticLog.warning(UNLOCKED_DEPENDENCY,
-                    "demo/unlocked", "ballerina/lang.regexp")), output);
+                    "demo/unlocked", "'ballerina/lang.regexp'", 0)), output);
             Assert.assertEquals(Files.readString(ballerinaProject.resolve("Dependencies.toml")), dependenciesToml);
 
             JsonObject result = JsonParser.parseString(ScanLanguageServerTool.runScan(

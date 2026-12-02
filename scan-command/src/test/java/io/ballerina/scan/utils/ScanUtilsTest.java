@@ -410,7 +410,9 @@ public class ScanUtilsTest extends BaseTest {
             Project project = ScanUtils.loadProject(pkg, BuildOptions.builder().build(), warnings::add).project();
 
             Assert.assertEquals(warnings, List.of(DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY,
-                    "demo/unlocked", "ballerina/lang.regexp")));
+                    "demo/unlocked", "'ballerina/lang.regexp'", 0)));
+            Assert.assertTrue(warnings.get(0).contains("resolving the dependencies as 'bal build' does"),
+                    warnings.get(0));
             Assert.assertNotEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
         } finally {
             ProjectUtils.deleteDirectory(root);
@@ -451,8 +453,64 @@ public class ScanUtilsTest extends BaseTest {
             Project project = ScanUtils.loadProject(root, BuildOptions.builder().build(), warnings::add).project();
 
             Assert.assertEquals(warnings, List.of(DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY,
-                    "demo/unlocked", "ballerina/lang.regexp")));
+                    "demo/unlocked", "'ballerina/lang.regexp'", 1)));
+            Assert.assertTrue(warnings.get(0).contains("resolving the dependencies of the workspace as 'bal build' "
+                    + "does"), warnings.get(0));
             Assert.assertNotEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a workspace package that imports another package of the workspace, which "
+            + "Dependencies.toml does not lock, keeps the locked versions")
+    void testLoadWorkspaceWithPackageImportingAnother() throws IOException {
+        Path root = Files.createTempDirectory("workspace-sibling");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "user"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            Path user = LockedPackages.create(root, "user", true);
+            Files.writeString(user.resolve("main.bal"), """
+                    import demo/locked as _;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                    }
+                    """);
+            List<String> warnings = new ArrayList<>();
+
+            Project project = ScanUtils.loadProject(root, BuildOptions.builder().build(), warnings::add).project();
+
+            Assert.assertEquals(warnings, List.of());
+            Assert.assertEquals(project.buildOptions().lockingMode(), PackageLockingMode.HARD);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test each package of a workspace that does not lock a dependency is warned about")
+    void testLoadWorkspaceWithUnlockedDependencies() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-workspace-packages");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["first", "second"]
+                    """);
+            LockedPackages.create(root, "first", false);
+            LockedPackages.create(root, "second", false);
+            List<String> warnings = new ArrayList<>();
+
+            ScanUtils.loadProject(root, BuildOptions.builder().build(), warnings::add);
+
+            Assert.assertEquals(warnings, List.of(
+                    DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY, "demo/first", "'ballerina/lang.regexp'",
+                            1),
+                    DiagnosticLog.warning(DiagnosticCode.UNLOCKED_DEPENDENCY, "demo/second", "'ballerina/lang.regexp'",
+                            1)));
         } finally {
             ProjectUtils.deleteDirectory(root);
         }

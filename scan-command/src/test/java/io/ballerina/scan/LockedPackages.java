@@ -18,6 +18,8 @@
 
 package io.ballerina.scan;
 
+import org.wso2.ballerinalang.util.RepoUtils;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -70,7 +72,7 @@ public final class LockedPackages {
         Files.writeString(pkg.resolve("Dependencies.toml"), """
                 [ballerina]
                 dependencies-toml-version = "2"
-                distribution-version = "2201.13.2"
+                distribution-version = "VERSION"
 
                 [[package]]
                 org = "ballerina"
@@ -84,7 +86,8 @@ public final class LockedPackages {
                 modules = [
                 \t{org = "demo", packageName = "NAME", moduleName = "NAME"}
                 ]
-                """.replace("REGEXP", lockRegexp ? regexp : "").replace("NAME", name));
+                """.replace("VERSION", RepoUtils.getBallerinaShortVersion())
+                .replace("REGEXP", lockRegexp ? regexp : "").replace("NAME", name));
         return pkg;
     }
 }
