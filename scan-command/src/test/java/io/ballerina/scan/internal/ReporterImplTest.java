@@ -249,6 +249,43 @@ public class ReporterImplTest {
         Assert.assertTrue(ownContext.getReporter().getIssues().isEmpty());
     }
 
+    @Test(description = "test the recording context passes a report with a rule to the wrapped reporter and reads "
+            + "excludeTests from the wrapped context")
+    void testRecordingScannerContextWithAcceptingDelegate() {
+        Rule rule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG);
+        List<Rule> received = new ArrayList<>();
+        Reporter accepting = new Reporter() {
+            @Override
+            public void reportIssue(Document reportedDocument, Location location, int ruleId) {
+                Assert.fail("reported by ID " + ruleId);
+            }
+
+            @Override
+            public void reportIssue(Document reportedDocument, Location location, Rule reportedRule) {
+                received.add(reportedRule);
+            }
+        };
+        RecordingScannerContext context = new RecordingScannerContext(new ScannerContext() {
+            @Override
+            public Reporter getReporter() {
+                return accepting;
+            }
+
+            @Override
+            public boolean isExcludeTests() {
+                return true;
+            }
+        }, List.of(rule));
+        Document document = mainDocument();
+
+        context.getReporter().reportIssue(document, document.syntaxTree().rootNode().location(), rule);
+
+        Assert.assertEquals(received, List.of(rule));
+        Assert.assertEquals(context.issues().size(), 1);
+        Assert.assertEquals(context.issues().get(0).rule(), rule);
+        Assert.assertTrue(context.isExcludeTests());
+    }
+
     private static Document mainDocument() {
         Path validBalProject = Paths.get("src", "test", "resources", "test-resources",
                 "valid-single-file-project", "main.bal");
