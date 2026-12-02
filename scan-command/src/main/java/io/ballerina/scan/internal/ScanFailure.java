@@ -85,10 +85,15 @@ final class ScanFailure extends RuntimeException {
      */
     static String describe(Throwable exception) {
         // A launcher exception, such as for dependencies that are not locked, carries its message in a list
-        if (exception instanceof BLauncherException launcherException && !launcherException.getMessages().isEmpty()) {
-            return launcherException.getMessages().stream()
+        if (exception instanceof BLauncherException launcherException) {
+            // A tool that throws an exception without a message is reported as 'error: null'
+            String messages = launcherException.getMessages().stream()
                     .map(message -> message.replaceFirst("^error: ", ""))
+                    .filter(message -> !message.isBlank() && !message.equals("null"))
                     .collect(Collectors.joining(System.lineSeparator()));
+            if (!messages.isEmpty()) {
+                return messages;
+            }
         }
         String message = exception.getMessage();
         return message != null && !message.isBlank() ? message : exception.getClass().getName();

@@ -417,7 +417,7 @@ public class ScanCmd implements BLauncherCmd {
      * are loaded or the packages are scanned, so that those lines stay together.
      */
     private void section(Section section) {
-        boolean continuesBlock = section == Section.LOADING
+        boolean continuesBlock = section == Section.LOADING || section == Section.BUILD_TOOLS
                 || (section == Section.RUNNING && layout.current() == Section.RUNNING);
         if (!continuesBlock) {
             flushWarnings();
@@ -1763,7 +1763,8 @@ public class ScanCmd implements BLauncherCmd {
         if (!listRules && runBuildTools(project)) {
             // Loaded again, so that the generated modules and the dependencies they import are read
             project = loadProject();
-            // A package whose modules are all generated was empty before, so its lock file was not required
+            // The generated code can import dependencies that Dependencies.toml does not lock, and a package whose
+            // modules are all generated was empty before, so its lock file was not required
             ScanUtils.requireLockedDependencies(project);
         }
         return project;
