@@ -36,7 +36,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Tests for the validation of the tables and keys of a Scan.toml file.
@@ -147,7 +150,214 @@ public class ScanTomlValidationTest extends BaseTest {
                         platform = ["plugin.jar"]
                         """, List.of("Scan.toml:1:1: error: 'platform' must be written as [[platform]] tables, or as "
                         + "platform = []")},
+                // TOML treats a quoted name and the same bare name as one, so writing both defines it twice
+                {"""
+                        [rule]
+                        exclude = ["ballerina:1"]
+
+                        ["rule"]
+                        include = ["ballerina:2"]
+                        """, List.of("Scan.toml:4:1: error: duplicate table 'rule'; a quoted name and the same bare "
+                        + "name are one table")},
+                {"""
+                        [[platform]]
+                        name = "examplePlatform"
+                        'name' = "otherPlatform"
+                        path = "plugin.jar"
+                        """, List.of("Scan.toml:3:1: error: duplicate key 'name'; a quoted name and the same bare "
+                        + "name are one key")},
+                {"""
+                        [[platform]]
+                        name = "examplePlatform"
+                        path = "plugin.jar"
+                        "settings" = 1
+                        settings.mode = "x"
+                        """, List.of("Scan.toml:5:1: error: duplicate key 'settings'; a quoted name and the same bare "
+                        + "name are one key")},
+                {"""
+                        [[platform]]
+                        name = "examplePlatform"
+                        path = "plugin.jar"
+                        settings.mode = "x"
+                        "settings" = 1
+                        """, List.of("Scan.toml:5:1: error: duplicate key 'settings'; a quoted name and the same bare "
+                        + "name are one key")},
+                {"""
+                        ["platform"]
+                        name = "examplePlatform"
+
+                        [[platform]]
+                        name = "otherPlatform"
+                        path = "plugin.jar"
+                        """, List.of("Scan.toml:4:1: error: duplicate table 'platform'; a quoted name and the same "
+                        + "bare name are one table")},
+                {"""
+                        [platform.settings]
+                        mode = "x"
+
+                        [["platform"]]
+                        name = "examplePlatform"
+                        path = "plugin.jar"
+                        """, List.of("Scan.toml:4:1: error: duplicate table 'platform'; a quoted name and the same "
+                        + "bare name are one table")},
         };
+    }
+
+    @Test(description = "test a quoted key or table name in Scan.toml is read as the same bare name")
+    void testQuotedKeys() throws IOException {
+        Path propertiesDir = project.resolve("conf");
+        Path properties = propertiesDir.resolve("a.properties");
+        try {
+            Files.createDirectories(propertiesDir);
+            Files.writeString(properties, "");
+            Files.writeString(scanToml, """
+                    ["rule"]
+                    'exclude' = ["ballerina:1"]
+
+                    [["platform"]]
+                    "name" = "examplePlatform"
+                    path = "plugin.jar"
+                    "sonar.host.url" = "http://localhost:9000"
+                    plain = "x"
+                    "quotedPath" = "conf/a.properties"
+
+                    [[platform]]
+                    name = "otherPlatform"
+                    path = "other.jar"
+
+                    ['gate']
+                    "failOnSeverity" = "HIGH"
+                    """);
+            Project loaded = ProjectLoader.loadProject(project);
+            // This line reads the Scan.toml file of a package from the current directory
+            System.setProperty("user.dir", project.toString());
+            ScanTomlFile scanTomlFile = ScanUtils.readScanTomlConfigurations(loaded, printStream);
+
+            Assert.assertEquals(scanTomlFile.getRulesToExclude(), Set.of(new ScanTomlFile.RuleToFilter("ballerina:1")));
+            Assert.assertEquals(scanTomlFile.getFailOnSeverity(), Optional.of(GateSeverity.HIGH));
+            Map<String, Map<String, Object>> arguments = scanTomlFile.getPlatforms().stream()
+                    .collect(Collectors.toMap(ScanTomlFile.Platform::name, ScanTomlFile.Platform::arguments));
+            Assert.assertEquals(arguments, Map.of(
+                    "examplePlatform", Map.of("sonar.host.url", "http://localhost:9000", "plain", "x",
+                            "quotedPath", properties.toAbsolutePath().normalize().toString()),
+                    "otherPlatform", Map.of()));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.deleteIfExists(properties);
+            Files.deleteIfExists(propertiesDir);
+        }
+    }
+
+    @Test(description = "test a sub-table of a quoted [[platform]] array written with a bare name is read")
+    void testBareSubTableOfQuotedTableArray() throws IOException {
+        Files.writeString(scanToml, """
+                [["platform"]]
+                name = "p"
+                path = "plugin.jar"
+
+                [platform.settings]
+                mode = "x"
+                """);
+        Project loaded = ProjectLoader.loadProject(project);
+        // This line reads the Scan.toml file of a package from the current directory
+        String userDir = System.getProperty("user.dir");
+        ScanTomlFile scanTomlFile;
+        try {
+            System.setProperty("user.dir", project.toString());
+            scanTomlFile = ScanUtils.readScanTomlConfigurations(loaded, printStream);
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+
+        Assert.assertEquals(scanTomlFile.getPlatforms().iterator().next().arguments(),
+                Map.of("settings", Map.of("mode", "x")));
+    }
+
+    @Test(description = "test a table created by a dotted name and the same table written quoted are one table")
+    void testQuotedTableOfDottedName() throws IOException {
+        Files.writeString(scanToml, """
+                [[platform]]
+                name = "first"
+                path = "first.jar"
+
+                [platform.args.child]
+                value = 1
+
+                [platform."args"]
+                mode = "x"
+
+                [[platform]]
+                name = "second"
+                path = "second.jar"
+
+                [platform."args".child]
+                value = 2
+
+                [platform.args]
+                mode = "y"
+
+                [[platform]]
+                name = "third"
+                path = "third.jar"
+
+                [platform."args"]
+                mode = "z"
+
+                [platform.args.child]
+                value = 3
+                """);
+        Project loaded = ProjectLoader.loadProject(project);
+        // This line reads the Scan.toml file of a package from the current directory
+        String userDir = System.getProperty("user.dir");
+        ScanTomlFile scanTomlFile;
+        try {
+            System.setProperty("user.dir", project.toString());
+            scanTomlFile = ScanUtils.readScanTomlConfigurations(loaded, printStream);
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+
+        Map<String, Map<String, Object>> arguments = scanTomlFile.getPlatforms().stream()
+                .collect(Collectors.toMap(ScanTomlFile.Platform::name, ScanTomlFile.Platform::arguments));
+        Assert.assertEquals(arguments, Map.of(
+                "first", Map.of("args", Map.of("child", Map.of("value", 1L), "mode", "x")),
+                "second", Map.of("args", Map.of("child", Map.of("value", 2L), "mode", "y")),
+                "third", Map.of("args", Map.of("child", Map.of("value", 3L), "mode", "z"))));
+    }
+
+    @Test(description = "test a sub-table after a quoted [[platform]] header belongs to that platform")
+    void testSubTableOfQuotedTableArray() throws IOException {
+        Files.writeString(scanToml, """
+                [[platform]]
+                name = "first"
+                path = "first.jar"
+
+                [["platform"]]
+                name = "second"
+                path = "second.jar"
+
+                [platform.settings]
+                mode = "second"
+
+                [platform.args.child]
+                value = 1
+                """);
+        Project loaded = ProjectLoader.loadProject(project);
+        // This line reads the Scan.toml file of a package from the current directory
+        String userDir = System.getProperty("user.dir");
+        ScanTomlFile scanTomlFile;
+        try {
+            System.setProperty("user.dir", project.toString());
+            scanTomlFile = ScanUtils.readScanTomlConfigurations(loaded, printStream);
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+
+        Map<String, Map<String, Object>> arguments = scanTomlFile.getPlatforms().stream()
+                .collect(Collectors.toMap(ScanTomlFile.Platform::name, ScanTomlFile.Platform::arguments));
+        Assert.assertEquals(arguments, Map.of(
+                "first", Map.of(),
+                "second", Map.of("settings", Map.of("mode", "second"), "args", Map.of("child", Map.of("value", 1L)))));
     }
 
     @Test(description = "test an unknown table or key and a table written in the wrong form are Scan.toml errors",
