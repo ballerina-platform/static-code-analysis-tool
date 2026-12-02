@@ -1748,9 +1748,12 @@ public class ScanCmd implements BLauncherCmd {
     protected Project getProject() {
         Project project = loadProject();
         ScanUtils.requireLockedDependencies(project);
-        if (runBuildTools(project)) {
+        // Listing the rules does not need the generated modules, so it does not write them
+        if (!listRules && runBuildTools(project)) {
             // Loaded again, so that the generated modules and the dependencies they import are read
             project = loadProject();
+            // A package whose modules are all generated was empty before, so its lock file was not required
+            ScanUtils.requireLockedDependencies(project);
         }
         return project;
     }
@@ -1787,7 +1790,8 @@ public class ScanCmd implements BLauncherCmd {
             for (BuildProject buildProject : withTools) {
                 try {
                     executeBuildTools(buildProject, toolStream, workspace);
-                } catch (RuntimeException ex) {
+                } catch (RuntimeException | ServiceConfigurationError | LinkageError ex) {
+                    // A tool jar built for another distribution fails to load with an error
                     Package currentPackage = buildProject.currentPackage();
                     throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.BUILD_TOOLS_FAILED,
                             currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value(),
