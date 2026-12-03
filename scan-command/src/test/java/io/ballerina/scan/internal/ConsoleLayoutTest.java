@@ -170,12 +170,15 @@ public class ConsoleLayoutTest extends BaseTest {
         String original = Files.readString(packageScanToml, StandardCharsets.UTF_8);
         String otherOriginal = Files.readString(otherScanToml, StandardCharsets.UTF_8);
         Path analyzerImport = workspace.resolve("pkg-b").resolve("analyzer_import.bal");
+        Path dependenciesToml = workspace.resolve("pkg-b").resolve("Dependencies.toml");
+        String dependenciesOriginal = Files.readString(dependenciesToml, StandardCharsets.UTF_8);
         try {
             // Both packages use the workspace file, which names a rule of the analyzer only pkg-b imports, and the
             // command line overrides its gate
             Files.delete(packageScanToml);
             Files.delete(otherScanToml);
             Files.writeString(analyzerImport, "import exampleOrg/example_module_static_code_analyzer as _;\n");
+            lockDependencies(workspace);
             Files.writeString(workspaceScanToml, """
                     [rule]
                     exclude = ["exampleOrg/example_module_static_code_analyzer:1"]
@@ -211,6 +214,7 @@ public class ConsoleLayoutTest extends BaseTest {
         } finally {
             Files.deleteIfExists(workspaceScanToml);
             Files.deleteIfExists(analyzerImport);
+            Files.writeString(dependenciesToml, dependenciesOriginal);
             Files.writeString(packageScanToml, original);
             Files.writeString(otherScanToml, otherOriginal);
         }

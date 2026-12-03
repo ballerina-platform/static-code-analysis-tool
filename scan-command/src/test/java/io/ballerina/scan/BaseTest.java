@@ -65,13 +65,22 @@ public abstract class BaseTest {
                     .toList();
         }
         for (Path root : packageRoots) {
-            Project project = ProjectLoader.load(root).project();
-            List<BuildProject> packages = project instanceof WorkspaceProject workspace
-                    ? List.copyOf(workspace.projects()) : List.of((BuildProject) project);
-            for (BuildProject buildProject : packages) {
-                buildProject.currentPackage().getResolution();
-                buildProject.save();
-            }
+            lockDependencies(root);
+        }
+    }
+
+    /**
+     * Writes the Dependencies.toml of each package of a package or workspace, as {@code bal build} writes it.
+     *
+     * @param root the root of the package or workspace
+     */
+    protected static void lockDependencies(Path root) {
+        Project project = ProjectLoader.load(root).project();
+        List<BuildProject> packages = project instanceof WorkspaceProject workspace
+                ? List.copyOf(workspace.projects()) : List.of((BuildProject) project);
+        for (BuildProject buildProject : packages) {
+            buildProject.currentPackage().getResolution();
+            buildProject.save();
         }
     }
 

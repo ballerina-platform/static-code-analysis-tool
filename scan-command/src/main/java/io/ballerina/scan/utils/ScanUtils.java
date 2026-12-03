@@ -26,12 +26,16 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.projects.BallerinaToml;
+import io.ballerina.projects.DependencyGraph;
+import io.ballerina.projects.DependencyManifest;
 import io.ballerina.projects.Document;
 import io.ballerina.projects.Module;
 import io.ballerina.projects.ModuleId;
 import io.ballerina.projects.Package;
+import io.ballerina.projects.PackageDependencyScope;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
+import io.ballerina.projects.ResolvedPackageDependency;
 import io.ballerina.projects.SemanticVersion;
 import io.ballerina.projects.TomlDocument;
 import io.ballerina.projects.directory.BuildProject;
@@ -85,10 +89,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -248,8 +255,11 @@ public final class ScanUtils {
     }
 
     /**
-     * Fails unless each package of the project has its dependencies locked in {@code Dependencies.toml}. The scan
-     * uses the locked versions and does not resolve the dependencies of a package itself; {@code bal build} does.
+     * Fails unless each package of the project has its dependencies locked in {@code Dependencies.toml}, as
+     * {@code bal build} would write it. The scan uses the locked versions and does not resolve the dependencies of a
+     * package itself. A dependency that is not locked resolves to the version bundled with the distribution, and one
+     * locked as a transitive dependency keeps its locked version when the package starts to import it, while
+     * {@code bal build} can pick newer versions for both, so the scan would compile against other versions.
      *
      * @param project the project to scan
      */
@@ -268,6 +278,83 @@ public final class ScanUtils {
                         DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
             }
         }
+        for (BuildProject buildProject : packages) {
+            if (ProjectUtils.isProjectEmpty(buildProject)) {
+                continue;
+            }
+            Package currentPackage = buildProject.currentPackage();
+            List<String> changes = dependenciesTomlChanges(currentPackage);
+            if (!changes.isEmpty()) {
+                String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
+                throw LauncherUtils.createLauncherException(DiagnosticLog.error(
+                        DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName, joinWith(changes, "and")));
+            }
+        }
+    }
+
+    /**
+     * Returns what {@code bal build} would change in the Dependencies.toml of a package for the dependencies it
+     * resolves: a package that is not locked, a direct import locked as a transitive dependency, another version, or
+     * another scope. Each is a clause such as {@code does not lock 'ballerina/persist'}.
+     */
+    private static List<String> dependenciesTomlChanges(Package currentPackage) {
+        DependencyGraph<ResolvedPackageDependency> graph = currentPackage.getResolution().dependencyGraph();
+        Set<ResolvedPackageDependency> directDependencies = Set.copyOf(graph.getDirectDependencies(graph.getRoot()));
+        DependencyManifest manifest = currentPackage.dependencyManifest();
+        // Without its own entry, such as after the package is renamed, every import would read as a transitive lock
+        if (manifest.dependency(currentPackage.packageOrg(), currentPackage.packageName()).isEmpty()) {
+            return List.of("does not lock the package itself");
+        }
+        Set<String> unlocked = new TreeSet<>();
+        Set<String> lockedAsTransitive = new TreeSet<>();
+        Map<String, String> otherVersions = new TreeMap<>();
+        Map<String, String> otherScopes = new TreeMap<>();
+        for (ResolvedPackageDependency dependency : graph.getNodes()) {
+            Package dependencyPackage = dependency.packageInstance();
+            // The package itself and the packages of its workspace are built from source, so they are not locked
+            if (dependencyPackage.project() instanceof BuildProject) {
+                continue;
+            }
+            String name = "'" + dependencyPackage.packageOrg().value() + "/" + dependencyPackage.packageName().value()
+                    + "'";
+            Optional<DependencyManifest.Package> locked =
+                    manifest.dependency(dependencyPackage.packageOrg(), dependencyPackage.packageName());
+            if (locked.isEmpty()) {
+                unlocked.add(name);
+                continue;
+            }
+            if (directDependencies.contains(dependency) && locked.get().isTransitive()) {
+                lockedAsTransitive.add(name);
+            }
+            String version = dependencyPackage.packageVersion().toString();
+            if (!version.equals(locked.get().version().toString())) {
+                otherVersions.put(name, "at version " + locked.get().version() + " instead of " + version);
+            }
+            // The default scope is written as no scope, and its value is empty
+            String scope = dependency.scope().getValue();
+            String lockedScope = Objects.requireNonNullElse(locked.get().scope(), "");
+            if (!scope.equals(lockedScope)) {
+                otherScopes.put(name, "with scope " + scopeName(lockedScope) + " instead of " + scopeName(scope));
+            }
+        }
+        List<String> changes = new ArrayList<>();
+        if (!unlocked.isEmpty()) {
+            changes.add("does not lock " + joinWith(unlocked, "and"));
+        }
+        if (!lockedAsTransitive.isEmpty()) {
+            changes.add(lockedAsTransitive.size() == 1
+                    ? "locks " + lockedAsTransitive.iterator().next()
+                            + " as a transitive dependency although the package imports it"
+                    : "locks " + joinWith(lockedAsTransitive, "and")
+                            + " as transitive dependencies although the package imports them");
+        }
+        otherVersions.forEach((name, change) -> changes.add("locks " + name + " " + change));
+        otherScopes.forEach((name, change) -> changes.add("locks " + name + " " + change));
+        return changes;
+    }
+
+    private static String scopeName(String scope) {
+        return "'" + (scope.isEmpty() ? PackageDependencyScope.DEFAULT.name().toLowerCase(Locale.ROOT) : scope) + "'";
     }
 
     /**
