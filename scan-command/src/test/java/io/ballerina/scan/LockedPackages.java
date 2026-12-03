@@ -29,12 +29,23 @@ import java.nio.file.Path;
  */
 public final class LockedPackages {
 
+    /**
+     * The direct dependencies of the package in its Dependencies.toml entry, which mark {@code ballerina/lang.regexp}
+     * as imported by the package rather than as a transitive dependency.
+     */
+    public static final String ROOT_IMPORTS = """
+            dependencies = [
+            \t{org = "ballerina", name = "lang.regexp"}
+            ]
+            """;
+
     private LockedPackages() {
     }
 
     /**
      * Creates a package that imports {@code ballerina/lang.regexp}, which the distribution bundles, so that no test
-     * needs Central.
+     * needs Central. Its Dependencies.toml is the one {@code bal build} writes, without the entry of
+     * {@code ballerina/lang.regexp} when it is not locked.
      *
      * @param root       the directory to create the package in
      * @param name       the name of the package and its directory
@@ -83,11 +94,12 @@ public final class LockedPackages {
                 org = "demo"
                 name = "NAME"
                 version = "0.1.0"
-                modules = [
+                IMPORTSmodules = [
                 \t{org = "demo", packageName = "NAME", moduleName = "NAME"}
                 ]
                 """.replace("VERSION", RepoUtils.getBallerinaShortVersion())
-                .replace("REGEXP", lockRegexp ? regexp : "").replace("NAME", name));
+                .replace("REGEXP", lockRegexp ? regexp : "").replace("IMPORTS", lockRegexp ? ROOT_IMPORTS : "")
+                .replace("NAME", name));
         return pkg;
     }
 }
