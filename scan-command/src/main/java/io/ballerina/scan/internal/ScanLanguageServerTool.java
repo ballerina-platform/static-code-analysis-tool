@@ -28,9 +28,7 @@ import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.ProjectLoadResult;
 import io.ballerina.projects.directory.BuildProject;
-import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.directory.WorkspaceProject;
-import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectPaths;
 import io.ballerina.scan.ExcludedIssue;
 import io.ballerina.scan.Issue;
@@ -239,36 +237,33 @@ public class ScanLanguageServerTool {
         BuildOptions buildOptions = BuildOptions.builder()
                 .setOffline(isOffline)
                 .setSkipTests(isSkipTests)
-                .setLockingMode(PackageLockingMode.HARD)
                 .build();
 
-        ProjectLoadResult loadResult = ProjectLoader.load(projectPath, buildOptions);
-        Project project = loadResult.project();
-
-        if (project.kind() == ProjectKind.WORKSPACE_PROJECT) {
-            WorkspaceProject workspaceProject = (WorkspaceProject) project;
-            for (BuildProject bp : workspaceProject.projects()) {
-                if (bp.sourceRoot().equals(projectPath)) {
-                    return bp;
-                }
-            }
-        }
-
-        // If the loaded project is a BuildProject without workspace context, try to find the
-        // workspace root and load it to get proper workspace resolution
+        // A package of a workspace is loaded through the workspace, to get proper workspace resolution. Loading it
+        // only once matters, since each load resolves the dependencies to check them against Dependencies.toml.
         Optional<Path> wsRoot = ProjectPaths.workspaceRoot(projectPath);
         if (wsRoot.isPresent()) {
-            ProjectLoadResult wsResult = ProjectLoader.load(wsRoot.get(), buildOptions);
-            if (wsResult.project().kind() == ProjectKind.WORKSPACE_PROJECT) {
-                WorkspaceProject workspaceProject = (WorkspaceProject) wsResult.project();
-                for (BuildProject bp : workspaceProject.projects()) {
-                    if (bp.sourceRoot().equals(projectPath)) {
-                        return bp;
-                    }
-                }
+            ProjectLoadResult wsResult = ScanUtils.loadProject(wsRoot.get(), buildOptions, warning -> { });
+            Optional<BuildProject> member = workspaceMember(wsResult.project(), projectPath);
+            if (member.isPresent()) {
+                return member.get();
+            }
+            if (wsRoot.get().equals(projectPath)) {
+                return wsResult.project();
             }
         }
-        return project;
+
+        Project project = ScanUtils.loadProject(projectPath, buildOptions, warning -> { }).project();
+        return workspaceMember(project, projectPath).map(Project.class::cast).orElse(project);
+    }
+
+    private static Optional<BuildProject> workspaceMember(Project project, Path projectPath) {
+        if (project.kind() != ProjectKind.WORKSPACE_PROJECT) {
+            return Optional.empty();
+        }
+        return ((WorkspaceProject) project).projects().stream()
+                .filter(bp -> bp.sourceRoot().equals(projectPath))
+                .findFirst();
     }
 
     private static boolean hasDependentPackageIssues(Project project, Path projectPath,
@@ -285,9 +280,8 @@ public class ScanLanguageServerTool {
                 BuildOptions wsBuildOptions = BuildOptions.builder()
                         .setOffline(isOffline)
                         .setSkipTests(isSkipTests)
-                        .setLockingMode(PackageLockingMode.HARD)
                         .build();
-                ProjectLoadResult wsResult = ProjectLoader.load(wsRoot.get(), wsBuildOptions);
+                ProjectLoadResult wsResult = ScanUtils.loadProject(wsRoot.get(), wsBuildOptions, warning -> { });
                 if (wsResult.project().kind() == ProjectKind.WORKSPACE_PROJECT) {
                     WorkspaceProject wsProject = (WorkspaceProject) wsResult.project();
                     for (BuildProject bp : wsProject.projects()) {

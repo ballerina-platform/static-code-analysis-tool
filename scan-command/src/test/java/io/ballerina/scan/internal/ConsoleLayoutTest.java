@@ -172,7 +172,7 @@ public class ConsoleLayoutTest extends BaseTest {
         Path analyzerImport = workspace.resolve("pkg-b").resolve("analyzer_import.bal");
         try {
             // Both packages use the workspace file, which names a rule of the analyzer only pkg-b imports, and the
-            // command line overrides its gate
+            // command line overrides its gate. Dependencies.toml of pkg-b does not lock the analyzer.
             Files.delete(packageScanToml);
             Files.delete(otherScanToml);
             Files.writeString(analyzerImport, "import exampleOrg/example_module_static_code_analyzer as _;\n");
@@ -185,6 +185,8 @@ public class ConsoleLayoutTest extends BaseTest {
                     """);
             String output = scan(workspace, "--fail-on-severity=NONE");
             Assert.assertEquals(withoutWarnings(skeleton(output)), """
+                    <WARNING>
+
                     Resolving workspace dependencies
 
                     Loading scan tool configurations for the workspace from Scan.toml

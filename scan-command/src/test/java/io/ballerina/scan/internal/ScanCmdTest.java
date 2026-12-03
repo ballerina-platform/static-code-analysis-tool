@@ -27,12 +27,14 @@ import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.LockedPackages;
 import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Severity;
 import io.ballerina.scan.Source;
 import io.ballerina.scan.Standards;
+import io.ballerina.scan.utils.DiagnosticLog;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanUtils;
 import org.testng.Assert;
@@ -63,6 +65,7 @@ import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_ORG;
 import static io.ballerina.scan.utils.DiagnosticCode.COMPILATION_CONTAINS_ERRORS;
 import static io.ballerina.scan.utils.DiagnosticCode.EMPTY_PACKAGE;
 import static io.ballerina.scan.utils.DiagnosticCode.MISSING_DEPENDENCIES_TOML;
+import static io.ballerina.scan.utils.DiagnosticCode.UNLOCKED_DEPENDENCY;
 import static io.ballerina.scan.utils.DiagnosticLog.error;
 
 /**
@@ -1208,6 +1211,35 @@ public class ScanCmdTest extends BaseTest {
                 ballerinaProject.toAbsolutePath().toString(), Map.of())).getAsJsonObject();
         Assert.assertFalse(result.get("success").getAsBoolean());
         Assert.assertEquals(result.get("error").getAsString(), "error: " + message);
+    }
+
+    @Test(description = "test a package that uses a dependency its Dependencies.toml does not lock is scanned with "
+            + "the dependencies bal build resolves, and Dependencies.toml is not changed")
+    void testScanCommandWithUnlockedDependency() throws IOException {
+        Path root = Files.createTempDirectory("scan-unlocked-dependency");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "unlocked", false);
+            String dependenciesToml = Files.readString(ballerinaProject.resolve("Dependencies.toml"));
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertTrue(output.contains("bal scan: warning: " + DiagnosticLog.warning(UNLOCKED_DEPENDENCY,
+                    "demo/unlocked", "'ballerina/lang.regexp'", 0)), output);
+            Assert.assertEquals(Files.readString(ballerinaProject.resolve("Dependencies.toml")), dependenciesToml);
+
+            JsonObject result = JsonParser.parseString(ScanLanguageServerTool.runScan(
+                    ballerinaProject.toAbsolutePath().toString(), Map.of())).getAsJsonObject();
+            Assert.assertTrue(result.get("success").getAsBoolean(), result.toString());
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
     }
 
     @Test(description = "test a workspace prints the issues of all its packages as one document on standard output")

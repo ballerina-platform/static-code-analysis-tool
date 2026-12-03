@@ -105,7 +105,8 @@ public enum DiagnosticCode {
     PLATFORM_NOT_DECLARED("STATIC_ANALYSIS_WARNING_015", "platform.not.declared"),
     SCAN_FILE_OVERRIDDEN("STATIC_ANALYSIS_WARNING_016", "scan.file.overridden"),
     PLATFORM_PATH_MISSING_SKIPPED("STATIC_ANALYSIS_WARNING_017", "platform.path.missing.skipped"),
-    DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option");
+    DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option"),
+    UNLOCKED_DEPENDENCY("STATIC_ANALYSIS_WARNING_019", "unlocked.dependency");
 
     private final String diagnosticId;
     private final String messageKey;
