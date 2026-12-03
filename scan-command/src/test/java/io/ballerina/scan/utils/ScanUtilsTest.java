@@ -490,6 +490,20 @@ public class ScanUtilsTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a package that Dependencies.toml does not lock itself, as after the package is renamed, "
+            + "is not scanned, without naming its imports")
+    void testRequireLockedDependenciesWithRenamedPackage() throws IOException {
+        Path root = Files.createTempDirectory("renamed-package");
+        try {
+            Path pkg = LockedPackages.create(root, "renamed", true);
+            editDependenciesToml(pkg, "org = \"demo\"\nname = \"renamed\"", "org = \"demo\"\nname = \"original\"");
+
+            assertOutdated(loadLocked(pkg), "demo/renamed", "does not lock the package itself");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
     @Test(description = "test each difference between the resolved dependencies and Dependencies.toml is named")
     void testRequireLockedDependenciesWithSeveralChanges() throws IOException {
         Path root = Files.createTempDirectory("several-changes");

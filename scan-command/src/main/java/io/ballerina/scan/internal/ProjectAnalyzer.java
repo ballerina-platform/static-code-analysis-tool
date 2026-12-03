@@ -146,14 +146,18 @@ public class ProjectAnalyzer {
 
     /**
      * Returns the errors that come from resolving the dependencies of the package rather than from its code: the
-     * errors of the package resolution, and the imports of modules that cannot be resolved.
+     * errors of the package resolution, and the imports of modules of other packages that cannot be resolved. An
+     * import of a module of the package itself that does not exist is a mistake in its code.
      */
     List<Diagnostic> getDependencyErrors() {
-        Stream<Diagnostic> resolutionErrors =
-                project.currentPackage().getResolution().diagnosticResult().errors().stream();
+        Package currentPackage = project.currentPackage();
+        Stream<Diagnostic> resolutionErrors = currentPackage.getResolution().diagnosticResult().errors().stream();
+        String ownModulePrefix = "'" + currentPackage.packageOrg().value() + "/"
+                + currentPackage.packageName().value() + ".";
         Stream<Diagnostic> unresolvedImports = getCompilationErrors().stream()
                 .filter(diagnostic -> DiagnosticErrorCode.MODULE_NOT_FOUND.diagnosticId()
-                        .equals(diagnostic.diagnosticInfo().code()));
+                        .equals(diagnostic.diagnosticInfo().code()))
+                .filter(diagnostic -> !diagnostic.message().contains(ownModulePrefix));
         return Stream.concat(resolutionErrors, unresolvedImports)
                 .filter(diagnostic -> !inPluginImports(diagnostic))
                 .distinct()
