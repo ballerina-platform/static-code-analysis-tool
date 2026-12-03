@@ -20,11 +20,15 @@ package io.ballerina.scan.utils;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import io.ballerina.cli.launcher.BLauncherException;
+import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.ProjectLoader;
+import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.LockedPackages;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.Test;
@@ -370,6 +374,100 @@ public class ScanUtilsTest extends BaseTest {
         Assert.assertEquals(ScanUtils.joinWith(List.of("a"), "and"), "a");
         Assert.assertEquals(ScanUtils.joinWith(List.of("a", "b"), "and"), "a and b");
         Assert.assertEquals(ScanUtils.joinWith(List.of("a", "b", "c"), "or"), "a, b or c");
+    }
+
+    @Test(description = "test a package whose Dependencies.toml locks every dependency can be scanned")
+    void testRequireLockedDependenciesWithLockedPackage() throws IOException {
+        Path root = Files.createTempDirectory("locked-dependencies");
+        try {
+            ScanUtils.requireLockedDependencies(loadLocked(LockedPackages.create(root, "locked", true)));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that uses a dependency its Dependencies.toml does not lock is not scanned, "
+            + "and every such dependency is named")
+    void testRequireLockedDependenciesWithUnlockedDependencies() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-dependencies");
+        try {
+            Path pkg = LockedPackages.create(root, "unlocked", false);
+            Files.writeString(pkg.resolve("main.bal"), """
+                    import ballerina/lang.array;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                        _ = array:length([1]);
+                    }
+                    """);
+            String dependenciesToml = Files.readString(pkg.resolve("Dependencies.toml"));
+
+            // lang.array brings its own dependencies, which Dependencies.toml does not lock either
+            assertOutdated(loadLocked(pkg), "demo/unlocked", "'ballerina/lang.__internal', 'ballerina/lang.array', "
+                    + "'ballerina/lang.object' and 'ballerina/lang.regexp'");
+            Assert.assertEquals(Files.readString(pkg.resolve("Dependencies.toml")), dependenciesToml);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a workspace fails on the package whose Dependencies.toml does not lock a dependency")
+    void testRequireLockedDependenciesInWorkspace() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-workspace");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "unlocked"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            LockedPackages.create(root, "unlocked", false);
+
+            assertOutdated(loadLocked(root), "demo/unlocked", "'ballerina/lang.regexp'");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a workspace package that imports another package of the workspace, which "
+            + "Dependencies.toml does not lock, can be scanned")
+    void testRequireLockedDependenciesWithWorkspacePackageImport() throws IOException {
+        Path root = Files.createTempDirectory("workspace-sibling");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "user"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            Path user = LockedPackages.create(root, "user", true);
+            Files.writeString(user.resolve("main.bal"), """
+                    import demo/locked as _;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                    }
+                    """);
+
+            ScanUtils.requireLockedDependencies(loadLocked(root));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    private static Project loadLocked(Path path) {
+        return ProjectLoader.load(path, BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).build())
+                .project();
+    }
+
+    private static void assertOutdated(Project project, String packageName, String dependencies) {
+        try {
+            ScanUtils.requireLockedDependencies(project);
+            Assert.fail("expected the scan to fail for " + packageName);
+        } catch (BLauncherException ex) {
+            Assert.assertEquals(ex.getMessages(), List.of("error: " + DiagnosticLog.error(
+                    DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName, dependencies)));
+        }
     }
 
     private void assertAnalyzer(ScanTomlFile.Analyzer analyzer, String org, String name, String version,
