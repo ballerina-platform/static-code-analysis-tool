@@ -23,7 +23,7 @@ All options are optional. Rule filters and platforms can also be configured in a
 | Option | Description |
 |--------|-------------|
 | `--target-dir=<path>` | Target directory path for saving analysis reports. Default is the `target` directory of the package or workspace, or the current directory for a single Ballerina file. A relative path is resolved against the current directory. In a workspace, it is one directory for every package. See [Report locations](#report-locations). |
-| `--report=<json\|sarif\|html>[,...]` | Reports to save in the `report` folder of the target directory: `scan_results.json`, `scan_results.sarif` or `index.html`, the HTML report. Can be given more than once, and the values are combined. Default is `json`. The issues printed to standard output are always JSON. See [Report locations](#report-locations). |
+| `--report=<json\|sarif\|html>[,...]` | Reports to save in the `report` folder of the target directory: `scan_results.json`, `scan_results.sarif` or `index.html`, the HTML report. Can be given more than once, and the values are combined. Default is `json`. The issues printed to standard output are JSON, or SARIF with the deprecated `--format=sarif`. See [Report locations](#report-locations). |
 | `--list-rules` | List the rules available to the workspace, package or source file, along with their kind and severity. Lists only the core rules and the rules contributed by the dependencies (library tools and static code analyzer plugins), and for a package or workspace, by the analyzers declared in `Scan.toml`. |
 | `--include-rules=<rule1, ...>` | Run analysis for a specific set of rules. By default, all available rules are included. A rule that is not available to the project is an error. |
 | `--exclude-rules=<rule1, ...>` | Exclude analysis for a specific set of rules. By default, no rules are excluded. A rule that is not available to the project is an error. |
@@ -162,7 +162,7 @@ The `location` gives one-based lines and columns, as the compiler's diagnostics 
 
 The issues are listed in the same order in every run and every output: by file path, then by start line, start column, end line and end column, then by rule ID, with suppressed issues in their place among the others. In a workspace, the files of every package are sorted together by their path from the workspace root. Paths are compared folder by folder, so the files of a folder stay together, and rule IDs with the same prefix are compared by number, so `ballerina:2` comes before `ballerina:10`. The SARIF report and the HTML report use the same order, and platforms receive the issues in it.
 
-Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON. For SARIF, save it with `--report=sarif` and read `target/report/scan_results.sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
+Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON, or SARIF with the deprecated `--format=sarif`. For SARIF, save it with `--report=sarif` and read `target/report/scan_results.sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
 
 The console output is printed as sections, in this order, with one blank line between them: configuration, warnings, progress, issues, issue summary, report locations, platform output and the gate result. A section that prints nothing is left out, and warnings raised during the scan, such as unmatched suppressions, are printed before the section that follows them.
 
@@ -178,7 +178,7 @@ bal scan --report=json,html
 
 This produces an HTML report and the scan results in JSON format inside the `target/report` directory, or in the `report` directory under the path given with `--target-dir`. It is generated even when the results are also reported to a platform.
 
-`--report` selects only the files saved in the `report` folder; the issues printed to standard output are always JSON. For example, `bal scan --report=sarif,html` saves `scan_results.sarif` and `index.html`. Without `--report`, only `scan_results.json` is saved. `--format` and `--scan-report` are deprecated and will be removed: `--format=sarif` is `--report=sarif`, `--format=json` is `--report=json`, and `--scan-report` adds `html` to the reports. Each prints a warning that names its replacement, and `--format` cannot be combined with `--report`. Until it is removed, `--format=sarif` also prints SARIF to standard output, as before.
+`--report` selects only the files saved in the `report` folder; the issues printed to standard output are JSON, except with the deprecated `--format=sarif` described below. For example, `bal scan --report=sarif,html` saves `scan_results.sarif` and `index.html`. Without `--report`, only `scan_results.json` is saved. `--format` and `--scan-report` are deprecated and will be removed: `--format=sarif` is `--report=sarif`, `--format=json` is `--report=json`, and `--scan-report` adds `html` to the reports. Each prints a warning that names its replacement, and `--format` cannot be combined with `--report`. Until it is removed, `--format=sarif` also prints SARIF to standard output, as before.
 
 ### Report locations
 
@@ -267,7 +267,7 @@ See [Configure the scan with Scan.toml](https://ballerina.io/learn/scan-tool/#co
 
 Every failure other than an interrupt is reported on standard error as `bal scan: error: <message>`, followed by the problems that caused it, such as `Scan.toml:2:18: error: <message>`. Warnings are reported as `bal scan: warning: <message>` and never change the exit code.
 
-The `bal` launcher parses the options before the tool runs, and rejects two kinds of input itself, which exit with `1` and are reported as `ballerina: <message>`: a value given to an on/off option other than `true` or `false`, such as `--scan-report=yes`, and an option given twice, such as `--format=json --format=sarif` or `--scan-report --scan-report`. Only `--include-rules`, `--exclude-rules` and `--platforms` can be given more than once, and their values are combined.
+The `bal` launcher parses the options before the tool runs, and rejects two kinds of input itself, which exit with `1` and are reported as `ballerina: <message>`: a value given to an on/off option other than `true` or `false`, such as `--scan-report=yes`, and an option given twice, such as `--format=json --format=sarif` or `--scan-report --scan-report`. Only `--report`, `--include-rules`, `--exclude-rules` and `--platforms` can be given more than once, and their values are combined.
 
 By default no gate is set, so findings never fail the scan. The gate is set with `--fail-on-severity` and `--fail-on-count`, or with the `[gate]` table of `Scan.toml`, and fails the scan when the number of issues at or above the severity reaches the count:
 
