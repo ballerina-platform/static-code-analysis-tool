@@ -20,11 +20,11 @@ OPTIONS
                 directory for a single Ballerina file. A relative path is resolved against the
                 current directory.
 
-        --scan-report
-                Generate an HTML report containing the analysis results.
-
-        --format=<json|sarif>
-                Specify the format of the report. Default is json.
+        --report=<json|sarif|html>[,...]
+                Reports to save in <target-dir>/report: scan_results.json, scan_results.sarif or
+                index.html, the HTML report. Can be given more than once. Default is json.
+                The issues printed to standard output are always JSON. Replaces the
+                deprecated --format and --scan-report.
 
         --list-rules
                 List all available rules.
@@ -88,14 +88,14 @@ EXAMPLES
         Run analysis and save analysis results in a specified directory.
                 $ bal scan --target-dir="results"
 
-        Run analysis and generate an HTML report in the target directory.
-                $ bal scan --scan-report
+        Run analysis and save the JSON results and the HTML report in the target directory.
+                $ bal scan --report=json,html
 
-        Run analysis and generate report in JSON format (default).
-                $ bal scan --format=json
+        Run analysis and save the results in SARIF format, for example for code scanning.
+                $ bal scan --report=sarif
 
-        Run analysis and generate report in SARIF format.
-                $ bal scan --format=sarif
+        Run analysis and save the results in SARIF format and the HTML report in one run.
+                $ bal scan --report=sarif,html
 
         View all available rules.
                 $ bal scan --list-rules
