@@ -285,7 +285,7 @@ public class ConsoleLayoutTest extends BaseTest {
                 """);
         try {
             String output = scan(gateIssuesProject, "--exclude-rules=ballerina:2", "--fail-on-severity=LOW",
-                    "--scan-report");
+                    "--report=json,html");
             Assert.assertEquals(skeleton(output), """
                     Loading scan tool configurations from <PATH>
 
