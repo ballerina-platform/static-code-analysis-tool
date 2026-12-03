@@ -305,6 +305,10 @@ public final class ScanUtils {
         DependencyGraph<ResolvedPackageDependency> graph = currentPackage.getResolution().dependencyGraph();
         Set<ResolvedPackageDependency> directDependencies = Set.copyOf(graph.getDirectDependencies(graph.getRoot()));
         DependencyManifest manifest = currentPackage.dependencyManifest();
+        // Without its own entry, such as after the package is renamed, every import would read as a transitive lock
+        if (manifest.dependency(currentPackage.packageOrg(), currentPackage.packageName()).isEmpty()) {
+            return List.of("does not lock the package itself");
+        }
         Set<String> unlocked = new TreeSet<>();
         Set<String> lockedAsTransitive = new TreeSet<>();
         Map<String, String> otherVersions = new TreeMap<>();

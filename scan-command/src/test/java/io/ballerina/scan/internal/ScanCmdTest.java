@@ -1545,6 +1545,36 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test an import of a module of the package itself that does not exist is reported as a "
+            + "compilation error, not as a dependency that cannot be resolved")
+    void testScanCommandWithMissingOwnModule() throws IOException {
+        Path root = Files.createTempDirectory("scan-missing-own-module");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "own", true);
+            Files.writeString(ballerinaProject.resolve("main.bal"), """
+                    import ballerina/lang.regexp;
+                    import demo/own.typo as _;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                    }
+                    """);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.endsWith("bal scan: error: " + error(COMPILATION_CONTAINS_ERRORS)
+                    + "\nmain.bal:2:1: error: cannot resolve module 'demo/own.typo as _'\n"), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
     @Test(description = "test a package that imports a dependency its Dependencies.toml locks as a transitive "
             + "dependency is neither scanned nor has its rules listed, and Dependencies.toml is not changed")
     void testScanCommandWithOutdatedDependenciesToml() throws IOException {
