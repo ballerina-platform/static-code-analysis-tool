@@ -27,7 +27,9 @@ OPTIONS
                 deprecated --format=sarif. Replaces --format and --scan-report.
 
         --list-rules
-                List all available rules.
+                List all available rules, along with their kind, severity and name. A rule
+                that declares no severity is listed with the severity of its kind, such as
+                'HIGH (kind)'.
 
         --include-rules=<rule1, ...>
                 Run analysis for a specific set of rules. Added to 'include' in the [rule] table of

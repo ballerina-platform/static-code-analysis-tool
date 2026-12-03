@@ -54,6 +54,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -72,6 +73,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -81,7 +83,12 @@ import static io.ballerina.scan.internal.ScanToolConstants.RULES_FILE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_DESCRIPTION;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_ID;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_KIND;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_CATEGORIES;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_YEAR;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_SEVERITY;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_STANDARDS;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_STANDARDS_CWE;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_STANDARDS_OWASP;
 import static io.ballerina.scan.internal.ScanToolConstants.SCANNER_CONTEXT;
 import static io.ballerina.scan.internal.ScanToolConstants.USE_IMPORT_AS_UNDERSCORE;
 import static io.ballerina.scan.utils.Constants.IMPORT_GENERATOR_FILE;
@@ -423,6 +430,7 @@ public class ProjectAnalyzer {
             if (severity != null && !severity.isJsonNull()) {
                 getSeverity(pluginName, severity.isJsonPrimitive() ? severity.getAsString() : severity.toString());
             }
+            requireValidStandards(pluginName, ruleObject);
             CoreRuleDefinition definition = gson.fromJson(ruleObject, CoreRuleDefinition.class);
             Rule inMemoryRule = RuleFactory.createRule(definition.toRuleBuilder(), org, name);
             rules.add(inMemoryRule);
@@ -450,11 +458,64 @@ public class ProjectAnalyzer {
     }
 
     private boolean isValidRule(JsonObject ruleObject) {
-        return ruleObject.has(RULE_ID) &&
-                ruleObject.get(RULE_ID).isJsonPrimitive() &&
-                ruleObject.get(RULE_ID).getAsJsonPrimitive().isNumber() &&
+        return isWholeNumber(ruleObject.get(RULE_ID), 1, Integer.MAX_VALUE) &&
                 ruleObject.has(RULE_KIND) &&
                 ruleObject.has(RULE_DESCRIPTION);
+    }
+
+    static void requireValidStandards(String pluginName, JsonObject ruleObject) {
+        JsonElement standards = ruleObject.get(RULE_STANDARDS);
+        if (!isValidStandards(standards)) {
+            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_STANDARDS,
+                    pluginName, ruleObject.get(RULE_ID), standards));
+        }
+    }
+
+    // CWE numbers and OWASP years are positive whole numbers, and OWASP Top 10 categories are 1 to 10
+    static boolean isValidStandards(JsonElement standards) {
+        if (standards == null || standards.isJsonNull()) {
+            return true;
+        }
+        if (!standards.isJsonObject()) {
+            return false;
+        }
+        JsonObject standardsObject = standards.getAsJsonObject();
+        if (!isListOf(standardsObject.get(RULE_STANDARDS_CWE), cwe -> isWholeNumber(cwe, 1, Integer.MAX_VALUE))) {
+            return false;
+        }
+        return isListOf(standardsObject.get(RULE_STANDARDS_OWASP), coverage -> coverage.isJsonObject()
+                && isWholeNumber(coverage.getAsJsonObject().get(RULE_OWASP_YEAR), 1, Integer.MAX_VALUE)
+                && isListOf(coverage.getAsJsonObject().get(RULE_OWASP_CATEGORIES),
+                        category -> isWholeNumber(category, 1, 10)));
+    }
+
+    private static boolean isListOf(JsonElement list, Predicate<JsonElement> isValidEntry) {
+        if (list == null || list.isJsonNull()) {
+            return true;
+        }
+        if (!list.isJsonArray()) {
+            return false;
+        }
+        for (JsonElement entry : list.getAsJsonArray()) {
+            if (!isValidEntry.test(entry)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isWholeNumber(JsonElement element, int min, int max) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            return false;
+        }
+        BigDecimal value;
+        try {
+            value = element.getAsBigDecimal();
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+        return value.compareTo(BigDecimal.valueOf(min)) >= 0 && value.compareTo(BigDecimal.valueOf(max)) <= 0
+                && value.stripTrailingZeros().scale() <= 0;
     }
 
     private RuleKind getRuleKind(String pluginName, String kind) {
