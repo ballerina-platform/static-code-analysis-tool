@@ -1723,6 +1723,39 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a package whose configPath names its workspace Scan.toml is not reported to its "
+            + "platforms when scanned on its own")
+    void testPackageConfigPathToWorkspaceFileIgnoresWorkspacePlatforms() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        Path packageRoot = workspacePath.resolve("first-package").toAbsolutePath();
+        Path ballerinaToml = packageRoot.resolve("Ballerina.toml");
+        String originalBallerinaToml = Files.readString(ballerinaToml);
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setProperty("user.dir", packageRoot.toString());
+        try {
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            Files.writeString(ballerinaToml, originalBallerinaToml + """
+
+                    [scan]
+                    configPath = "../Scan.toml"
+                    """);
+            ScanCmd scanCmd = new ScanCmd(printStream, new PrintStream(err, true, StandardCharsets.UTF_8));
+            new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform");
+            ScanFailure failure = Assert.expectThrows(ScanFailure.class,
+                    () -> scanCmd.executeProject(BuildProject.load(packageRoot)));
+            Assert.assertEquals(failure.reportLines().get(0), "bal scan: error: platform 'examplePlatform' is not "
+                    + "available; add its plugin to the [[platform]] table of Scan.toml");
+            Assert.assertFalse(err.toString(StandardCharsets.UTF_8).contains("Reporting issues to"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.writeString(ballerinaToml, originalBallerinaToml);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(packageRoot.resolve("analysis-issues.json"));
+            Files.deleteIfExists(packageRoot.resolve("platform-arguments.json"));
+        }
+    }
+
     @Test(description = "test a workspace [[platform]] without a path fails the scan before it starts")
     void testWorkspacePlatformWithoutPath() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");

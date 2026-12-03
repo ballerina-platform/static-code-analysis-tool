@@ -1027,10 +1027,26 @@ public class ScanCmd implements BLauncherCmd {
             warnIgnoredPackagePlatforms(project, scanTomlFile);
         } else if (!listRules) {
             // A package scanned on its own is not reported to the workspace's platforms, which hold the whole workspace
-            selectedPlatforms = selectPlatforms(scanTomlFile.isWorkspaceFile() ? null : scanTomlFile,
+            selectedPlatforms = selectPlatforms(isEnclosingWorkspaceFile(project, scanTomlFile) ? null : scanTomlFile,
                     project.sourceRoot(), project.targetDir());
         }
         return new PackageScan(project, scanTomlFile, config, selectedPlatforms);
+    }
+
+    // A configPath can point a package at its workspace's Scan.toml, which it then reads without marking it as one
+    private static boolean isEnclosingWorkspaceFile(Project project, ScanTomlFile scanTomlFile) {
+        if (scanTomlFile.isWorkspaceFile()) {
+            return true;
+        }
+        if (project.kind() != ProjectKind.BUILD_PROJECT || scanTomlFile.isRemote()
+                || scanTomlFile.getPath().isEmpty()) {
+            return false;
+        }
+        Path packageFile = scanTomlFile.getPath().get().toAbsolutePath().normalize();
+        return ScanUtils.enclosingWorkspaceRoot(project.sourceRoot())
+                .flatMap(ScanUtils::packageScanTomlPath)
+                .map(packageFile::equals)
+                .orElse(false);
     }
 
     /**
@@ -1365,7 +1381,9 @@ public class ScanCmd implements BLauncherCmd {
         if (scanTomlFile != null) {
             scanTomlFile.getPlatforms().forEach(platform -> declared.putIfAbsent(platform.name(), platform));
         }
-        List<String> requested = requestedPlatforms(declared.keySet());
+        Set<String> declaredNames = new LinkedHashSet<>(declared.keySet());
+        declaredNames.addAll(withoutPath);
+        List<String> requested = requestedPlatforms(declaredNames);
         if (requested.isEmpty()) {
             return List.of();
         }

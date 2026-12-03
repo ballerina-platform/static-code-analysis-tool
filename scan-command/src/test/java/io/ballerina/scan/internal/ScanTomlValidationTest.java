@@ -810,6 +810,18 @@ public class ScanTomlValidationTest extends BaseTest {
                 + run.output());
     }
 
+    @Test(description = "test a platform-triggered scan naming no platform reports a declared one without a path")
+    void testPlatformTriggeredScanWithPlatformWithoutPath() throws IOException {
+        Files.writeString(scanToml, """
+                [[platform]]
+                name = "examplePlatform"
+                """);
+        ScanRun run = scan(project, "--platform-triggered");
+        Assert.assertEquals(run.exitCode(), 1, run.output());
+        Assert.assertEquals(run.errorReport(), "bal scan: error: platform 'examplePlatform' has no 'path' in the "
+                + "[[platform]] table of Scan.toml; set it to the plugin JAR");
+    }
+
     @Test(description = "test a platform without a name is reported, not as a platform that is not declared")
     void testPlatformWithoutName() throws IOException {
         Files.writeString(scanToml, """
