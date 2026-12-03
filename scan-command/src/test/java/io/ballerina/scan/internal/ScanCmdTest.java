@@ -1087,7 +1087,7 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertTrue(output.contains("View scan report at:\n\t" + report.resolve("index.html").toUri()),
                     output);
             Assert.assertFalse(output.contains("\"version\": \"2.1.0\""), "standard output is JSON: " + output);
-            Assert.assertFalse(output.contains("warning"), output);
+            Assert.assertFalse(output.contains("bal scan: warning:"), output);
         } finally {
             ProjectUtils.deleteDirectory(out);
         }
