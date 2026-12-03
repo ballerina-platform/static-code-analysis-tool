@@ -72,6 +72,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -248,8 +249,6 @@ public class ScanCmd implements BLauncherCmd {
     // Each platform JAR is downloaded and loaded once for every package, and its loader is closed at the end
     private final Map<String, Path> platformJars = new HashMap<>();
     private final Map<Path, URLClassLoader> platformLoaders = new LinkedHashMap<>();
-    // The --platforms names that at least one package declares
-    private final Set<String> declaredPlatforms = new HashSet<>();
     // In a workspace the files are read quietly, so that each loading line can name the package it is for
     private final PrintStream quietStream = new PrintStream(OutputStream.nullOutputStream(), false,
             StandardCharsets.UTF_8);
@@ -257,8 +256,8 @@ public class ScanCmd implements BLauncherCmd {
     private final ConsoleLayout layout = new ConsoleLayout();
     // Warnings are held until the next section, so that the configuration of every package is loaded as one block
     private final List<String> pendingWarnings = new ArrayList<>();
-    // The platforms named in --platforms that a workspace package declares without a path
-    private final Set<String> pathlessWorkspacePlatforms = new LinkedHashSet<>();
+    // A workspace is reported as one, to the platforms of the workspace Scan.toml only
+    private List<SelectedPlatform> workspacePlatforms = List.of();
 
     public ScanCmd() {
         this(System.out, System.err);
@@ -673,7 +672,11 @@ public class ScanCmd implements BLauncherCmd {
         errorStream.println(listRules ? RESOLVING_WORKSPACE_SCAN_RULES_LOG : RESOLVING_WORKSPACE_DEPENDENCIES_LOG);
         scanningWorkspace = true;
         // Read before the packages, so that an error in it is reported once instead of for every package
-        workspaceDefaults(workspaceProject);
+        ScanTomlFile workspaceFile = workspaceDefaults(workspaceProject);
+        if (!listRules) {
+            workspacePlatforms = selectPlatforms(workspaceFile, workspaceProject.sourceRoot(),
+                    workspaceProject.targetDir());
+        }
 
         Map<BuildProject, ScanFailure> failures = new LinkedHashMap<>();
         Deque<PackageScan> packageScans = new ArrayDeque<>();
@@ -698,9 +701,6 @@ public class ScanCmd implements BLauncherCmd {
         if (listRules) {
             listWorkspaceRules(workspaceProject, packageScans, failures);
             return;
-        }
-        if (failures.isEmpty()) {
-            failOnUndeclaredWorkspacePlatforms();
         }
         // The analyzer rules are known only once each package is loaded, so only core rule IDs are checked up front
         addRules(CoreRule.rules());
@@ -748,10 +748,9 @@ public class ScanCmd implements BLauncherCmd {
         section(Section.COMBINING);
         errorStream.println(COMBINING_RESULTS_LOG + results.size() + (results.size() == 1 ? " package" : " packages"));
 
-        // A package that cannot report to its platforms does not stop the others from reporting
         int activeIssueCount = 0;
         List<String> gateFailures = new ArrayList<>();
-        List<PlatformRun> platformRuns = new ArrayList<>();
+        List<Issue> workspaceActiveIssues = new ArrayList<>();
         while (!results.isEmpty()) {
             PackageResult result = results.poll();
             Project packageProject = result.project();
@@ -760,8 +759,7 @@ public class ScanCmd implements BLauncherCmd {
             } catch (RuntimeException ex) {
                 failures.put((BuildProject) packageProject, ScanFailure.from(ex));
             }
-            result.platforms().forEach(platform ->
-                    platformRuns.add(platformRun(packageProject, platform, result.activeIssues())));
+            workspaceActiveIssues.addAll(result.activeIssues());
             activeIssueCount += result.activeIssues().size();
             // Each package is gated on its own issues; errors win over the gate, so a failure is thrown last
             result.gate().evaluate(result.activeIssues())
@@ -772,8 +770,9 @@ public class ScanCmd implements BLauncherCmd {
             printIssues(workspaceConsoleIssues, workspaceProject);
         }
         printSummary(activeIssueCount, allSuppressions.size());
+        List<Path> resultsPaths = List.of();
         try {
-            writeWorkspaceReports(workspaceProject);
+            resultsPaths = writeWorkspaceReports(workspaceProject);
         } catch (RuntimeException ex) {
             if (failures.isEmpty()) {
                 throw ScanFailure.from(ex);
@@ -784,8 +783,9 @@ public class ScanCmd implements BLauncherCmd {
             failOnPackageFailures(workspaceProject, failures);
         }
         failOnPackageFailures(workspaceProject, failures);
-        // Every package's platforms run one after another, after all the results are saved and before the gate
-        reportToPlatforms(platformRuns);
+        // The platforms run after all the results are saved and before the gate, each once for the whole workspace
+        reportToPlatforms(workspacePlatforms, new CompletedScanImpl(workspaceActiveIssues,
+                workspaceProject.sourceRoot().toAbsolutePath().normalize(), savedReports(resultsPaths)));
 
         if (!gateFailures.isEmpty()) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PACKAGES_FAILED_GATE, gateFailures.size()),
@@ -847,12 +847,30 @@ public class ScanCmd implements BLauncherCmd {
     /**
      * Writes the combined results of a workspace, and its HTML report when asked for.
      */
-    private void writeWorkspaceReports(WorkspaceProject workspaceProject) {
-        printResultsLocation(accumulateWorkspaceReports(workspaceProject));
+    private List<Path> writeWorkspaceReports(WorkspaceProject workspaceProject) {
+        List<Path> resultsPaths = accumulateWorkspaceReports(workspaceProject);
+        printResultsLocation(resultsPaths);
         if (reports.contains(Report.HTML)) {
             printScanReportLocation(ScanUtils.generateScanReport(allIssues, workspaceProject, targetDir,
                     allSuppressions, this::analyzedSources));
         }
+        return resultsPaths;
+    }
+
+    /**
+     * Returns the JSON and SARIF results files among the saved results, by format.
+     */
+    private static Map<ReportFormat, Path> savedReports(List<Path> resultsPaths) {
+        Map<ReportFormat, Path> savedReports = new EnumMap<>(ReportFormat.class);
+        for (Path resultsPath : resultsPaths) {
+            String fileName = String.valueOf(resultsPath.getFileName());
+            if (fileName.equals(Constants.RESULTS_SARIF_FILE)) {
+                savedReports.put(ReportFormat.SARIF, resultsPath.toAbsolutePath().normalize());
+            } else if (fileName.equals(Constants.RESULTS_JSON_FILE)) {
+                savedReports.put(ReportFormat.JSON, resultsPath.toAbsolutePath().normalize());
+            }
+        }
+        return savedReports;
     }
 
     private void printResultsLocation(List<Path> resultsPaths) {
@@ -976,8 +994,8 @@ public class ScanCmd implements BLauncherCmd {
                     result.suppressions(), this::analyzedSources));
         }
         // The results are saved before the platforms run, and a failed platform wins over the gate
-        reportToPlatforms(result.platforms().stream()
-                .map(platform -> platformRun(project, platform, result.activeIssues())).toList());
+        reportToPlatforms(result.platforms(), new CompletedScanImpl(result.activeIssues(),
+                project.sourceRoot().toAbsolutePath().normalize(), savedReports(resultsPaths.orElse(List.of()))));
         result.gate().evaluate(result.activeIssues()).ifPresent(message -> {
             throw ScanFailure.runtime(message);
         });
@@ -1003,7 +1021,14 @@ public class ScanCmd implements BLauncherCmd {
         if (project.kind() == ProjectKind.SINGLE_FILE_PROJECT && !listRules) {
             printUnsupportedSingleFileFlagWarnings();
         }
-        List<SelectedPlatform> selectedPlatforms = listRules ? List.of() : selectPlatforms(project, scanTomlFile);
+        List<SelectedPlatform> selectedPlatforms = List.of();
+        if (scanningWorkspace && !listRules) {
+            warnIgnoredPackagePlatforms(project, scanTomlFile);
+        } else if (!listRules) {
+            // A package scanned on its own is not reported to the workspace's platforms, which hold the whole workspace
+            selectedPlatforms = selectPlatforms(scanTomlFile.isWorkspaceFile() ? null : scanTomlFile,
+                    project.sourceRoot(), project.targetDir());
+        }
         return new PackageScan(project, scanTomlFile, config, selectedPlatforms);
     }
 
@@ -1325,44 +1350,29 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Finds the plugins of the platforms named in {@code --platforms} that the package's Scan.toml declares. A
-     * platform is never reported to unless it is named on the command line, or the scan is triggered by a platform.
+     * Finds the plugins of the platforms named in {@code --platforms} that a Scan.toml file declares, failing the scan
+     * when one is not declared or has no path. A platform is never reported to unless it is named on the command
+     * line, or the scan is triggered by a platform.
+     *
+     * @param scanTomlFile the file that declares the platforms, or null when none can be used
+     * @param root         the root of the package or workspace scanned
+     * @param targetDir    the target directory a remote plugin JAR is downloaded to
      */
-    private List<SelectedPlatform> selectPlatforms(Project project, ScanTomlFile scanTomlFile) {
+    private List<SelectedPlatform> selectPlatforms(ScanTomlFile scanTomlFile, Path root, Path targetDir) {
         Map<String, ScanTomlFile.Platform> declared = new LinkedHashMap<>();
-        scanTomlFile.getPlatforms().forEach(platform -> declared.putIfAbsent(platform.name(), platform));
-        // A platform that triggers the scan reports to the platforms the package declares, unless it names some
-        List<String> requested = platforms.isEmpty() && platformTriggered ? List.copyOf(declared.keySet())
-                : platforms.stream().distinct().toList();
+        Set<String> withoutPath = scanTomlFile == null ? Set.of() : scanTomlFile.getPlatformsWithoutPath();
+        if (scanTomlFile != null) {
+            scanTomlFile.getPlatforms().forEach(platform -> declared.putIfAbsent(platform.name(), platform));
+        }
+        List<String> requested = requestedPlatforms(declared.keySet());
         if (requested.isEmpty()) {
             return List.of();
         }
         Map<Boolean, List<String>> missing = requested.stream().filter(name -> !declared.containsKey(name))
-                .collect(Collectors.partitioningBy(scanTomlFile.getPlatformsWithoutPath()::contains));
-        List<String> withoutPath = quoted(missing.get(true));
-        List<String> undeclared = quoted(missing.get(false));
-        if (!scanningWorkspace) {
-            failOnMissingPlatforms(undeclared, withoutPath,
-                    scanTomlFile.getDisplayPath(project.sourceRoot()).orElse(Constants.SCAN_FILE));
-        } else {
-            // As with a platform the package does not declare, the package is skipped and the others still report
-            WorkspaceProject workspaceProject = project.workspaceProject().orElseThrow();
-            pathlessWorkspacePlatforms.addAll(missing.get(true));
-            if (!withoutPath.isEmpty()) {
-                warn(DiagnosticLog.warning(DiagnosticCode.PLATFORM_PATH_MISSING_SKIPPED,
-                        packageLabel(workspaceProject, project), withoutPath.size(), joinWith(withoutPath, "and")));
-            }
-            if (!undeclared.isEmpty()) {
-                warn(DiagnosticLog.warning(DiagnosticCode.PLATFORM_NOT_DECLARED,
-                        packageLabel(workspaceProject, project), undeclared.size(), joinWith(undeclared, "and")));
-            }
-        }
-        List<ScanTomlFile.Platform> selected = requested.stream().filter(declared::containsKey)
-                .map(declared::get).toList();
-        if (selected.isEmpty()) {
-            return List.of();
-        }
-        declaredPlatforms.addAll(selected.stream().map(ScanTomlFile.Platform::name).toList());
+                .collect(Collectors.partitioningBy(withoutPath::contains));
+        failOnMissingPlatforms(quoted(missing.get(false)), quoted(missing.get(true)), scanTomlFile == null
+                ? Constants.SCAN_FILE : scanTomlFile.getDisplayPath(root).orElse(Constants.SCAN_FILE));
+        List<ScanTomlFile.Platform> selected = requested.stream().map(declared::get).toList();
 
         // Each JAR is loaded on its own, so that a broken one is blamed on the platform that names it
         Map<Path, Map<String, StaticCodeAnalysisPlatformPlugin>> pluginsByJar = new HashMap<>();
@@ -1370,7 +1380,7 @@ public class ScanCmd implements BLauncherCmd {
         for (ScanTomlFile.Platform platform : selected) {
             Path jarPath = platformJars.get(platform.path());
             if (jarPath == null) {
-                jarPath = ScanUtils.resolvePlatformJar(platform, project.targetDir(), errorStream);
+                jarPath = ScanUtils.resolvePlatformJar(platform, targetDir, errorStream);
                 platformJars.put(platform.path(), jarPath);
             }
             Map<String, StaticCodeAnalysisPlatformPlugin> plugins = pluginsByJar.get(jarPath);
@@ -1392,14 +1402,32 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Fails the scan when no package declares a platform named in --platforms. A package may leave out a named
-     * platform, but at least one package must declare it.
+     * Returns the platforms the scan reports to: those named in {@code --platforms}, or, when a platform triggers the
+     * scan without naming any, every declared one.
      */
-    private void failOnUndeclaredWorkspacePlatforms() {
-        Map<Boolean, List<String>> missing = platforms.stream().distinct()
-                .filter(name -> !declaredPlatforms.contains(name))
-                .collect(Collectors.partitioningBy(pathlessWorkspacePlatforms::contains));
-        failOnMissingPlatforms(quoted(missing.get(false)), quoted(missing.get(true)), Constants.SCAN_FILE);
+    private List<String> requestedPlatforms(Collection<String> declared) {
+        return platforms.isEmpty() && platformTriggered ? List.copyOf(declared)
+                : platforms.stream().distinct().toList();
+    }
+
+    /**
+     * Warns that the platforms a workspace package declares in its own Scan.toml are not reported to, as a workspace
+     * scan reports only to the platforms of the workspace Scan.toml.
+     */
+    private void warnIgnoredPackagePlatforms(Project project, ScanTomlFile scanTomlFile) {
+        if (scanTomlFile.isWorkspaceFile()) {
+            return;
+        }
+        Set<String> declared = new LinkedHashSet<>();
+        scanTomlFile.getPlatforms().forEach(platform -> declared.add(platform.name()));
+        declared.addAll(scanTomlFile.getPlatformsWithoutPath());
+        List<String> ignored = quoted(requestedPlatforms(declared).stream().filter(declared::contains).toList());
+        if (!ignored.isEmpty()) {
+            WorkspaceProject workspaceProject = project.workspaceProject().orElseThrow();
+            warn(DiagnosticLog.warning(DiagnosticCode.PACKAGE_PLATFORMS_IGNORED,
+                    packageLabel(workspaceProject, project), ignored.size(), joinWith(ignored, "and"),
+                    scanTomlFile.getDisplayPath(workspaceProject.sourceRoot()).orElse(Constants.SCAN_FILE)));
+        }
     }
 
     /**
@@ -1428,15 +1456,15 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Reports the issues to every selected platform, one after another. Each failure is
+     * Reports the scan to every selected platform, one after another. Each failure is
      * collected, so that one failing platform does not hide another.
      */
-    private void reportToPlatforms(List<PlatformRun> runs) {
+    private void reportToPlatforms(List<SelectedPlatform> runs, CompletedScanImpl completedScan) {
         if (runs.isEmpty()) {
             return;
         }
         section(Section.PLATFORMS);
-        runs.forEach(run -> errorStream.println("Reporting issues to: " + run.label()));
+        runs.forEach(run -> errorStream.println("Reporting issues to: " + run.name()));
         section(Section.PLATFORM_OUTPUT);
         // The plugins print to the system streams, which execute already routes to standard error when it is separate.
         // They are routed here too for a command with one stream, so that the layout still counts their lines.
@@ -1447,8 +1475,7 @@ public class ScanCmd implements BLauncherCmd {
             System.setOut(errorStream);
             System.setErr(errorStream);
             outcomes = PlatformRunner.runAll(runs.stream()
-                    .map(run -> new PlatformRunner.Task(run.platform().plugin(), run.platform().context(),
-                            run.issues()))
+                    .map(run -> new PlatformRunner.Task(run.plugin(), run.context(), completedScan))
                     .toList());
         } finally {
             outputStream.flush();
@@ -1458,19 +1485,13 @@ public class ScanCmd implements BLauncherCmd {
         }
         List<String> errors = new ArrayList<>();
         for (int i = 0; i < runs.size(); i++) {
-            PlatformRun run = runs.get(i);
-            outcomes.get(i).ifPresent(reason -> errors.add(run.error(reason)));
+            String name = runs.get(i).name();
+            outcomes.get(i).ifPresent(reason -> errors.add("error: "
+                    + DiagnosticLog.error(DiagnosticCode.PLATFORM_FAILED, name, reason)));
         }
         if (!errors.isEmpty()) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PLATFORMS_FAILED, errors.size()), errors);
         }
-    }
-
-    private PlatformRun platformRun(Project project, SelectedPlatform platform, List<Issue> issues) {
-        String label = project.workspaceProject()
-                .map(workspaceProject -> packageLabel(workspaceProject, project))
-                .orElse(null);
-        return new PlatformRun(platform, issues, label);
     }
 
     /**
@@ -1889,24 +1910,6 @@ public class ScanCmd implements BLauncherCmd {
 
     private record SelectedPlatform(String name, StaticCodeAnalysisPlatformPlugin plugin,
                                     PlatformPluginContext context) {
-    }
-
-    /**
-     * A platform to report the issues of a package to.
-     *
-     * @param platform     the platform
-     * @param issues       the active issues of the package
-     * @param packageLabel the package as shown to the user, or null outside a workspace
-     */
-    private record PlatformRun(SelectedPlatform platform, List<Issue> issues, String packageLabel) {
-        String label() {
-            return packageLabel == null ? platform.name() : platform.name() + " (" + packageLabel + ")";
-        }
-
-        String error(String reason) {
-            return (packageLabel == null ? "" : packageLabel + ": ") + "error: "
-                    + DiagnosticLog.error(DiagnosticCode.PLATFORM_FAILED, platform.name(), reason);
-        }
     }
 
     /**

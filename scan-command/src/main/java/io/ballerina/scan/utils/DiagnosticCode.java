@@ -67,7 +67,6 @@ public enum DiagnosticCode {
     GATE_FAILED("STATIC_ANALYSIS_ERROR_041", "gate.failed"),
     PACKAGES_FAILED_GATE("STATIC_ANALYSIS_ERROR_042", "packages.failed.gate"),
     PACKAGES_FAILED("STATIC_ANALYSIS_ERROR_043", "packages.failed"),
-    WORKSPACE_PLATFORM_NOT_ALLOWED("STATIC_ANALYSIS_ERROR_044", "workspace.platform.not.allowed"),
     INVALID_CONFIG_TABLE("STATIC_ANALYSIS_ERROR_045", "invalid.config.table"),
     INVALID_ANALYZER_LIST("STATIC_ANALYSIS_ERROR_046", "invalid.analyzer.list"),
     PLATFORMS_FAILED("STATIC_ANALYSIS_ERROR_047", "platforms.failed"),
@@ -102,10 +101,9 @@ public enum DiagnosticCode {
     GATE_COUNT_IGNORED("STATIC_ANALYSIS_WARNING_012", "gate.count.ignored"),
     EXCLUDE_TESTS_NOT_SUPPORTED("STATIC_ANALYSIS_WARNING_013", "exclude.tests.not.supported"),
     WORKSPACE_RULE_NOT_AVAILABLE("STATIC_ANALYSIS_WARNING_014", "workspace.rule.not.available"),
-    PLATFORM_NOT_DECLARED("STATIC_ANALYSIS_WARNING_015", "platform.not.declared"),
     SCAN_FILE_OVERRIDDEN("STATIC_ANALYSIS_WARNING_016", "scan.file.overridden"),
-    PLATFORM_PATH_MISSING_SKIPPED("STATIC_ANALYSIS_WARNING_017", "platform.path.missing.skipped"),
-    DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option");
+    DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option"),
+    PACKAGE_PLATFORMS_IGNORED("STATIC_ANALYSIS_WARNING_019", "package.platforms.ignored");
 
     private final String diagnosticId;
     private final String messageKey;
