@@ -23,6 +23,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.projects.Project;
+import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
@@ -1238,52 +1239,57 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
-    @Test(description = "test each package of a workspace reports to the platforms of its own Scan.toml")
-    void testScanCommandInWorkspaceReportsEachPackageToItsPlatforms() throws IOException {
+    @Test(description = "test a workspace reports once, to the platforms of the workspace Scan.toml only")
+    void testScanCommandInWorkspaceReportsToWorkspacePlatforms() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
-        Path rootProject = Path.of(System.getProperty("user.dir")).getParent();
-        Assert.assertNotNull(rootProject);
-        Path platformPluginPath = rootProject.resolve("test-static-code-analysis-platform-plugins")
-                .resolve("exampleOrg-static-code-analysis-platform-plugin").resolve("build").resolve("libs")
-                .resolve("exampleOrg-static-code-analysis-platform-plugin.jar");
-        String platformConfiguration = Files.readString(testResources.resolve("test-resources")
-                        .resolve("platform-plugin-configurations.txt"))
-                .replace("__platform_name__", "examplePlatform")
-                .replace("__platform_plugin_path__", platformPluginPath.toString().replace("\\", "\\\\"));
+        String platformConfiguration = platformConfiguration("");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
         Path firstScanToml = workspacePath.resolve("first-package").resolve("Scan.toml");
         Path secondScanToml = workspacePath.resolve("second-package").resolve("Scan.toml");
         try {
-            Files.writeString(firstScanToml, platformConfiguration);
-
-            Files.writeString(secondScanToml, platformConfiguration);
+            Files.writeString(workspaceScanToml, platformConfiguration);
             // A declared platform is not reported to unless it is named
             String[] streams = scanWorkspace(workspacePath);
             Assert.assertFalse(streams[1].contains("Reporting issues to"), streams[1]);
 
-            // Both packages report to the platform, and still print their issues
+            // The platform gets the issues of both packages in one run, and the issues are still printed
             streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
-            Assert.assertTrue(streams[1].contains("Reporting issues to: examplePlatform (first-package)"),
-                    streams[1]);
-            Assert.assertTrue(streams[1].contains("Reporting issues to: examplePlatform (second-package)"),
+            Assert.assertEquals(streams[1].split("Reporting issues to: examplePlatform\n", -1).length - 1, 1,
                     streams[1]);
             Assert.assertFalse(streams[1].contains("warning"), streams[1]);
-            Assert.assertEquals(JsonParser.parseString(streams[0]).getAsJsonArray().size(), 2, streams[0]);
+            int printedIssues = JsonParser.parseString(streams[0]).getAsJsonArray().size();
+            Assert.assertEquals(printedIssues, 2, streams[0]);
+            Assert.assertEquals(JsonParser.parseString(Files.readString(workspacePath.resolve("analysis-issues.json"),
+                    StandardCharsets.UTF_8)).getAsJsonArray().size(), printedIssues);
 
-            // A package that does not declare the platform is skipped with a warning
-            Files.writeString(secondScanToml, "");
+            // The platforms of the packages' own Scan.toml files are ignored, with a warning for each package
+            Files.writeString(firstScanToml, platformConfiguration);
+            Files.writeString(secondScanToml, platformConfiguration);
             streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
             Assert.assertEquals(streams[1].split("Reporting issues to: ", -1).length - 1, 1, streams[1]);
-            Assert.assertTrue(streams[1].contains("bal scan: warning: second-package does not declare platform "
-                    + "'examplePlatform' in its Scan.toml and is not reported to it"), streams[1]);
-            Assert.assertEquals(JsonParser.parseString(streams[0]).getAsJsonArray().size(), 2, streams[0]);
+            for (String packageName : List.of("first-package", "second-package")) {
+                Assert.assertTrue(streams[1].contains("bal scan: warning: " + packageName + " declares platform "
+                        + "'examplePlatform' in " + packageName + "/Scan.toml, which is ignored in a workspace scan; "
+                        + "the workspace is reported as one to the platforms of the workspace Scan.toml"),
+                        streams[1]);
+            }
 
-            // A platform that no package declares fails the scan before it starts
-            Files.writeString(firstScanToml, "");
+            // A platform the workspace Scan.toml does not declare fails the scan before it starts, even when the
+            // packages declare it
+            Files.writeString(workspaceScanToml, "");
+            streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
+            Assert.assertTrue(streams[1].contains("bal scan: error: platform 'examplePlatform' is not available"),
+                    streams[1]);
+            Assert.assertFalse(streams[1].contains("Running scans on"), streams[1]);
+
+            // So does a workspace without a Scan.toml
+            Files.delete(workspaceScanToml);
             streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
             Assert.assertTrue(streams[1].contains("bal scan: error: platform 'examplePlatform' is not available"),
                     streams[1]);
             Assert.assertFalse(streams[1].contains("Running scans on"), streams[1]);
         } finally {
+            Files.deleteIfExists(workspaceScanToml);
             Files.deleteIfExists(firstScanToml);
             Files.deleteIfExists(secondScanToml);
             Files.deleteIfExists(workspacePath.resolve("analysis-issues.json"));
@@ -1291,54 +1297,94 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
-    @Test(description = "test a workspace package whose [[platform]] has no path is skipped with a warning")
+    @Test(description = "test a package scanned on its own is not reported to the platforms of its workspace")
+    void testPackageScanIgnoresWorkspacePlatforms() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        Path packageRoot = workspacePath.resolve("first-package").toAbsolutePath();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setProperty("user.dir", packageRoot.toString());
+        try {
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            ScanCmd scanCmd = new ScanCmd(printStream, new PrintStream(err, true, StandardCharsets.UTF_8));
+            new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform");
+            ScanFailure failure = Assert.expectThrows(ScanFailure.class,
+                    () -> scanCmd.executeProject(BuildProject.load(packageRoot)));
+            Assert.assertEquals(failure.reportLines().get(0), "bal scan: error: platform 'examplePlatform' is not "
+                    + "available; add its plugin to the [[platform]] table of Scan.toml");
+            Assert.assertFalse(err.toString(StandardCharsets.UTF_8).contains("Reporting issues to"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(workspacePath.resolve("first-package").resolve("analysis-issues.json"));
+            Files.deleteIfExists(workspacePath.resolve("first-package").resolve("platform-arguments.json"));
+        }
+    }
+
+    @Test(description = "test a package whose configPath names its workspace Scan.toml is not reported to its "
+            + "platforms when scanned on its own")
+    void testPackageConfigPathToWorkspaceFileIgnoresWorkspacePlatforms() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        Path packageRoot = workspacePath.resolve("first-package").toAbsolutePath();
+        Path ballerinaToml = packageRoot.resolve("Ballerina.toml");
+        String originalBallerinaToml = Files.readString(ballerinaToml);
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setProperty("user.dir", packageRoot.toString());
+        try {
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            Files.writeString(ballerinaToml, originalBallerinaToml + """
+
+                    [scan]
+                    configPath = "../Scan.toml"
+                    """);
+            ScanCmd scanCmd = new ScanCmd(printStream, new PrintStream(err, true, StandardCharsets.UTF_8));
+            new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform");
+            ScanFailure failure = Assert.expectThrows(ScanFailure.class,
+                    () -> scanCmd.executeProject(BuildProject.load(packageRoot)));
+            Assert.assertEquals(failure.reportLines().get(0), "bal scan: error: platform 'examplePlatform' is not "
+                    + "available; add its plugin to the [[platform]] table of Scan.toml");
+            Assert.assertFalse(err.toString(StandardCharsets.UTF_8).contains("Reporting issues to"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.writeString(ballerinaToml, originalBallerinaToml);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(packageRoot.resolve("analysis-issues.json"));
+            Files.deleteIfExists(packageRoot.resolve("platform-arguments.json"));
+        }
+    }
+
+    @Test(description = "test a workspace [[platform]] without a path fails the scan before it starts")
     void testWorkspacePlatformWithoutPath() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
-        Path firstScanToml = workspacePath.resolve("first-package").resolve("Scan.toml");
-        Path secondScanToml = workspacePath.resolve("second-package").resolve("Scan.toml");
-        String pathlessPlatform = """
-                [[platform]]
-                name = "examplePlatform"
-                """;
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
         try {
-            Files.writeString(firstScanToml, platformConfiguration(""));
-            Files.writeString(secondScanToml, pathlessPlatform);
+            Files.writeString(workspaceScanToml, """
+                    [[platform]]
+                    name = "examplePlatform"
+                    """);
             String[] streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
-            Assert.assertEquals(streams[1].split("Reporting issues to: ", -1).length - 1, 1, streams[1]);
-            Assert.assertTrue(streams[1].contains("bal scan: warning: second-package has no 'path' for platform "
-                    + "'examplePlatform' in its Scan.toml and is not reported to it"), streams[1]);
-            Assert.assertFalse(streams[1].contains("error:"), streams[1]);
-
-            // When no package gives the platform a path, the scan fails before it starts, saying the path is missing
-            Files.writeString(firstScanToml, pathlessPlatform);
-            streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
             Assert.assertTrue(streams[1].contains("bal scan: error: platform 'examplePlatform' has no 'path' in the "
                     + "[[platform]] table of Scan.toml; set it to the plugin JAR"), streams[1]);
             Assert.assertFalse(streams[1].contains("Running scans on"), streams[1]);
 
-            // A platform no package declares is reported in the same run as one declared without a path
+            // A platform that is not declared is reported in the same run as one declared without a path
             streams = scanWorkspace(workspacePath, "--platforms=examplePlatform,otherPlatform");
             Assert.assertTrue(streams[1].contains("bal scan: error: platform 'otherPlatform' is not available; add "
                     + "its plugin to the [[platform]] table of Scan.toml\nbal scan: error: platform 'examplePlatform' "
                     + "has no 'path' in the [[platform]] table of Scan.toml; set it to the plugin JAR"), streams[1]);
         } finally {
-            Files.deleteIfExists(firstScanToml);
-            Files.deleteIfExists(secondScanToml);
-            Files.deleteIfExists(workspacePath.resolve("analysis-issues.json"));
-            Files.deleteIfExists(workspacePath.resolve("platform-arguments.json"));
+            Files.deleteIfExists(workspaceScanToml);
         }
     }
 
-    @Test(description = "test a failed platform fails the scan after every platform has run, naming each failure")
+    @Test(description = "test a failed platform fails the scan after the results are saved, naming the failure")
     void testPlatformFailureFailsTheScan() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
-        String platformConfiguration = platformConfiguration("");
-        Path firstScanToml = workspacePath.resolve("first-package").resolve("Scan.toml");
-        Path secondScanToml = workspacePath.resolve("second-package").resolve("Scan.toml");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         try {
-            Files.writeString(firstScanToml, platformConfiguration);
-            Files.writeString(secondScanToml, platformConfiguration);
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
             System.setProperty("user.dir", workspacePath.toString());
             ScanCmd scanCmd = new ScanCmd(printStream, new PrintStream(err, true, StandardCharsets.UTF_8));
             new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform", "--fail-on-count=1");
@@ -1348,27 +1394,24 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertEquals(scanCmd.exitCode(), 1);
         } finally {
             System.setProperty("user.dir", userDir);
-            Files.deleteIfExists(firstScanToml);
-            Files.deleteIfExists(secondScanToml);
+            Files.deleteIfExists(workspaceScanToml);
         }
         String stderr = err.toString(StandardCharsets.UTF_8).replace(WINDOWS_LINE_SEPARATOR, LINUX_LINE_SEPARATOR);
         Assert.assertTrue(stderr.contains("View scan results at:"), "the results are saved first: " + stderr);
-        Assert.assertTrue(stderr.contains("bal scan: error: 2 platforms failed to report the issues\n"), stderr);
-        for (String packageName : List.of("first-package", "second-package")) {
-            Assert.assertTrue(stderr.contains(packageName + ": error: platform 'examplePlatform' failed: Error "
-                    + "occurred while writing platform arguments to file"), stderr);
-        }
+        Assert.assertTrue(stderr.contains("bal scan: error: 1 platform failed to report the issues\n"), stderr);
+        Assert.assertTrue(stderr.contains("error: platform 'examplePlatform' failed: Error occurred while writing "
+                + "platform arguments to file"), stderr);
         Assert.assertFalse(stderr.contains("failed the gate"), "a failed platform wins over the gate: " + stderr);
     }
 
     @Test(description = "test platform paths are resolved relative to the Scan.toml file that sets them")
     void testPlatformPathsRelativeToScanToml() throws IOException {
-        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
-        Path firstPackage = workspacePath.resolve("first-package").toAbsolutePath();
-        Path firstScanToml = firstPackage.resolve("Scan.toml");
-        String relativeJarPath = firstPackage.relativize(platformPluginPath()).toString().replace("\\", "/");
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms")
+                .toAbsolutePath();
+        Path scanToml = workspacePath.resolve("Scan.toml");
+        String relativeJarPath = workspacePath.relativize(platformPluginPath()).toString().replace("\\", "/");
         try {
-            Files.writeString(firstScanToml, """
+            Files.writeString(scanToml, """
                     [[platform]]
                     name = "examplePlatform"
                     path = "__relative_path__"
@@ -1379,9 +1422,9 @@ public class ScanCmdTest extends BaseTest {
             String platformArguments = Files.readString(workspacePath.resolve("platform-arguments.json"),
                     StandardCharsets.UTF_8);
             Assert.assertEquals(JsonParser.parseString(platformArguments).getAsJsonObject().get("propertiesPath")
-                    .getAsString(), firstPackage.resolve("Ballerina.toml").normalize().toString());
+                    .getAsString(), workspacePath.resolve("Ballerina.toml").normalize().toString());
 
-            Files.writeString(firstScanToml, platformConfiguration("""
+            Files.writeString(scanToml, platformConfiguration("""
                     outputPath = "out/report.json"
                     rulesPath = "https://example.com/rules.json"
                     contextPath = "/api"
@@ -1394,7 +1437,7 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertEquals(arguments.get("rulesPath").getAsString(), "https://example.com/rules.json");
             Assert.assertEquals(arguments.get("contextPath").getAsString(), "/api");
         } finally {
-            Files.deleteIfExists(firstScanToml);
+            Files.deleteIfExists(scanToml);
             Files.deleteIfExists(workspacePath.resolve("analysis-issues.json"));
             Files.deleteIfExists(workspacePath.resolve("platform-arguments.json"));
         }

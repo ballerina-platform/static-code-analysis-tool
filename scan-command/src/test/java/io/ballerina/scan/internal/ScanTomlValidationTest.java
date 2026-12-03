@@ -461,8 +461,8 @@ public class ScanTomlValidationTest extends BaseTest {
         Assert.assertEquals(run.exitCode(), 1, run.output());
         Assert.assertEquals(run.errorReport(), """
                 bal scan: error: Scan.toml has 1 error
-                Scan.toml:1:1: error: unknown table 'gates'; expected [[analyzer]], [rule], [suppression], [gate] \
-                or [analysis]""");
+                Scan.toml:1:1: error: unknown table 'gates'; expected [[analyzer]], [[platform]], [rule], \
+                [suppression], [gate] or [analysis]""");
     }
 
     @Test(description = "test a workspace Scan.toml accepts platform = [], which declares no platform")
@@ -481,7 +481,7 @@ public class ScanTomlValidationTest extends BaseTest {
         run = scan(workspace);
         Assert.assertEquals(run.exitCode(), 1, run.output());
         Assert.assertTrue(run.errorReport().startsWith("bal scan: error: Scan.toml has 1 error\nScan.toml:1:1: error: "
-                + "[[platform]] cannot be set in a workspace Scan.toml"), run.output());
+                + "'platform' must be written as [[platform]] tables, or as platform = []"), run.output());
     }
 
     @DataProvider(name = "invalid-analyzers")
@@ -808,6 +808,18 @@ public class ScanTomlValidationTest extends BaseTest {
         run = scan(project);
         Assert.assertEquals(run.exitCode(), 0, "a platform without a path is ignored until it is named: "
                 + run.output());
+    }
+
+    @Test(description = "test a platform-triggered scan naming no platform reports a declared one without a path")
+    void testPlatformTriggeredScanWithPlatformWithoutPath() throws IOException {
+        Files.writeString(scanToml, """
+                [[platform]]
+                name = "examplePlatform"
+                """);
+        ScanRun run = scan(project, "--platform-triggered");
+        Assert.assertEquals(run.exitCode(), 1, run.output());
+        Assert.assertEquals(run.errorReport(), "bal scan: error: platform 'examplePlatform' has no 'path' in the "
+                + "[[platform]] table of Scan.toml; set it to the plugin JAR");
     }
 
     @Test(description = "test a platform without a name is reported, not as a platform that is not declared")

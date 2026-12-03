@@ -18,12 +18,15 @@
 
 package io.ballerina.scan.internal;
 
+import io.ballerina.scan.CompletedScan;
 import io.ballerina.scan.Issue;
 import io.ballerina.scan.PlatformPluginContext;
+import io.ballerina.scan.ReportFormat;
 import io.ballerina.scan.StaticCodeAnalysisPlatformPlugin;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -86,8 +89,36 @@ public class PlatformRunnerTest {
         Assert.assertTrue(outcomes.get(1).isEmpty());
     }
 
+    @Test(description = "test a plugin that overrides onScanComplete gets the completed scan instead of onScan")
+    void testOncePerScanPluginGetsTheCompletedScan() {
+        List<CompletedScan> received = new ArrayList<>();
+        OncePerScanPlugin plugin = new OncePerScanPlugin(received);
+        Path root = Path.of("workspace").toAbsolutePath();
+        Path sarif = root.resolve("target/report/scan_results.sarif");
+        List<Issue> issues = issues(3);
+
+        List<Optional<String>> outcomes = PlatformRunner.runAll(List.of(new PlatformRunner.Task(plugin, CONTEXT,
+                new CompletedScanImpl(issues, root, Map.of(ReportFormat.SARIF, sarif)))));
+
+        Assert.assertEquals(outcomes, List.of(Optional.empty()));
+        Assert.assertEquals(plugin.onScanCalls, 0);
+        Assert.assertEquals(received.size(), 1);
+        Assert.assertEquals(received.get(0).issues().size(), 3);
+        Assert.assertEquals(received.get(0).scanRoot(), root);
+        Assert.assertEquals(received.get(0).savedReport(ReportFormat.SARIF), Optional.of(sarif));
+        Assert.assertEquals(received.get(0).savedReport(ReportFormat.JSON), Optional.empty());
+    }
+
+    @Test(description = "test the default onScanComplete reports the issues through onScan")
+    void testDefaultOnScanCompleteCallsOnScan() {
+        List<Integer> seenSizes = new ArrayList<>();
+        new RecordingPlugin("default", issues -> seenSizes.add(issues.size()))
+                .onScanComplete(new CompletedScanImpl(issues(2), Path.of("root"), Map.of()));
+        Assert.assertEquals(seenSizes, List.of(2));
+    }
+
     private static PlatformRunner.Task task(StaticCodeAnalysisPlatformPlugin plugin, List<Issue> issues) {
-        return new PlatformRunner.Task(plugin, CONTEXT, issues);
+        return new PlatformRunner.Task(plugin, CONTEXT, new CompletedScanImpl(issues, Path.of("root"), Map.of()));
     }
 
     // The runner never reads the issues, so placeholders are enough
@@ -104,6 +135,34 @@ public class PlatformRunnerTest {
         @Override
         public void onScan(List<Issue> issues) {
             onScan.accept(issues);
+        }
+    }
+
+    private static final class OncePerScanPlugin implements StaticCodeAnalysisPlatformPlugin {
+        private final List<CompletedScan> received;
+        private int onScanCalls;
+
+        OncePerScanPlugin(List<CompletedScan> received) {
+            this.received = received;
+        }
+
+        @Override
+        public String platform() {
+            return "once per scan";
+        }
+
+        @Override
+        public void init(PlatformPluginContext platformPluginContext) {
+        }
+
+        @Override
+        public void onScan(List<Issue> issues) {
+            onScanCalls++;
+        }
+
+        @Override
+        public void onScanComplete(CompletedScan completedScan) {
+            received.add(completedScan);
         }
     }
 }
