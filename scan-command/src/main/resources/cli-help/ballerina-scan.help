@@ -32,7 +32,8 @@ OPTIONS
 
         --list-rules
                 List the rules available to the workspace, package or source file, along with
-                their kind and severity. Lists only the core rules and the rules contributed by
+                their kind, severity and name. A rule that declares no severity is listed with
+                the severity of its kind, such as 'HIGH (kind)'. Lists only the core rules and the rules contributed by
                 the dependencies, and for a package or workspace, by the analyzers declared in
                 Scan.toml.
 

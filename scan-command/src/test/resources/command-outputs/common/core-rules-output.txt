@@ -1,4 +1,4 @@
-	RuleID       | Rule Kind     | Severity | Rule Description                                 
+	RuleID       | Rule Kind     | Severity | Rule Name                                        
 	--------------------------------------------------------------------------------------------
 	ballerina:1  | CODE_SMELL    | LOW      | Avoid checkpanic
 	ballerina:2  | CODE_SMELL    | LOW      | Unused function parameter

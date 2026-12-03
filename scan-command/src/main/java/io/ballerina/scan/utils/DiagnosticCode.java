@@ -91,6 +91,7 @@ public enum DiagnosticCode {
     REPORT_DIR_CONFLICT("STATIC_ANALYSIS_ERROR_065", "report.dir.conflict"),
     DEPRECATED_OPTION_CONFLICT("STATIC_ANALYSIS_ERROR_066", "deprecated.option.conflict"),
     INCOMPLETE_RULE("STATIC_ANALYSIS_ERROR_067", "incomplete.rule"),
+    INVALID_JSON_FORMAT_RULE_STANDARDS("STATIC_ANALYSIS_ERROR_069", "invalid.json.format.rule.standards"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
     UNKNOWN_RULE_PROVIDER("STATIC_ANALYSIS_WARNING_006", "unknown.rule.provider"),

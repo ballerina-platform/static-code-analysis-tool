@@ -151,4 +151,61 @@ public final class CoreRuleOutputTest extends BaseTest {
                 "a rule with no authored full description should not duplicate description into a "
                         + "redundant \"details\" field in the Ballerina JSON output");
     }
+    @Test(description = "test that a rule implemented by an analyzer with only a description reports no name or "
+            + "details, while one that overrides them reports both")
+    void testAnalyzerImplementedRuleReportsOnlyAuthoredNameAndDetails() {
+        Project project = ProjectLoader.load(balProject).project();
+        Issue plainIssue = new IssueImpl(location, new AnalyzerRule(null, null), Source.EXTERNAL, "main.bal",
+                balProject.resolve("main.bal").toString());
+        String json = ScanUtils.convertIssuesToJsonString(List.of(plainIssue), project, Map.of());
+        Assert.assertFalse(json.contains("\"name\""), json);
+        Assert.assertFalse(json.contains("\"details\""), json);
+        Assert.assertEquals(plainIssue.rule().name(), "analyzer rule 1");
+
+        Issue namedIssue = new IssueImpl(location, new AnalyzerRule("Rule one", "The details of rule one"),
+                Source.EXTERNAL, "main.bal", balProject.resolve("main.bal").toString());
+        json = ScanUtils.convertIssuesToJsonString(List.of(namedIssue), project, Map.of());
+        Assert.assertTrue(json.contains("\"name\": \"Rule one\""), json);
+        Assert.assertTrue(json.contains("\"details\": \"The details of rule one\""), json);
+    }
+
+    private static final class AnalyzerRule implements Rule {
+        private final String name;
+        private final String details;
+
+        private AnalyzerRule(String name, String details) {
+            this.name = name;
+            this.details = details;
+        }
+
+        @Override
+        public String id() {
+            return "exampleOrg/exampleModule:1";
+        }
+
+        @Override
+        public int numericId() {
+            return 1;
+        }
+
+        @Override
+        public String description() {
+            return "analyzer rule 1";
+        }
+
+        @Override
+        public RuleKind kind() {
+            return RuleKind.CODE_SMELL;
+        }
+
+        @Override
+        public String name() {
+            return name != null ? name : Rule.super.name();
+        }
+
+        @Override
+        public String details() {
+            return details != null ? details : Rule.super.details();
+        }
+    }
 }

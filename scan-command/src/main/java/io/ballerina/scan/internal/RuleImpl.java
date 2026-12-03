@@ -157,8 +157,12 @@ public class RuleImpl implements Rule {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INCOMPLETE_RULE,
                     rule.id() == null ? String.valueOf(rule.numericId()) : rule.id(), missing));
         }
-        return builder().id(rule.id()).numericId(rule.numericId()).name(rule.name())
-                .description(rule.description()).details(rule.details()).helpUri(rule.helpUri())
+        // The defaults of name() and details() return the description, which is not a name or details of its own
+        String description = rule.description();
+        return builder().id(rule.id()).numericId(rule.numericId())
+                .name(description.equals(rule.name()) ? null : rule.name())
+                .description(description).details(description.equals(rule.details()) ? null : rule.details())
+                .helpUri(rule.helpUri())
                 .ruleKind(rule.kind()).severity(rule.severity()).tags(rule.tags()).standards(rule.standards())
                 .build();
     }

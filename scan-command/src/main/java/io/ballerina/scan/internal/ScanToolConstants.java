@@ -36,6 +36,11 @@ public class ScanToolConstants {
     static final String RULE_ID = "id";
     static final String RULE_DESCRIPTION = "description";
     static final String RULE_SEVERITY = "severity";
+    static final String RULE_STANDARDS = "standards";
+    static final String RULE_STANDARDS_CWE = "cwe";
+    static final String RULE_STANDARDS_OWASP = "owasp";
+    static final String RULE_OWASP_YEAR = "year";
+    static final String RULE_OWASP_CATEGORIES = "categories";
     static final String RUNNING_SCANS_LOG = "Running Scans";
     static final String RUNNING_PACKAGE_SCANS_LOG = "Running scans on ";
     static final String LOADING_CONFIGURATIONS_LOG = "Loading scan tool configurations for ";

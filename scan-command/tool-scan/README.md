@@ -96,10 +96,10 @@ bal scan --fail-on-severity=MEDIUM --fail-on-count=5
 
 ### Example output
 
-Running `bal scan --list-rules` prints a table of the rules available to the workspace, package or source file, with their kind and severity:
+Running `bal scan --list-rules` prints a table of the rules available to the workspace, package or source file, with their kind, severity and name. A rule that declares no severity is listed with the severity its kind is counted as, followed by `(kind)`, such as `HIGH (kind)` for a `BUG` rule:
 
 ```
-RuleID       | Rule Kind     | Severity | Rule Description
+RuleID       | Rule Kind     | Severity | Rule Name
 -------------|---------------|----------|-------------------------------------------------
 ballerina:1  | CODE_SMELL    | LOW      | Avoid checkpanic
 ballerina:2  | CODE_SMELL    | LOW      | Unused function parameter
