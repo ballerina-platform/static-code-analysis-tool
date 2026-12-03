@@ -19,7 +19,7 @@ bal scan [OPTIONS] [<package>|<source-file>]
 ```text
 --target-dir=<path>
 ```
-- Specify the reports to save in the `report` folder of the target directory: `scan_results.json`, `scan_results.sarif` or `index.html`, the HTML report. Can be given more than once, and the values are combined. Default is `json`. The issues printed to standard output are always JSON. See [Scan report](#scan-report).
+- Specify the reports to save in the `report` folder of the target directory: `scan_results.json`, `scan_results.sarif` or `index.html`, the HTML report. Can be given more than once, and the values are combined. Default is `json`. The issues printed to standard output are JSON, or SARIF with the deprecated `--format=sarif`. See [Scan report](#scan-report).
 
 ```text
 --report=<json|sarif|html>[,...]
@@ -197,7 +197,7 @@ bal scan --exclude-tests
 
 Each issue in the JSON output has a `location` with one-based lines and columns, as the compiler's diagnostics and the SARIF report do, and the path of the file relative to the package root, such as `modules/db/db.bal`. A single Ballerina file gives its file name. The top-level `filePath` is the path of the file as the scan loaded it.
 
-Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON. For SARIF, save it with `--report=sarif` and read `target/report/scan_results.sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
+Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON, or SARIF with the deprecated `--format=sarif`. For SARIF, save it with `--report=sarif` and read `target/report/scan_results.sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
 
 The console output is printed as sections, in this order, with one blank line between them: configuration, warnings, progress, issues, issue summary, report locations, platform output and the gate result. A section that prints nothing is left out, and warnings raised during the scan, such as unmatched suppressions, are printed before the section that follows them.
 
@@ -211,7 +211,7 @@ bal scan --report=json,html
 
 This produces an HTML report and the scan results in JSON format inside the `target/report` directory, or in the `report` directory under the path given with `--target-dir`. It is generated even when the results are also reported to a platform.
 
-`--report` selects only the files saved in the `report` folder; the issues printed to standard output are always JSON. For example, `bal scan --report=sarif,html` saves `scan_results.sarif` and `index.html`. Without `--report`, only `scan_results.json` is saved. `--format` and `--scan-report` are deprecated and will be removed: `--format=sarif` is `--report=sarif`, `--format=json` is `--report=json`, and `--scan-report` adds `html` to the reports. Each prints a warning that names its replacement, and `--format` cannot be combined with `--report`. Until it is removed, `--format=sarif` also prints SARIF to standard output, as before.
+`--report` selects only the files saved in the `report` folder; the issues printed to standard output are JSON, except with the deprecated `--format=sarif` described below. For example, `bal scan --report=sarif,html` saves `scan_results.sarif` and `index.html`. Without `--report`, only `scan_results.json` is saved. `--format` and `--scan-report` are deprecated and will be removed: `--format=sarif` is `--report=sarif`, `--format=json` is `--report=json`, and `--scan-report` adds `html` to the reports. Each prints a warning that names its replacement, and `--format` cannot be combined with `--report`. Until it is removed, `--format=sarif` also prints SARIF to standard output, as before.
 
 A relative `--target-dir` is resolved against the current directory, so `bal scan ../orders --target-dir=out` saves to `out/report` in the current directory. A single Ballerina file has no `target` directory, so its results and HTML report are saved in the `report` folder of the current directory, as `bal build` saves the executable of a single file in the current directory, or in `<dir>/report` with `--target-dir=<dir>`. For example, `bal scan src/main.bal --report=json,html` saves `report/scan_results.json` and `report/index.html` in the current directory.
 

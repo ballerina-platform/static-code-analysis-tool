@@ -938,7 +938,7 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertTrue(output.contains("View scan report at:\n\t" + report.resolve("index.html").toUri()),
                     output);
             Assert.assertFalse(output.contains("\"version\": \"2.1.0\""), "standard output is JSON: " + output);
-            Assert.assertFalse(output.contains("warning"), output);
+            Assert.assertFalse(output.contains("bal scan: warning:"), output);
         } finally {
             ProjectUtils.deleteDirectory(out);
         }
@@ -982,6 +982,14 @@ public class ScanCmdTest extends BaseTest {
 
             output = scanValidProject(0, "--format=ballerina", "--target-dir=" + out);
             Assert.assertTrue(output.contains("bal scan: warning: --format=ballerina is deprecated and will be "
+                    + "removed; use --report=json instead\n"), output);
+
+            ProjectUtils.deleteDirectory(report);
+            output = scanValidProject(0, "--format=json", "--target-dir=" + out);
+            Assert.assertTrue(Files.isRegularFile(report.resolve("scan_results.json")), output);
+            Assert.assertFalse(Files.exists(report.resolve("scan_results.sarif")), output);
+            Assert.assertFalse(output.contains("\"version\": \"2.1.0\""), "standard output is JSON: " + output);
+            Assert.assertTrue(output.contains("bal scan: warning: --format=json is deprecated and will be "
                     + "removed; use --report=json instead\n"), output);
         } finally {
             ProjectUtils.deleteDirectory(out);

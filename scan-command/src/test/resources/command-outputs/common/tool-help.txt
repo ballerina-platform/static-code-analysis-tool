@@ -23,8 +23,8 @@ OPTIONS
         --report=<json|sarif|html>[,...]
                 Reports to save in <target-dir>/report: scan_results.json, scan_results.sarif or
                 index.html, the HTML report. Can be given more than once. Default is json.
-                The issues printed to standard output are always JSON. Replaces the
-                deprecated --format and --scan-report.
+                The issues printed to standard output are JSON, or SARIF with the
+                deprecated --format=sarif. Replaces --format and --scan-report.
 
         --list-rules
                 List all available rules.

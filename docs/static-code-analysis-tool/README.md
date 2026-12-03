@@ -87,7 +87,7 @@ bal scan --report=json,html
 bal scan --report=sarif,html
 ```
 
-> Note: `--report` accepts `json`, `sarif` and `html`, and defaults to `json`. The issues printed to standard output are always JSON. The deprecated `--format` and `--scan-report` still work, with a warning.
+> Note: `--report` accepts `json`, `sarif` and `html`, and defaults to `json`. The issues printed to standard output are JSON, or SARIF with the deprecated `--format=sarif`. The deprecated `--format` and `--scan-report` still work, with a warning.
 
 6. View all available rules.
 
