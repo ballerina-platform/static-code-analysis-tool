@@ -167,6 +167,8 @@ public class LauncherPicocliTest extends BaseTest {
                 {new String[]{"--fail-on-count", "--format"},
                         "missing value for --fail-on-count; expected a whole number of 1 or more"},
                 {new String[]{"--format"}, "missing value for --format; expected json or sarif"},
+                {new String[]{"--report"}, "missing value for --report; expected json, sarif or html"},
+                {new String[]{"--report", "--bogus"}, "unknown option '--bogus'"},
                 {new String[]{"--format", "--scan-report", file}, "missing value for --format; expected json or sarif"},
                 {new String[]{file, "--target-dir"}, "missing value for --target-dir; expected a directory path"},
                 {new String[]{"--include-rules"},
