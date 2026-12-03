@@ -32,6 +32,7 @@ import io.ballerina.projects.ModuleId;
 import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
+import io.ballerina.projects.ResolvedPackageDependency;
 import io.ballerina.projects.SemanticVersion;
 import io.ballerina.projects.TomlDocument;
 import io.ballerina.projects.directory.BuildProject;
@@ -92,6 +93,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -254,6 +256,9 @@ public final class ScanUtils {
     /**
      * Fails unless each package of the project has its dependencies locked in {@code Dependencies.toml}. The scan
      * uses the locked versions and does not resolve the dependencies of a package itself; {@code bal build} does.
+     * A dependency that {@code Dependencies.toml} does not lock, such as one imported by generated code, would
+     * resolve to the version bundled with the distribution instead of the one {@code bal build} picks, so it fails
+     * the scan as well.
      *
      * @param project the project to scan
      */
@@ -272,6 +277,35 @@ public final class ScanUtils {
                         DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
             }
         }
+        for (BuildProject buildProject : packages) {
+            if (ProjectUtils.isProjectEmpty(buildProject)) {
+                continue;
+            }
+            Package currentPackage = buildProject.currentPackage();
+            List<String> unlocked = unlockedDependencies(currentPackage);
+            if (!unlocked.isEmpty()) {
+                String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
+                throw LauncherUtils.createLauncherException(DiagnosticLog.error(
+                        DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName, joinWith(unlocked, "and")));
+            }
+        }
+    }
+
+    // The quoted names of the packages a package resolves that its Dependencies.toml does not lock
+    private static List<String> unlockedDependencies(Package currentPackage) {
+        Set<String> locked = currentPackage.dependencyManifest().packages().stream()
+                .map(dependency -> dependency.org().value() + "/" + dependency.name().value())
+                .collect(Collectors.toSet());
+        // The package itself and the packages of its workspace are built from source, so they are not locked
+        return currentPackage.getResolution().dependencyGraph().getNodes().stream()
+                .map(ResolvedPackageDependency::packageInstance)
+                .filter(dependency -> !(dependency.project() instanceof BuildProject))
+                .map(dependency -> dependency.packageOrg().value() + "/" + dependency.packageName().value())
+                .filter(name -> !locked.contains(name))
+                .distinct()
+                .sorted()
+                .map(name -> "'" + name + "'")
+                .toList();
     }
 
     /**
