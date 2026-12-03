@@ -31,12 +31,16 @@ public class ScanToolConstants {
     static final String BALLERINAX_ORG = "ballerinax";
     static final String USE_IMPORT_AS_UNDERSCORE = " as _;";
     static final String RULES_FILE = "rules.json";
+    static final String CORE_RULES_DIRECTORY = "core-rules/";
     static final String RULE_KIND = "kind";
-    static final String BUG = "BUG";
-    static final String VULNERABILITY = "VULNERABILITY";
-    static final String CODE_SMELL = "CODE_SMELL";
     static final String RULE_ID = "id";
     static final String RULE_DESCRIPTION = "description";
+    static final String RULE_SEVERITY = "severity";
+    static final String RULE_STANDARDS = "standards";
+    static final String RULE_STANDARDS_CWE = "cwe";
+    static final String RULE_STANDARDS_OWASP = "owasp";
+    static final String RULE_OWASP_YEAR = "year";
+    static final String RULE_OWASP_CATEGORIES = "categories";
     static final String RUNNING_SCANS_LOG = "Running Scans";
     static final String RESOLVING_PACKAGE_SCAN_RULES_LOG = "Resolving scan rules from package dependencies";
 

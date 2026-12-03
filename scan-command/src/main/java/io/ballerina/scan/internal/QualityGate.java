@@ -19,10 +19,11 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.scan.Issue;
-import io.ballerina.scan.Rule;
+import io.ballerina.scan.Severity;
 import io.ballerina.scan.utils.DiagnosticCode;
 import io.ballerina.scan.utils.DiagnosticLog;
 import io.ballerina.scan.utils.GateSeverity;
+import io.ballerina.scan.utils.ScanUtils;
 
 import java.util.Collection;
 import java.util.EnumMap;
@@ -59,7 +60,7 @@ final class QualityGate {
         if (severity == GateSeverity.NONE || (severity == null && count == null)) {
             return OFF;
         }
-        return new QualityGate(severity == null ? Severity.INFO : Severity.valueOf(severity.name()),
+        return new QualityGate(severity == null ? Severity.INFO : severity.severity().orElseThrow(),
                 count == null ? 1 : count);
     }
 
@@ -79,7 +80,7 @@ final class QualityGate {
         }
         Map<Severity, Integer> counts = new EnumMap<>(Severity.class);
         for (Issue issue : issues) {
-            Severity severity = Severity.of(issue.rule());
+            Severity severity = ScanUtils.effectiveSeverity(issue.rule());
             if (severity.compareTo(threshold) <= 0) {
                 counts.merge(severity, 1, Integer::sum);
             }
@@ -92,14 +93,5 @@ final class QualityGate {
                 .map(entry -> entry.getKey() + ": " + entry.getValue())
                 .collect(Collectors.joining(", "));
         return Optional.of(DiagnosticLog.error(DiagnosticCode.GATE_FAILED, total, threshold, limit, breakdown));
-    }
-
-    // Rules have no severity of their own on this line, so each is gated by the severity its kind maps to
-    enum Severity {
-        BLOCKER, HIGH, MEDIUM, LOW, INFO;
-
-        static Severity of(Rule rule) {
-            return valueOf(GateSeverity.of(rule.kind()).name());
-        }
     }
 }

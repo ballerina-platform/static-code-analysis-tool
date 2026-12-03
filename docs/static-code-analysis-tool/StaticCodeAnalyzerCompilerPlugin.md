@@ -76,6 +76,12 @@ public interface Rule {
    int numericId();
    String description();
    RuleKind kind();
+   default String name() { return description(); }
+   default String details() { return description(); }
+   default String helpUri() { return null; }
+   default Severity severity() { return null; }
+   default List<String> tags() { return List.of(); }
+   default Standards standards() { return null; }
 }
 ```
 
@@ -85,6 +91,12 @@ The `Rule` interface consists of the following methods:
 - `numericId()` - Returns the numeric identifier of the rule.
 - `description()` - Returns the description of the rule.
 - `kind()` - Returns the `RuleKind` of the rule.
+- `name()` - Returns the human-readable name of the rule, or its description when it has none.
+- `details()` - Returns the full description of the rule, or its description when it has none.
+- `helpUri()` - Returns a link to the documentation of the rule, or `null`.
+- `severity()` - Returns the `Severity` of the rule (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`), or `null`.
+- `tags()` - Returns the tags of the rule.
+- `standards()` - Returns the CWE and OWASP Top 10 coverage of the rule, or `null`.
 
 The `RuleKind` is an enum that represents the type of the rule.
 
@@ -231,7 +243,16 @@ Create a `rules.json` file in the resources directory with static analysis rules
   {
     "id": 3,
     "kind": "VULNERABILITY",
-    "description": "rule 3"
+    "name": "Hard-coded tokens",
+    "description": "A token is written in source code.",
+    "fullDescription": "A token written in source code is exposed to anyone with access to the code.",
+    "helpUri": "https://example.com/rules/3",
+    "severity": "HIGH",
+    "tags": ["security"],
+    "standards": {
+      "cwe": [798],
+      "owasp": [{ "year": 2025, "categories": [7] }]
+    }
   }
 ]
 ```
@@ -244,6 +265,15 @@ Each static code analysis rule requires three fields:
   - BUG
   - VULNERABILITY
 - `description` - Description of the rule.
+
+The following fields are optional. They are included in the JSON, SARIF and HTML reports, while `bal scan --list-rules` prints only the rule ID, kind, severity and name:
+
+- `name` - Human-readable name of the rule. Defaults to the description.
+- `fullDescription` - Full description of the rule. Defaults to the description.
+- `helpUri` - Link to the documentation of the rule.
+- `severity` - One of `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. A rule without a severity is counted by its kind in the quality gate: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`, and `bal scan --list-rules` shows that severity followed by `(kind)`, such as `HIGH (kind)`.
+- `tags` - Tags of the rule.
+- `standards` - The CWE identifiers and OWASP Top 10 categories, by year, that the rule covers: `cwe` is a list of CWE numbers, and `owasp` a list of objects, each with a `year` and the `categories` of that edition, from `1` to `10`. A CWE number or year that is not a whole number of 1 or more, a category outside `1` to `10`, or an OWASP entry without a `year` fails the scan with an invalid rule error.
 
 ## Step 3: Implementing the compiler plugin classes to perform static code analysis
 

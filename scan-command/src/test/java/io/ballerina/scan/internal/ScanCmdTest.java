@@ -294,12 +294,12 @@ public class ScanCmdTest extends BaseTest {
         for (int i = 0; i < reportIssues.size(); i++) {
             JsonObject issue = reportIssues.get(i).getAsJsonObject();
             Assert.assertEquals(issue.keySet(),
-                    Set.of("ruleID", "ruleKind", "severity", "issueType", "message", "textRange"));
+                    Set.of("ruleID", "name", "ruleKind", "severity", "issueType", "message", "textRange"));
             Assert.assertEquals(issue.get("ruleID").getAsString(), expectedRuleIds.get(i));
             Assert.assertEquals(issue.get("issueType").getAsString(), expectedIssueTypes.get(i));
             Assert.assertEquals(issue.get("message").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("ruleKind").getAsString(), "BUG");
-            // Rules have no severity of their own on this line, so a bug is shown as HIGH, as the gate counts it
+            // A rule without a severity is shown with the one the gate counts its kind as
             Assert.assertEquals(issue.get("severity").getAsString(), "HIGH");
             JsonObject textRange = issue.getAsJsonObject("textRange");
             Assert.assertEquals(textRange.get("startLine").getAsInt(), 16);

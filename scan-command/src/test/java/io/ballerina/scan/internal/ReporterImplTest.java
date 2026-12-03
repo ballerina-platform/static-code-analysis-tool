@@ -146,7 +146,7 @@ public class ReporterImplTest {
         Issue issue = reporter.getIssues().get(0);
         Assert.assertEquals(issue.rule().id(), "exampleOrg/exampleName:7");
         Assert.assertEquals(issue.rule().kind(), RuleKind.BUG);
-        Assert.assertEquals(issue.rule().description(), "rule implemented by an analyzer");
+        Assert.assertEquals(issue.rule().name(), "rule implemented by an analyzer");
         Assert.assertEquals(issue.source(), Source.EXTERNAL);
         // The reports write the rule in the same shape as the scan tool's own rules
         String json = ScanUtils.convertIssuesToJsonString(List.of(issue), project, Map.of());
@@ -155,16 +155,17 @@ public class ReporterImplTest {
                       "id": "exampleOrg/exampleName:7",
                       "numericId": 7,
                       "description": "rule implemented by an analyzer",
-                      "ruleKind": "BUG"
-                    },
                 """), json);
+        Assert.assertFalse(json.contains("\"name\""), json);
+        Assert.assertTrue(json.contains("\"ruleKind\": \"BUG\""), json);
         Assert.assertTrue(ScanUtils.convertIssuesToSarifString(List.of(issue), project)
                 .contains("\"ruleId\": \"exampleOrg/exampleName:7\""));
     }
 
     @Test(description = "test a rule implemented elsewhere without what the reports need fails where it is reported",
             dataProvider = "incomplete-rules")
-    void testReporterWithIncompleteRule(String id, RuleKind kind, String description, String error) {
+    void testReporterWithIncompleteRule(String id, RuleKind kind, String description, List<String> tags,
+                                        String error) {
         Rule rule = new Rule() {
             @Override
             public String id() {
@@ -185,6 +186,11 @@ public class ReporterImplTest {
             public RuleKind kind() {
                 return kind;
             }
+
+            @Override
+            public List<String> tags() {
+                return tags;
+            }
         };
         ReporterImpl reporter = new ReporterImpl(List.of());
         Document document = mainDocument();
@@ -197,12 +203,16 @@ public class ReporterImplTest {
 
     @DataProvider(name = "incomplete-rules")
     Object[][] incompleteRules() {
+        List<String> tagsWithNull = new ArrayList<>();
+        tagsWithNull.add(null);
         return new Object[][]{
-                {null, RuleKind.BUG, "rule", "rule '7' cannot be reported: its ID is null"},
-                {"exampleOrg/exampleName:7", null, "rule",
+                {null, RuleKind.BUG, "rule", List.of(), "rule '7' cannot be reported: its ID is null"},
+                {"exampleOrg/exampleName:7", null, "rule", List.of(),
                         "rule 'exampleOrg/exampleName:7' cannot be reported: its kind is null"},
-                {"exampleOrg/exampleName:7", RuleKind.BUG, null,
+                {"exampleOrg/exampleName:7", RuleKind.BUG, null, List.of(),
                         "rule 'exampleOrg/exampleName:7' cannot be reported: its description is null"},
+                {"exampleOrg/exampleName:7", RuleKind.BUG, "rule", tagsWithNull,
+                        "rule 'exampleOrg/exampleName:7' cannot be reported: its tags contain null"},
         };
     }
 
@@ -284,6 +294,42 @@ public class ReporterImplTest {
         Assert.assertEquals(context.issues().size(), 1);
         Assert.assertEquals(context.issues().get(0).rule(), rule);
         Assert.assertTrue(context.isExcludeTests());
+    }
+
+    @Test(description = "test a rule implemented elsewhere whose tags are null is reported without tags")
+    void testReporterWithRuleWithNullTags() {
+        Rule rule = new Rule() {
+            @Override
+            public String id() {
+                return "exampleOrg/exampleName:7";
+            }
+
+            @Override
+            public int numericId() {
+                return 7;
+            }
+
+            @Override
+            public String description() {
+                return "rule implemented by an analyzer";
+            }
+
+            @Override
+            public RuleKind kind() {
+                return RuleKind.BUG;
+            }
+
+            @Override
+            public List<String> tags() {
+                return null;
+            }
+        };
+        ReporterImpl reporter = new ReporterImpl(List.of());
+        Document document = mainDocument();
+
+        reporter.reportIssue(document, document.syntaxTree().rootNode().location(), rule);
+
+        Assert.assertEquals(reporter.getIssues().get(0).rule().tags(), List.of());
     }
 
     private static Document mainDocument() {

@@ -51,8 +51,16 @@ public class Constants {
     static final String SCAN_REPORT_ZIP_FILE = "report.zip";
     static final String SCAN_REPORT_ISSUES = "issues";
     static final String SCAN_REPORT_ISSUE_RULE_ID = "ruleID";
+    static final String SCAN_REPORT_ISSUE_NAME = "name";
     static final String SCAN_REPORT_ISSUE_KIND = "ruleKind";
     static final String SCAN_REPORT_ISSUE_SEVERITY = "severity";
+    static final String SCAN_REPORT_ISSUE_DETAILS = "details";
+    static final String SCAN_REPORT_ISSUE_HELP_URI = "helpUri";
+    static final String SCAN_REPORT_ISSUE_TAGS = "tags";
+    static final String SCAN_REPORT_ISSUE_CWE = "cwe";
+    static final String SCAN_REPORT_ISSUE_OWASP = "owasp";
+    static final String SCAN_REPORT_ISSUE_OWASP_YEAR = "year";
+    static final String SCAN_REPORT_ISSUE_OWASP_CATEGORIES = "categories";
     static final String SCAN_REPORT_ISSUE_TYPE = "issueType";
     static final String SCAN_REPORT_ISSUE_MESSAGE = "message";
     static final String SCAN_REPORT_ISSUE_TEXT_RANGE = "textRange";
@@ -105,7 +113,8 @@ public class Constants {
     static final String JAR_PREDICATE = ".jar";
     static final String RULE_ID_COLUMN = "RuleID";
     static final String RULE_KIND_COLUMN = "Rule Kind";
-    static final String RULE_DESCRIPTION_COLUMN = "Rule Description";
+    static final String RULE_SEVERITY_COLUMN = "Severity";
+    static final String RULE_NAME_COLUMN = "Rule Name";
     static final String[] RULE_PRIORITY_LIST = {"ballerina", "ballerinax", "wso2"};
     public static final String MAIN_FUNCTION = "main";
     public static final String INIT_FUNCTION = "init";
@@ -115,7 +124,6 @@ public class Constants {
     public static final String SARIF_TOOL_NAME = "Ballerina Scan Tool";
     public static final String SARIF_TOOL_ORGANIZATION = "WSO2";
     public static final String SARIF_TOOL_VERSION = getAppVersion();
-    public static final String SARIF_TOOL_URI = "https://central.ballerina.io/ballerina/tool_scan/";
 
     private static String getAppVersion() {
         try (InputStream input = Constants.class.getClassLoader().getResourceAsStream("version.properties")) {

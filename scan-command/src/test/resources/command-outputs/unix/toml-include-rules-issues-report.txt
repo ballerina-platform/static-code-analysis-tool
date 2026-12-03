@@ -13,7 +13,28 @@
     "rule": {
       "id": "ballerina:1",
       "numericId": 1,
-      "description": "Avoid checkpanic",
+      "name": "Avoid checkpanic",
+      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
+      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+      "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
+      "severity": "LOW",
+      "tags": [
+        "error-handling"
+      ],
+      "standards": {
+        "cwe": [
+          248,
+          636
+        ],
+        "owasp": [
+          {
+            "year": 2025,
+            "categories": [
+              10
+            ]
+          }
+        ]
+      },
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",

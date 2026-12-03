@@ -18,10 +18,13 @@
 
 package io.ballerina.scan.internal;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.Rule;
+import io.ballerina.scan.Standards;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -31,6 +34,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -96,14 +100,32 @@ public class RuleInfoTest {
         }
     }
 
-    @Test(description = "Every core rule of the scan tool has an entry with the same name and kind")
+    @Test(description = "Every core rule of the scan tool has an entry with the same generic fields")
     void testCoreRules() {
-        // The rules of this line carry only a name and a kind, while the entries carry the newest metadata
         for (Rule coreRule : CoreRule.rules()) {
             JsonObject rule = rules.get(coreRule.id());
             Assert.assertNotNull(rule, coreRule.id() + " is missing from rule-info.json");
-            Assert.assertEquals(string(rule, "kind"), coreRule.kind().name(), coreRule.id());
-            Assert.assertEquals(string(rule, "name"), coreRule.description(), coreRule.id());
+            String key = coreRule.id();
+            Assert.assertEquals(string(rule, "kind"), coreRule.kind().name(), key);
+            Assert.assertEquals(string(rule, "name"), coreRule.name(), key);
+            Assert.assertEquals(string(rule, "severity"), coreRule.severity().name(), key);
+            Assert.assertEquals(string(rule, "description"), coreRule.description(), key);
+            Assert.assertEquals(string(rule, "fullDescription"), coreRule.details(), key);
+            Assert.assertEquals(string(rule, "helpUri"), coreRule.helpUri(), key);
+            Assert.assertEquals(strings(rule.getAsJsonArray("tags")), coreRule.tags(), key);
+            JsonObject standards = rule.getAsJsonObject("standards");
+            Standards coreStandards = coreRule.standards();
+            Assert.assertEquals(integers(standards == null ? null : standards.getAsJsonArray("cwe")),
+                    coreStandards == null ? List.of() : coreStandards.cwe(), key);
+            List<String> owasp = new ArrayList<>();
+            if (standards != null && standards.has("owasp")) {
+                for (JsonElement coverage : standards.getAsJsonArray("owasp")) {
+                    JsonObject object = coverage.getAsJsonObject();
+                    owasp.add(object.get("year").getAsInt() + ":" + integers(object.getAsJsonArray("categories")));
+                }
+            }
+            Assert.assertEquals(owasp, coreStandards == null ? List.of() : coreStandards.owasp().stream()
+                    .map(RuleInfoTest::toString).toList(), key);
         }
     }
 
@@ -155,6 +177,26 @@ public class RuleInfoTest {
     private static String string(JsonObject object, String field) {
         JsonElement value = object.get(field);
         return value == null || value.isJsonNull() ? "" : value.getAsString();
+    }
+
+    private static List<String> strings(JsonArray array) {
+        List<String> values = new ArrayList<>();
+        if (array != null) {
+            array.forEach(value -> values.add(value.getAsString()));
+        }
+        return values;
+    }
+
+    private static List<Integer> integers(JsonArray array) {
+        List<Integer> values = new ArrayList<>();
+        if (array != null) {
+            array.forEach(value -> values.add(value.getAsInt()));
+        }
+        return values;
+    }
+
+    private static String toString(OwaspCoverage coverage) {
+        return coverage.year() + ":" + coverage.categories();
     }
 
     private static String scanToolVersion() throws IOException {

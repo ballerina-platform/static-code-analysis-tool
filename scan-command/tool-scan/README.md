@@ -6,6 +6,8 @@ The scan tool compile and perform static code analysis, print results to the con
 
 Note: Analyzing individual Ballerina files of a package is not allowed.
 
+Each issue reported by the tool is backed by a rule. A rule can declare a `severity` (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`) that indicates how important it is to act on it, and where applicable, is mapped to its relevant CWE and OWASP Top 10 coverage. Every core rule declares a severity; a rule without one is counted by its kind. See [Severity levels](#severity-levels) and [Rules](#rules) for details.
+
 ## Synopsis
 
 ```bash
@@ -25,7 +27,7 @@ bal scan [OPTIONS] [<package>|<source-file>]
 --report=<json|sarif|html>[,...]
 ```
 
--  List all available rules
+-  List all available rules, along with their kind and severity
 
 ```text
 --list-rules
@@ -223,7 +225,7 @@ To investigate further, click on a file name to open the file view. This view sh
 
 ![scan-report-file-view](https://raw.githubusercontent.com/ballerina-platform/static-code-analysis-tool/main/scan-command/tool-scan/images/scan-tool-html-report-file-view.png)
 
-The issues found in the file are listed in a table with the line, rule ID, kind and severity of each issue. The severity is the one the gate counts the rule's kind as: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`. Expand an issue to see its description and details such as its location and source, and jump to it in the source using **Show in code**.
+The issues found in the file are listed in a table with the line, rule ID, kind and severity of each issue. The severity is the one the rule declares, or for a rule without one, such as a rule of an older analyzer, the one the gate counts its kind as: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`. Expand an issue to see its description and details such as its location and source, and jump to it in the source using **Show in code**.
 
 ## Exit codes and the gate
 
@@ -259,7 +261,7 @@ failOnSeverity = "MEDIUM"  # same as --fail-on-severity
 failOnCount = 5            # same as --fail-on-count
 ```
 
-Each issue is counted by the kind of its rule: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`. Each command-line option replaces only its own setting in the `[gate]` table, with a warning when the values differ, so a setting left off the command line is still read from `Scan.toml`. `--fail-on-severity=NONE` turns off a gate set in `Scan.toml`. `--fail-on-count` does not turn on a gate that `failOnSeverity = "NONE"` turns off; the scan warns that the count has no effect.
+Each issue is counted by the severity of its rule. A rule without a severity, such as a rule of an older analyzer, is counted by its kind: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`. Each command-line option replaces only its own setting in the `[gate]` table, with a warning when the values differ, so a setting left off the command line is still read from `Scan.toml`. `--fail-on-severity=NONE` turns off a gate set in `Scan.toml`. `--fail-on-count` does not turn on a gate that `failOnSeverity = "NONE"` turns off; the scan warns that the count has no effect.
 
 The gate counts the issues left after rule selection and suppressions, and is checked after the results are printed, saved and reported to platforms, so a failing scan still leaves a full report. An error always wins over a tripped gate, so the gate is not checked when a platform fails. The gate is off when an analysis platform triggers the scan, since the platform applies its own quality gate.
 
@@ -294,6 +296,39 @@ requireRuleId = true  # same as --require-suppression-rule-id
 ```
 
 ## Rules
+
+The full list of rules, with detailed explanations and noncompliant/compliant code examples, is documented at [ballerina.io/learn/scan-rules](https://ballerina.io/learn/scan-rules/).
+
+### Severity levels
+
+The `severity` of a rule indicates how urgently a reported issue should be addressed, and how it can affect development and deployment if left unresolved:
+
+| Severity | Meaning | Impact |
+|----------|---------|--------|
+| `BLOCKER` | A critical issue that is very likely to cause application failure or a security breach. | Should block merging or deployment until fixed. |
+| `HIGH` | A serious issue likely to cause incorrect behavior or expose the application to exploitation. | Should be fixed before deployment. |
+| `MEDIUM` | An issue that affects reliability, maintainability, or security to a moderate degree. | Should be scheduled and fixed soon, does not need to block deployment on its own. |
+| `LOW` | A minor issue such as a code smell that affects readability or maintainability. | Safe to defer, but worth cleaning up over time. |
+| `INFO` | An informational finding with no material severity. | Does not require action; useful for awareness. |
+
+### Core rules
+
+The language-level rules below are defined within this tool.
+
+| Rule ID | Name | Kind | Severity | Description |
+|---------|------|------|----------|-------------|
+| `ballerina:1` | [Avoid checkpanic](https://ballerina.io/learn/scan-rules/#ballerina-1) | Code Smell | Low | Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled. |
+| `ballerina:2` | [Unused function parameter](https://ballerina.io/learn/scan-rules/#ballerina-2) | Code Smell | Low | A function parameter is declared but never used within the function body. |
+| `ballerina:3` | [Non isolated public function](https://ballerina.io/learn/scan-rules/#ballerina-3) | Code Smell | Low | A public function is not marked `isolated`, so it cannot be safely called from concurrently executing code. |
+| `ballerina:4` | [Non isolated public method](https://ballerina.io/learn/scan-rules/#ballerina-4) | Code Smell | Low | A public method is not marked `isolated`, so it cannot be safely called from concurrently executing code. |
+| `ballerina:5` | [Non isolated public class](https://ballerina.io/learn/scan-rules/#ballerina-5) | Code Smell | Low | A public class is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
+| `ballerina:6` | [Non isolated public object](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
+| `ballerina:7` | [This operation always evaluates to true](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation always evaluates to `true` regardless of its operands' runtime values. |
+| `ballerina:8` | [This operation always evaluates to false](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation always evaluates to `false` regardless of its operands' runtime values. |
+| `ballerina:9` | [This operation always evaluates to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant. |
+| `ballerina:10` | [This variable is assigned to itself](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable is assigned to itself, which has no effect and usually signals a mistake. |
+| `ballerina:11` | [Unused class private fields](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
+| `ballerina:12` | [Invalid range expression](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds never produce any elements, making it dead code. |
 
 ### ballerina:1 - Avoid checkpanic
 
