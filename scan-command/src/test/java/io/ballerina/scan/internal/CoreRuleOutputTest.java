@@ -24,9 +24,12 @@ import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
+import io.ballerina.scan.Severity;
 import io.ballerina.scan.Source;
+import io.ballerina.scan.Standards;
 import io.ballerina.scan.utils.ScanUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -174,5 +177,50 @@ public final class CoreRuleOutputTest extends BaseTest {
         Assert.assertFalse(json.contains("\"details\""),
                 "a rule with no authored full description should not duplicate description into a "
                         + "redundant \"details\" field in the Ballerina JSON output");
+    }
+
+    @Test(description = "test the CWE and OWASP coverage of a rule, and the SARIF tags made from it")
+    void testStandards() {
+        Standards standards = new Standards(List.of(89, 20),
+                List.of(new OwaspCoverage(2025, List.of(5)), new OwaspCoverage(2021, List.of(3, 4))));
+        Assert.assertEquals(standards.cwe(), List.of(89, 20));
+        Assert.assertEquals(standards.owasp().get(1).year(), 2021);
+        Assert.assertEquals(standards.owasp().get(1).categories(), List.of(3, 4));
+        Assert.assertEquals(standards.toSarifTags(), List.of("external/cwe/cwe-89", "external/cwe/cwe-20",
+                "external/owasp/owasp-a05-2025", "external/owasp/owasp-a03-2021", "external/owasp/owasp-a04-2021"));
+
+        Standards empty = new Standards(null, null);
+        Assert.assertEquals(empty.cwe(), List.of());
+        Assert.assertEquals(empty.owasp(), List.of());
+        Assert.assertEquals(new OwaspCoverage(2025, null).categories(), List.of());
+    }
+
+    @Test(description = "test the SARIF level and the HTML report data of a rule with its own severity and no "
+            + "distinct details, tags or coverage")
+    void testRuleWithSeverityAndNoOtherMetadata() throws IOException {
+        Project project = ProjectLoader.loadProject(balProject);
+        Rule rule = RuleFactory.createCoreRule(RuleImpl.builder().numericId(102).name("Informational rule")
+                .description("An informational rule").details("An informational rule").ruleKind(RuleKind.BUG)
+                .severity(Severity.INFO).tags(List.of()).standards(new Standards(List.of(), List.of())));
+        Issue issue = new IssueImpl(location, rule, Source.BUILT_IN, "main.bal",
+                balProject.resolve("main.bal").toString());
+
+        String sarif = ScanUtils.convertIssuesToSarifString(List.of(issue), project);
+        Assert.assertTrue(sarif.contains("\"level\": \"none\""), "INFO should resolve to the SARIF level none");
+        Assert.assertFalse(sarif.contains("\"fullDescription\""), sarif);
+        Assert.assertFalse(sarif.contains("\"tags\""), sarif);
+
+        Path reportPath = ScanUtils.generateScanReport(List.of(issue), project, "minimal-metadata-report");
+        try {
+            JsonObject reportIssue = readScanReportData(reportPath).getAsJsonArray("scannedFiles").get(0)
+                    .getAsJsonObject().getAsJsonArray("issues").get(0).getAsJsonObject();
+            Assert.assertEquals(reportIssue.get("severity").getAsString(), "INFO");
+            Assert.assertFalse(reportIssue.has("details"), reportIssue.toString());
+            Assert.assertFalse(reportIssue.has("tags"), reportIssue.toString());
+            Assert.assertFalse(reportIssue.has("cwe"), reportIssue.toString());
+            Assert.assertFalse(reportIssue.has("owasp"), reportIssue.toString());
+        } finally {
+            ProjectUtils.deleteDirectory(balProject.resolve("minimal-metadata-report"));
+        }
     }
 }
