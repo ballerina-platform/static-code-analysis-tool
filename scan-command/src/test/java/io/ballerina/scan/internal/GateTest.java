@@ -1053,8 +1053,8 @@ public class GateTest extends BaseTest {
         }
     }
 
-    @Test(description = "test a workspace Scan.toml cannot set platforms")
-    void testWorkspacePlatformNotAllowed() throws IOException {
+    @Test(description = "test a workspace Scan.toml can declare platforms, which are not loaded unless named")
+    void testWorkspacePlatformAllowed() throws IOException {
         try {
             writeWorkspaceScanToml("""
                     [[platform]]
@@ -1062,12 +1062,8 @@ public class GateTest extends BaseTest {
                     path = "sonar-platform-plugin.jar"
                     """);
             ScanRun run = scan(gatedWorkspace);
-            Assert.assertEquals(run.exitCode(), 1, run.output());
-            Assert.assertTrue(run.errorReport().startsWith("bal scan: error: Scan.toml has 1 error\nScan.toml:1:"),
-                    run.output());
-            Assert.assertTrue(run.errorReport().endsWith("error: [[platform]] cannot be set in a workspace "
-                    + "Scan.toml; set it in the Scan.toml of each package"), run.output());
-            Assert.assertFalse(run.output().contains("Running scans on"), run.output());
+            Assert.assertFalse(run.output().contains("Scan.toml has"), run.output());
+            Assert.assertTrue(run.output().contains("Running scans on"), run.output());
         } finally {
             Files.deleteIfExists(gatedWorkspace.resolve("Scan.toml"));
         }
