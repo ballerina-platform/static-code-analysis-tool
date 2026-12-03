@@ -73,7 +73,6 @@ import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -98,7 +97,6 @@ public class ScanCmd implements BLauncherCmd {
     private static final String FAIL_ON_SEVERITY_OPTION = "--fail-on-severity";
     private static final String FAIL_ON_COUNT_OPTION = "--fail-on-count";
     private static final String EXCLUDE_TESTS_OPTION = "--exclude-tests";
-    private static final String REPORT_OPTION = "--report";
     private static final String LIST_RULES_HINT = "  Run 'bal scan --list-rules' to see the available rules.";
     // The JSON report has been named both json and ballerina, and --help documents json
     private static final String JSON_FORMAT = "json";
@@ -143,20 +141,13 @@ public class ScanCmd implements BLauncherCmd {
     // is resolved against the root of a package, and against the folder of a single file
     private boolean targetDirFromCommandLine = true;
 
-    // Validated when the command runs, so that an invalid value exits as a usage error
-    @CommandLine.Option(names = REPORT_OPTION, arity = "0..1", fallbackValue = MISSING_VALUE,
-            converter = StringToListConverter.class,
-            description = "Specify the comma separated list of reports to save (json/sarif/html). Default is json")
-    private List<String> reportOptions = new ArrayList<>();
-
-    // Deprecated for --report=html, and hidden from the help
-    @CommandLine.Option(names = "--scan-report", hidden = true, description = "Enable HTML scan report generation")
+    @CommandLine.Option(names = "--scan-report", description = "Enable HTML scan report generation")
     private boolean scanReport;
 
-    // Deprecated for --report, and hidden from the help
-    @CommandLine.Option(names = "--format", hidden = true, arity = "0..1", fallbackValue = MISSING_VALUE,
+    // Validated when the command runs, so that an invalid value exits as a usage error
+    @CommandLine.Option(names = "--format", arity = "0..1", fallbackValue = MISSING_VALUE,
             description = "Specify the format of the report (json/sarif). Default is json")
-    private String format;
+    private String format = ReportFormat.BALLERINA.getFormat();
 
     @CommandLine.Option(names = "--list-rules", description = "List the rules available in the Ballerina scan tool")
     private boolean listRules;
@@ -205,10 +196,7 @@ public class ScanCmd implements BLauncherCmd {
 
     private final List<Rule> allRules = new ArrayList<>();
     private final Set<String> allRuleIds = new HashSet<>();
-    // The format of the issues printed to standard output: JSON, or SARIF only with the deprecated --format=sarif
     private ReportFormat reportFormat = ReportFormat.BALLERINA;
-    // The reports saved in the report directory, kept in the order of Report whatever the order --report gives
-    private final Set<Report> reports = new TreeSet<>();
     private GateSeverity gateSeverity;
     private Integer gateCount;
     // Each platform JAR is loaded once, and its loader is closed at the end
@@ -262,11 +250,9 @@ public class ScanCmd implements BLauncherCmd {
         this.platformTriggered = platformTriggered;
         this.targetDir = targetDir;
         this.targetDirFromCommandLine = false;
-        this.reportFormat = format == ReportFormat.SARIF ? ReportFormat.SARIF : ReportFormat.BALLERINA;
-        this.reports.add(this.reportFormat == ReportFormat.SARIF ? Report.SARIF : Report.JSON);
-        if (scanReport) {
-            this.reports.add(Report.HTML);
-        }
+        this.scanReport = scanReport;
+        this.reportFormat = format == null ? ReportFormat.BALLERINA : format;
+        this.format = this.reportFormat.getFormat();
         this.listRules = listRules;
         this.includeRules.addAll(includeRules.stream().map(Rule::id).toList());
         this.excludeRules.addAll(excludeRules.stream().map(Rule::id).toList());
@@ -448,7 +434,12 @@ public class ScanCmd implements BLauncherCmd {
             }
             excludeTests = Boolean.parseBoolean(excludeTestsOption);
         }
-        resolveReports();
+        try {
+            reportFormat = JSON_FORMAT.equalsIgnoreCase(format) ? ReportFormat.BALLERINA
+                    : ReportFormat.fromString(format);
+        } catch (IllegalArgumentException ex) {
+            throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.INVALID_FORMAT, format));
+        }
         if (!includeRules.isEmpty() && !excludeRules.isEmpty()) {
             throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.ATTEMPT_TO_INCLUDE_AND_EXCLUDE));
         }
@@ -464,43 +455,6 @@ public class ScanCmd implements BLauncherCmd {
                             Integer.MAX_VALUE)
                             : DiagnosticLog.error(DiagnosticCode.INVALID_OPTION_VALUE, failOnCount,
                             FAIL_ON_COUNT_OPTION, ScanUtils.GATE_COUNT_VALUES)));
-        }
-    }
-
-    /**
-     * Selects the reports to save. The deprecated --format and --scan-report are mapped to --report, with a warning
-     * that names the replacement; --format=sarif still prints SARIF to standard output until it is removed.
-     */
-    private void resolveReports() {
-        if (format != null) {
-            if (!reportOptions.isEmpty()) {
-                throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.DEPRECATED_OPTION_CONFLICT, "--format",
-                        REPORT_OPTION));
-            }
-            ReportFormat legacyFormat;
-            try {
-                legacyFormat = JSON_FORMAT.equalsIgnoreCase(format) ? ReportFormat.BALLERINA
-                        : ReportFormat.fromString(format);
-            } catch (IllegalArgumentException ex) {
-                throw ScanFailure.usage(DiagnosticLog.error(DiagnosticCode.INVALID_FORMAT, format));
-            }
-            boolean sarif = legacyFormat == ReportFormat.SARIF;
-            reportFormat = sarif ? ReportFormat.SARIF : ReportFormat.BALLERINA;
-            reports.add(sarif ? Report.SARIF : Report.JSON);
-            warn(DiagnosticLog.warning(DiagnosticCode.DEPRECATED_OPTION, "--format=" + format,
-                    REPORT_OPTION + "=" + (sarif ? "sarif" : "json")));
-        }
-        for (String value : reportOptions) {
-            reports.add(Report.parse(value).orElseThrow(() -> ScanFailure.usage(DiagnosticLog.error(
-                    DiagnosticCode.INVALID_OPTION_VALUE, value, REPORT_OPTION, Report.VALUES))));
-        }
-        if (reports.isEmpty()) {
-            reports.add(Report.JSON);
-        }
-        if (scanReport) {
-            reports.add(Report.HTML);
-            warn(DiagnosticLog.warning(DiagnosticCode.DEPRECATED_OPTION, "--scan-report",
-                    REPORT_OPTION + "=" + String.join(",", reports.stream().map(Report::value).toList())));
         }
     }
 
@@ -533,10 +487,10 @@ public class ScanCmd implements BLauncherCmd {
         if (result.suppressionFailure() != null) {
             throw result.suppressionFailure();
         }
-        Optional<List<Path>> resultsPaths = report(result);
+        Optional<Path> resultsPath = report(result);
         printSummary(result.activeIssues().size(), result.suppressions().size());
-        resultsPaths.ifPresent(this::printResultsLocation);
-        if (resultsPaths.isPresent() && reports.contains(Report.HTML)) {
+        resultsPath.ifPresent(this::printResultsLocation);
+        if (resultsPath.isPresent() && scanReport) {
             printScanReportLocation(ScanUtils.generateScanReport(result.issues(), project, reportDir(project),
                     result.suppressions(), packageScan.config().analyzedSources()));
         }
@@ -959,9 +913,9 @@ public class ScanCmd implements BLauncherCmd {
     /**
      * Prints the active issues of a package and saves its results, unless a platform triggered the scan.
      *
-     * @return the results files of the package, or empty when none was saved
+     * @return the results file of the package, or empty when none was saved
      */
-    private Optional<List<Path>> report(PackageResult result) {
+    private Optional<Path> report(PackageResult result) {
         // A platform-triggered scan neither prints nor saves; otherwise the results are printed and saved even when
         // they are also sent to platforms
         if (platformTriggered) {
@@ -979,14 +933,9 @@ public class ScanCmd implements BLauncherCmd {
             return Optional.empty();
         }
         String reportDir = reportDir(project);
-        List<Path> resultsPaths = new ArrayList<>();
-        if (reports.contains(Report.JSON)) {
-            resultsPaths.add(ScanUtils.saveToDirectory(result.issues(), project, reportDir, suppressions));
-        }
-        if (reports.contains(Report.SARIF)) {
-            resultsPaths.add(ScanUtils.saveSarifToDirectory(result.issues(), project, reportDir, suppressions));
-        }
-        return Optional.of(resultsPaths);
+        return Optional.of(ReportFormat.SARIF.equals(reportFormat)
+                ? ScanUtils.saveSarifToDirectory(result.issues(), project, reportDir, suppressions)
+                : ScanUtils.saveToDirectory(result.issues(), project, reportDir, suppressions));
     }
 
     /**
@@ -1018,13 +967,10 @@ public class ScanCmd implements BLauncherCmd {
         outputStream.flush();
     }
 
-    private void printResultsLocation(List<Path> resultsPaths) {
-        if (resultsPaths.isEmpty()) {
-            return;
-        }
+    private void printResultsLocation(Path resultsPath) {
         section(Section.RESULTS_FILE);
         errorStream.println("View scan results at:");
-        resultsPaths.forEach(resultsPath -> errorStream.println("\t" + resultsPath.toUri()));
+        errorStream.println("\t" + resultsPath.toUri());
     }
 
     private void printScanReportLocation(Path scanReportPath) {
@@ -1385,7 +1331,6 @@ public class ScanCmd implements BLauncherCmd {
         Map<String, String> missing = new LinkedHashMap<>();
         addIfMissing(missing, MISSING_VALUE.equals(targetDir), "--target-dir", "a directory path");
         addIfMissing(missing, MISSING_VALUE.equals(format), "--format", "json or sarif");
-        addIfMissing(missing, reportOptions.contains(MISSING_VALUE), REPORT_OPTION, Report.VALUES);
         addIfMissing(missing, includeRules.contains(MISSING_VALUE), "--include-rules", RULE_IDS);
         addIfMissing(missing, excludeRules.contains(MISSING_VALUE), "--exclude-rules", RULE_IDS);
         addIfMissing(missing, platforms.contains(MISSING_VALUE), "--platforms",
@@ -1428,30 +1373,6 @@ public class ScanCmd implements BLauncherCmd {
 
     private static boolean isBoolean(String value) {
         return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
-    }
-
-    /**
-     * A report saved in the report directory. The reports are saved and listed in the order of the constants.
-     */
-    private enum Report {
-        JSON("json"),
-        SARIF("sarif"),
-        HTML("html");
-
-        static final String VALUES = "json, sarif or html";
-        private final String value;
-
-        Report(String value) {
-            this.value = value;
-        }
-
-        String value() {
-            return value;
-        }
-
-        static Optional<Report> parse(String value) {
-            return Arrays.stream(values()).filter(report -> report.value.equalsIgnoreCase(value)).findFirst();
-        }
     }
 
     private static class StringToListConverter implements CommandLine.ITypeConverter<List<String>> {
