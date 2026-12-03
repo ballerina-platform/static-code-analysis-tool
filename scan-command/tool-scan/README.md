@@ -6,7 +6,7 @@ The scan tool compile and perform static code analysis, print results to the con
 
 Note: Analyzing individual Ballerina files of a package is not allowed.
 
-Each issue reported by the tool is backed by a rule. Every rule has a `severity` (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`) that indicates how important it is to act on it, and where applicable, is mapped to its relevant CWE and OWASP Top 10 coverage. See [Severity levels](#severity-levels) and [Rules](#rules) for details.
+Each issue reported by the tool is backed by a rule. A rule can declare a `severity` (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`) that indicates how important it is to act on it, and where applicable, is mapped to its relevant CWE and OWASP Top 10 coverage. Every core rule declares a severity; a rule without one is counted by its kind. See [Severity levels](#severity-levels) and [Rules](#rules) for details.
 
 ## Synopsis
 
