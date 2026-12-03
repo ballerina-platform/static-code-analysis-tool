@@ -36,8 +36,11 @@ import io.ballerina.projects.TomlDocument;
 import io.ballerina.projects.internal.model.Target;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
+import io.ballerina.scan.Severity;
+import io.ballerina.scan.Standards;
 import io.ballerina.scan.SuppressedIssue;
 import io.ballerina.scan.internal.IssueImpl;
 import io.ballerina.scan.internal.ReporterImpl;
@@ -118,11 +121,11 @@ import static io.ballerina.scan.utils.Constants.RULE_DESCRIPTION_COLUMN;
 import static io.ballerina.scan.utils.Constants.RULE_ID_COLUMN;
 import static io.ballerina.scan.utils.Constants.RULE_KIND_COLUMN;
 import static io.ballerina.scan.utils.Constants.RULE_PRIORITY_LIST;
+import static io.ballerina.scan.utils.Constants.RULE_SEVERITY_COLUMN;
 import static io.ballerina.scan.utils.Constants.RULES_TABLE;
 import static io.ballerina.scan.utils.Constants.SARIF_SCHEMA;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_NAME;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_ORGANIZATION;
-import static io.ballerina.scan.utils.Constants.SARIF_TOOL_URI;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_VERSION;
 import static io.ballerina.scan.utils.Constants.SARIF_VERSION;
 import static io.ballerina.scan.utils.Constants.SCAN_FILE;
@@ -132,12 +135,20 @@ import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_NAME;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_PACKAGE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_PATH;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_FILE_RELATIVE_PATH;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_CWE;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_DETAILS;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_FINGERPRINT;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_HELP_URI;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_KIND;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_MESSAGE;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_NAME;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_OWASP;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_OWASP_CATEGORIES;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_OWASP_YEAR;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_RULE_ID;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_SEVERITY;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_SUPPRESSION;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_TAGS;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_TEXT_RANGE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_TEXT_RANGE_END_LINE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_TEXT_RANGE_END_LINE_OFFSET;
@@ -167,7 +178,6 @@ import static io.ballerina.scan.utils.Constants.SUPPRESSION_REQUIRE_RULE_ID;
 import static io.ballerina.scan.utils.Constants.SUPPRESSION_STATUS;
 import static io.ballerina.scan.utils.Constants.SUPPRESSION_STATUS_ACCEPTED;
 import static io.ballerina.scan.utils.Constants.SUPPRESSION_TABLE;
-import static java.util.Locale.ROOT;
 
 /**
  * {@code ScanUtils} contains all the utility functions used by the scan tool.
@@ -454,38 +464,22 @@ public final class ScanUtils {
         driver.addProperty("name", SARIF_TOOL_NAME);
         driver.addProperty("organization", SARIF_TOOL_ORGANIZATION);
         driver.addProperty("semanticVersion", SARIF_TOOL_VERSION);
-        driver.addProperty("informationUri", SARIF_TOOL_URI + SARIF_TOOL_VERSION);
 
         // Create rules array for the tool
         JsonArray rules = new JsonArray();
         Map<String, JsonObject> ruleMap = new HashMap<>();
+        Map<String, Integer> ruleIndexMap = new HashMap<>();
         Set<String> addedRuleIds = new HashSet<>();
 
         // Collect unique rules from issues
         for (Issue issue : issues) {
             IssueImpl issueImpl = (IssueImpl) issue;
-            String ruleId = issueImpl.rule().id();
+            Rule rule = issueImpl.rule();
+            String ruleId = rule.id();
 
-            JsonObject ruleObject = ruleMap.computeIfAbsent(ruleId, id -> {
-                JsonObject obj = new JsonObject();
-                obj.addProperty("id", id);
-
-                // Construct helpUri based on rule ID and description
-                String helpUri = constructHelpUri(id, issueImpl.rule().description());
-                obj.addProperty("helpUri", helpUri);
-
-                JsonObject shortDescription = new JsonObject();
-                shortDescription.addProperty("text", issueImpl.rule().description());
-                obj.add("shortDescription", shortDescription);
-
-                String level = mapRuleKindToSarifLevel(issueImpl.rule().kind());
-                JsonObject defaultConfiguration = new JsonObject();
-                defaultConfiguration.addProperty("level", level);
-                obj.add("defaultConfiguration", defaultConfiguration);
-
-                return obj;
-            });
+            JsonObject ruleObject = ruleMap.computeIfAbsent(ruleId, id -> buildSarifRuleObject(rule));
             if (addedRuleIds.add(ruleId)) {
+                ruleIndexMap.put(ruleId, rules.size());
                 rules.add(ruleObject);
             }
         }
@@ -500,13 +494,15 @@ public final class ScanUtils {
 
         for (Issue issue : issues) {
             IssueImpl issueImpl = (IssueImpl) issue;
+            Rule rule = issueImpl.rule();
             JsonObject result = new JsonObject();
 
-            result.addProperty("ruleId", issueImpl.rule().id());
-            result.addProperty("level", mapRuleKindToSarifLevel(issueImpl.rule().kind()));
+            result.addProperty("ruleId", rule.id());
+            result.addProperty("ruleIndex", ruleIndexMap.get(rule.id()));
+            result.addProperty("level", resolveSarifLevel(rule));
 
             JsonObject message = new JsonObject();
-            message.addProperty("text", issueImpl.rule().description());
+            message.addProperty("text", rule.details() != null ? rule.details() : rule.name());
             result.add("message", message);
 
             // Create locations array
@@ -560,36 +556,109 @@ public final class ScanUtils {
     }
 
     /**
-     * Constructs the helpUri based on rule ID and description.
+     * Builds the SARIF rule object for a single {@link Rule}, including the enriched metadata
+     * (full description, tags, CWE/OWASP coverage, ruleKind) when the rule carries it.
      *
-     * @param ruleId      the rule ID
-     * @param description the rule description
-     * @return the constructed helpUri
+     * @param rule the rule to build a SARIF rule object for
+     * @return the SARIF rule object
      */
-    private static String constructHelpUri(String ruleId, String description) {
-        String baseUri = SARIF_TOOL_URI + SARIF_TOOL_VERSION;
-        String anchor;
-        String idPart = ruleId.replace(":", "").replace("/", "");
-        String descPart = description.toLowerCase(ROOT)
-                .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("-$", "")
-                .replaceAll("^-", "");
-        anchor = "#" + idPart + "---" + descPart;
-        return baseUri + anchor;
+    private static JsonObject buildSarifRuleObject(Rule rule) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("id", rule.id());
+
+        // Only rules whose metadata authors a helpUri get one; older plugin rules.json files omit it.
+        if (rule.helpUri() != null) {
+            obj.addProperty("helpUri", rule.helpUri());
+        }
+
+        JsonObject shortDescription = new JsonObject();
+        shortDescription.addProperty("text", rule.description());
+        obj.add("shortDescription", shortDescription);
+
+        // details() falls back to description(), so only emit it when it's actually distinct.
+        if (rule.details() != null && !rule.details().equals(rule.description())) {
+            JsonObject fullDescription = new JsonObject();
+            fullDescription.addProperty("text", rule.details());
+            obj.add("fullDescription", fullDescription);
+        }
+
+        JsonObject defaultConfiguration = new JsonObject();
+        defaultConfiguration.addProperty("level", resolveSarifLevel(rule));
+        obj.add("defaultConfiguration", defaultConfiguration);
+
+        JsonObject properties = new JsonObject();
+        properties.addProperty("ruleKind", rule.kind().toString());
+        List<String> sarifTags = buildSarifTags(rule);
+        if (!sarifTags.isEmpty()) {
+            JsonArray tags = new JsonArray();
+            sarifTags.forEach(tags::add);
+            properties.add("tags", tags);
+        }
+        obj.add("properties", properties);
+
+        return obj;
     }
 
     /**
-     * Maps RuleKind to SARIF level.
+     * Resolves the SARIF reporting level for a rule. When the rule has an explicit
+     * {@link Severity} (i.e. its entry in {@code core-rules/rules.json} specifies one), that takes
+     * priority: {@code BLOCKER}/{@code HIGH} to {@code error}, {@code MEDIUM} to {@code warning},
+     * {@code LOW} to {@code note}, {@code INFO} to {@code none}. Otherwise - for any rule with no
+     * {@link Severity} at all, whether an external/plugin rule or a core rule whose JSON simply
+     * omits {@code severity} - this falls back to the original {@link RuleKind}-based mapping
+     * ({@code BUG} to {@code error}, {@code CODE_SMELL} to {@code note}, {@code VULNERABILITY} to
+     * {@code warning}), matching the tool's pre-existing/upstream behavior.
      *
-     * @param ruleKind the rule kind
-     * @return corresponding SARIF level
+     * @param rule the rule to resolve a SARIF level for
+     * @return the resolved SARIF level
      */
-    private static String mapRuleKindToSarifLevel(RuleKind ruleKind) {
-        return switch (ruleKind) {
-            case BUG -> "error";
-            case CODE_SMELL -> "note";
-            case VULNERABILITY -> "warning";
+    private static String resolveSarifLevel(Rule rule) {
+        return switch (effectiveSeverity(rule)) {
+            case BLOCKER, HIGH -> "error";
+            case MEDIUM -> "warning";
+            case LOW -> "note";
+            case INFO -> "none";
         };
+    }
+
+    /**
+     * Returns the severity a rule is reported and gated with: its own {@link Severity}, or for a rule without one, a
+     * severity from its {@link RuleKind} ({@code BUG} to {@code HIGH}, {@code VULNERABILITY} to {@code MEDIUM} and
+     * {@code CODE_SMELL} to {@code LOW}), so that SARIF levels and the gate agree.
+     *
+     * @param rule the rule to resolve a severity for
+     * @return the severity of the rule
+     * @since 0.11.3
+     */
+    public static Severity effectiveSeverity(Rule rule) {
+        if (rule.severity() != null) {
+            return rule.severity();
+        }
+        return switch (rule.kind()) {
+            case BUG -> Severity.HIGH;
+            case VULNERABILITY -> Severity.MEDIUM;
+            case CODE_SMELL -> Severity.LOW;
+        };
+    }
+
+    /**
+     * Builds the full SARIF {@code properties.tags} list for a rule: its general {@link Rule#tags()}
+     * plus {@code external/cwe/cwe-*} and {@code external/owasp/owasp-a*-*} entries generated from
+     * {@link Rule#standards()}.
+     *
+     * @param rule the rule to build SARIF tags for
+     * @return the combined tag list, or an empty list when the rule has neither
+     */
+    private static List<String> buildSarifTags(Rule rule) {
+        List<String> sarifTags = new ArrayList<>();
+        if (rule.tags() != null) {
+            sarifTags.addAll(rule.tags());
+        }
+        Standards standards = rule.standards();
+        if (standards != null) {
+            sarifTags.addAll(standards.toSarifTags());
+        }
+        return sarifTags;
     }
 
     /**
@@ -881,12 +950,27 @@ public final class ScanUtils {
     }
 
     private static JsonObject getJsonIssue(IssueImpl issueImpl, SuppressedIssue suppressedIssue) {
+        Rule rule = issueImpl.rule();
         JsonObject scanReportIssue = new JsonObject();
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_RULE_ID, issueImpl.rule().id());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, issueImpl.rule().kind().toString());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, GateSeverity.of(issueImpl.rule().kind()).name());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_RULE_ID, rule.id());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_NAME, rule.name());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, rule.kind().toString());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, effectiveSeverity(rule).name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_TYPE, issueImpl.source().toString());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issueImpl.rule().description());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, rule.description());
+        // details() falls back to description(), so only emit it when it's actually distinct.
+        if (rule.details() != null && !rule.details().equals(rule.description())) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_DETAILS, rule.details());
+        }
+        if (rule.helpUri() != null) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_HELP_URI, rule.helpUri());
+        }
+        if (rule.tags() != null && !rule.tags().isEmpty()) {
+            JsonArray tags = new JsonArray();
+            rule.tags().forEach(tags::add);
+            scanReportIssue.add(SCAN_REPORT_ISSUE_TAGS, tags);
+        }
+        addStandards(scanReportIssue, rule.standards());
 
         JsonObject scanReportIssueTextRange = new JsonObject();
         LineRange lineRange = issueImpl.location().lineRange();
@@ -949,6 +1033,35 @@ public final class ScanUtils {
                     nextCount = zipStream.read(buffer);
                 }
             }
+        }
+    }
+
+    /**
+     * Adds the CWE and OWASP coverage of a rule to its scan report issue, omitting whichever is empty.
+     *
+     * @param scanReportIssue the scan report issue to add the coverage to
+     * @param standards       the standards coverage of the rule, or {@code null}
+     */
+    private static void addStandards(JsonObject scanReportIssue, Standards standards) {
+        if (standards == null) {
+            return;
+        }
+        if (!standards.cwe().isEmpty()) {
+            JsonArray cwe = new JsonArray();
+            standards.cwe().forEach(cwe::add);
+            scanReportIssue.add(SCAN_REPORT_ISSUE_CWE, cwe);
+        }
+        if (!standards.owasp().isEmpty()) {
+            JsonArray owasp = new JsonArray();
+            for (OwaspCoverage coverage : standards.owasp()) {
+                JsonObject coverageObject = new JsonObject();
+                coverageObject.addProperty(SCAN_REPORT_ISSUE_OWASP_YEAR, coverage.year());
+                JsonArray categories = new JsonArray();
+                coverage.categories().forEach(categories::add);
+                coverageObject.add(SCAN_REPORT_ISSUE_OWASP_CATEGORIES, categories);
+                owasp.add(coverageObject);
+            }
+            scanReportIssue.add(SCAN_REPORT_ISSUE_OWASP, owasp);
         }
     }
 
@@ -1707,29 +1820,41 @@ public final class ScanUtils {
      */
     public static void printRulesToConsole(List<Rule> rules, PrintStream outputStream) {
         int maxRuleIDLength = RULE_ID_COLUMN.length();
-        int maxSeverityLength = RULE_KIND_COLUMN.length();
+        int maxKindLength = RULE_KIND_COLUMN.length();
+        int maxSeverityLength = RULE_SEVERITY_COLUMN.length();
         int maxDescriptionLength = RULE_DESCRIPTION_COLUMN.length();
 
         for (Rule rule : rules) {
             maxRuleIDLength = Math.max(maxRuleIDLength, rule.id().length());
-            maxSeverityLength = Math.max(maxSeverityLength, rule.kind().toString().length());
-            maxDescriptionLength = Math.max(maxDescriptionLength, rule.description().length());
+            maxKindLength = Math.max(maxKindLength, rule.kind().toString().length());
+            maxSeverityLength = Math.max(maxSeverityLength, severityLabel(rule).length());
+            maxDescriptionLength = Math.max(maxDescriptionLength, rule.name().length());
         }
 
-        String format = "\t%-" + maxRuleIDLength + "s | %-" + maxSeverityLength + "s | %-" + maxDescriptionLength
-                + "s%n";
+        String format = "\t%-" + maxRuleIDLength + "s | %-" + maxKindLength + "s | %-" + maxSeverityLength
+                + "s | %-" + maxDescriptionLength + "s%n";
 
-        outputStream.printf(format, RULE_ID_COLUMN, RULE_KIND_COLUMN, RULE_DESCRIPTION_COLUMN);
-        outputStream.printf("\t%s--%s--%s%n",
+        outputStream.printf(format, RULE_ID_COLUMN, RULE_KIND_COLUMN, RULE_SEVERITY_COLUMN, RULE_DESCRIPTION_COLUMN);
+        outputStream.printf("\t%s--%s--%s--%s%n",
                 "-".repeat(maxRuleIDLength + 1),
+                "-".repeat(maxKindLength + 1),
                 "-".repeat(maxSeverityLength + 1),
                 "-".repeat(maxDescriptionLength + 1));
 
         sortRules(rules);
         for (Rule rule : rules) {
-            String formattedLine = String.format(format, rule.id(), rule.kind().toString(), rule.description());
+            String formattedLine = String.format(format, rule.id(), rule.kind().toString(), severityLabel(rule),
+                    rule.name());
             outputStream.println(formattedLine.stripTrailing());
         }
+    }
+
+    /**
+     * Returns the severity to show for a rule in the rules table, or {@code -} when the rule's
+     * metadata does not declare one (e.g. rules from older compiler plugin {@code rules.json} files).
+     */
+    private static String severityLabel(Rule rule) {
+        return rule.severity() != null ? rule.severity().toString() : "-";
     }
 
     /**

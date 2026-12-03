@@ -18,29 +18,35 @@
 
 package io.ballerina.scan.utils;
 
-import io.ballerina.scan.RuleKind;
+import io.ballerina.scan.Severity;
 
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The severity the quality gate fails on, from the most to the least severe, or {@link #NONE} to turn the gate off.
+ * The severity the quality gate fails on: a rule severity, or {@link #NONE} to turn the gate off.
  *
  * @since 0.11.1
  */
 public enum GateSeverity {
-    BLOCKER,
-    HIGH,
-    MEDIUM,
-    LOW,
-    INFO,
-    NONE;
+    BLOCKER(Severity.BLOCKER),
+    HIGH(Severity.HIGH),
+    MEDIUM(Severity.MEDIUM),
+    LOW(Severity.LOW),
+    INFO(Severity.INFO),
+    NONE(null);
 
     /**
      * The values a gate severity can take, as listed in messages.
      */
     public static final String VALUES = "BLOCKER, HIGH, MEDIUM, LOW, INFO or NONE";
+
+    private final Severity severity;
+
+    GateSeverity(Severity severity) {
+        this.severity = severity;
+    }
 
     /**
      * Parses a gate severity, ignoring case and surrounding spaces.
@@ -54,16 +60,11 @@ public enum GateSeverity {
     }
 
     /**
-     * Returns the severity issues of a rule kind are counted as. Rules have no severity of their own on this line.
+     * Returns the rule severity the gate counts from.
      *
-     * @param kind the rule kind
-     * @return the severity of the rule kind
+     * @return the rule severity, or empty for {@link #NONE}
      */
-    public static GateSeverity of(RuleKind kind) {
-        return switch (kind) {
-            case BUG -> HIGH;
-            case VULNERABILITY -> MEDIUM;
-            case CODE_SMELL -> LOW;
-        };
+    public Optional<Severity> severity() {
+        return Optional.ofNullable(severity);
     }
 }

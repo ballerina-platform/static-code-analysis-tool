@@ -43,6 +43,7 @@ public enum DiagnosticCode {
     INVALID_FORMAT("STATIC_ANALYSIS_ERROR_017", "invalid.format"),
     FAILED_TO_LOAD_VERSION_PROPERTIES("STATIC_ANALYSIS_ERROR_018", "failed.to.load.version.properties"),
     COMPILATION_CONTAINS_ERRORS("STATIC_ANALYSIS_ERROR_019", "compilation.contains.errors"),
+    INVALID_JSON_FORMAT_RULE_SEVERITY("STATIC_ANALYSIS_ERROR_020", "invalid.json.format.rule.severity"),
     SUPPRESSION_MISSING_REASON("STATIC_ANALYSIS_ERROR_021", "suppression.missing.reason"),
     SUPPRESSION_MISSING_RULE_ID("STATIC_ANALYSIS_ERROR_022", "suppression.missing.rule.id"),
     SUPPRESSION_REQUIREMENTS_NOT_MET("STATIC_ANALYSIS_ERROR_023", "suppression.requirements.not.met"),

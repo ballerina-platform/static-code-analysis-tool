@@ -47,7 +47,7 @@ public class StaticCodeAnalyzerTest extends BaseTest {
     }
 
     void assertIssue(Issue issue, String documentName, int startLine, int startOffset, int endLine, int endOffset,
-                     String ruleId, int numericId, String description, RuleKind ruleKind) {
+                     String ruleId, int numericId, String name, RuleKind ruleKind) {
         Assert.assertEquals(issue.source(), Source.BUILT_IN);
         LineRange location = issue.location().lineRange();
         Assert.assertEquals(location.fileName(), documentName);
@@ -58,7 +58,7 @@ public class StaticCodeAnalyzerTest extends BaseTest {
         Rule rule = issue.rule();
         Assert.assertEquals(rule.id(), ruleId);
         Assert.assertEquals(rule.numericId(), numericId);
-        Assert.assertEquals(rule.description(), description);
+        Assert.assertEquals(rule.name(), name);
         Assert.assertEquals(rule.kind(), ruleKind);
     }
 }
