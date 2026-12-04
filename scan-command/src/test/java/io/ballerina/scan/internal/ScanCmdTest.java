@@ -152,6 +152,62 @@ public class ScanCmdTest extends BaseTest {
         Assert.assertEquals(scanCmd.exitCode(), 3);
     }
 
+    @Test(description = "test a module of a package and a file in it are rejected, naming the package for the file")
+    void testScanCommandModuleArguments() throws IOException {
+        Path packageRoot = Files.createTempDirectory("scan-target");
+        Path module = packageRoot.resolve("modules").resolve("util");
+        Files.createDirectories(module);
+        Files.writeString(packageRoot.resolve("Ballerina.toml"),
+                "[package]\norg = \"scan\"\nname = \"target\"\nversion = \"0.1.0\"\n");
+        Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+        Files.writeString(module.resolve("util.bal"), "public function f() {}\n");
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(module.toString());
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package or source file: " + module);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            String file = module.resolve("util.bal").toString();
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(file);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
+                    + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            String manifest = packageRoot.resolve("Ballerina.toml").toString();
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(manifest);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package or source file: " + manifest);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        } finally {
+            ProjectUtils.deleteDirectory(packageRoot);
+        }
+    }
+
+    @Test(description = "test a path that cannot be resolved to a real path is compared in its normalized form")
+    void testRealPathOfMissingPath() {
+        Path missing = Path.of("missing-dir", "..", "missing.bal");
+        Assert.assertEquals(ScanCmd.realPath(missing), missing.toAbsolutePath().normalize());
+    }
+
+    @Test(description = "test a bala is not a scan target")
+    void testScanCommandBalaArgument() throws IOException {
+        Path bala = Path.of(System.getProperty("ballerina.home"), "repo", "bala", "ballerina", "lang.regexp",
+                "0.0.0", "any");
+        Assert.assertTrue(Files.isDirectory(bala), bala.toString());
+        ScanCmd scanCmd = new ScanCmd(printStream);
+        new CommandLine(scanCmd).parseArgs(bala.toString());
+        scanCmd.execute();
+        Assert.assertEquals(readOutput(true).trim(),
+                "bal scan: error: not a Ballerina package or source file: " + bala);
+        Assert.assertEquals(scanCmd.exitCode(), 3);
+    }
+
     @Test(description = "test scan command with single file project with single file as argument")
     void testScanCommandSingleFileProject() throws IOException {
         Path validBalProject = testResources.resolve("test-resources").resolve("valid-single-file-project");
