@@ -1777,6 +1777,9 @@ public class ScanCmd implements BLauncherCmd {
                     List.of("error: " + ScanFailure.describe(ex)));
         }
         Project project = loadResult.project();
+        if (sourceFile && project.kind() == ProjectKind.BALA_PROJECT) {
+            throw invalidTarget();
+        }
         if (sourceFile && project.kind() != ProjectKind.SINGLE_FILE_PROJECT) {
             throw enclosingPackageRoot(target, packageRoots(project)).map(this::fileInPackage)
                     .orElseGet(this::invalidTarget);

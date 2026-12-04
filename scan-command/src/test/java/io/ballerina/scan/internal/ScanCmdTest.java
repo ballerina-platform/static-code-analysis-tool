@@ -56,6 +56,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -269,18 +270,28 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
-    @Test(description = "test a bala is not a scan target")
-    void testScanCommandBalaArgument() throws IOException {
+    @Test(description = "test a bala and a source file in it are not scan targets")
+    void testScanCommandBalaArguments() throws IOException {
+        Path balaRepository = Path.of(Objects.requireNonNull(System.getProperty("ballerina.home"),
+                "the ballerina.home system property must point to the Ballerina distribution"), "repo", "bala");
         Path bala;
-        try (Stream<Path> paths = Files.walk(Path.of(System.getProperty("ballerina.home"), "repo", "bala"), 4)) {
-            bala = paths.filter(path -> Files.isRegularFile(path.resolve("bala.json"))).findFirst().orElseThrow();
+        try (Stream<Path> paths = Files.walk(balaRepository, 4)) {
+            bala = paths.filter(path -> Files.isRegularFile(path.resolve("bala.json"))).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no bala in " + balaRepository));
         }
-        ScanCmd scanCmd = new ScanCmd(printStream, printStream);
-        new CommandLine(scanCmd).parseArgs(bala.toString());
-        scanCmd.execute();
-        Assert.assertEquals(readOutput(true).trim(),
-                "bal scan: error: not a Ballerina package, workspace or source file: " + bala);
-        Assert.assertEquals(scanCmd.exitCode(), 3);
+        Path source;
+        try (Stream<Path> paths = Files.walk(bala.resolve("modules"))) {
+            source = paths.filter(path -> path.toString().endsWith(".bal")).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no source file in " + bala));
+        }
+        for (Path target : List.of(bala, source)) {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(target.toString());
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package, workspace or source file: " + target);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        }
     }
 
     @Test(description = "test the root of a workspace package is scanned as the workspace, as the loader loads it")
