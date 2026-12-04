@@ -18,6 +18,7 @@
 
 package io.ballerina.scan.internal;
 
+import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Severity;
 import io.ballerina.scan.Standards;
@@ -53,6 +54,13 @@ final class CoreRuleDefinition {
                 .ruleKind(RuleKind.valueOf(kind))
                 .severity(severity != null ? Severity.valueOf(severity) : null)
                 .tags(tags != null ? tags : List.of())
-                .standards(standards);
+                .standards(standards != null ? copyOf(standards) : null);
+    }
+
+    // Gson fills fields without calling the constructors, which make the lists immutable copies
+    private static Standards copyOf(Standards standards) {
+        return new Standards(standards.cwe(), standards.owasp().stream()
+                .map(coverage -> new OwaspCoverage(coverage.year(), coverage.categories()))
+                .toList());
     }
 }
