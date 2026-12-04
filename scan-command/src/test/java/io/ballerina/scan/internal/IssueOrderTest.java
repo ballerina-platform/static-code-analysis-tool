@@ -33,6 +33,7 @@ import io.ballerina.scan.ScanReportTestUtils;
 import io.ballerina.scan.Source;
 import io.ballerina.scan.SuppressedIssue;
 import io.ballerina.scan.utils.ScanUtils;
+import io.ballerina.tools.diagnostics.Location;
 import org.testng.Assert;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -174,6 +175,15 @@ public class IssueOrderTest extends BaseTest {
         }
     }
 
+    @Test(description = "test an issue of another Issue implementation is ordered by the file name of its location")
+    void testOtherIssueImplementationOrder() {
+        Issue otherIssue = new OtherIssue(new BLangDiagnosticLocation("a.bal", 0, 0, 0, 1, 0, 1), rule1);
+        Issue mainIssue = sortedIssues.get(0);
+        // A file name without a folder comes after the files on disk, whatever order the issues are given in
+        Assert.assertEquals(ScanUtils.inReportOrder(List.of(otherIssue, mainIssue)), List.of(mainIssue, otherIssue));
+        Assert.assertEquals(ScanUtils.inReportOrder(List.of(mainIssue, otherIssue)), List.of(mainIssue, otherIssue));
+    }
+
     private JsonObject scanReportData(List<Issue> issues) throws IOException {
         Path report = ScanUtils.generateScanReport(issues, project, reportDir.toString(), suppressions);
         return ScanReportTestUtils.readScanReportData(report);
@@ -191,5 +201,12 @@ public class IssueOrderTest extends BaseTest {
                 endColumn, 0, 1);
         Source source = rule == externalRule ? Source.EXTERNAL : Source.BUILT_IN;
         return new IssueImpl(location, rule, source, fileName, projectRoot.resolve(relativePath).toString());
+    }
+
+    private record OtherIssue(Location location, Rule rule) implements Issue {
+        @Override
+        public Source source() {
+            return Source.EXTERNAL;
+        }
     }
 }
