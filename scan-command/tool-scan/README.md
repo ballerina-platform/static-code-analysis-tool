@@ -149,14 +149,19 @@ Running `bal scan` reports each finding as a JSON issue with its location and fu
           }
         ]
       },
+      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
-    "filePath": "/home/user/bal-scan-demo/main.bal"
+    "filePath": "/home/user/bal-scan-demo/main.bal",
+    "message": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
   }
 ]
 ```
+
+The `message` of an issue says what is wrong at that place, and its `hint` how to fix it; the `hint` of an issue or rule is left out when there is none. An analyzer can give an issue a message and hint of its own, such as `Variable 'password' holds a hard-coded secret` and `Make 'password' a configurable variable`; otherwise the issue uses the `description` and `hint` of its rule. The rule's own `hint` applies to every issue of the rule. In the SARIF report, the message is the `message` of the result, the hint of the issue is in its `properties.hint`, and the hint of the rule is the `help` of the rule. The HTML report data holds the message and hint of each issue too.
 
 The `location` gives one-based lines and columns, as the compiler's diagnostics and the SARIF report do, and the path of the file relative to the package root, such as `modules/db/db.bal`, or to the workspace root in the output and combined report of a workspace scan. The `scan_results.json` of each workspace package gives paths relative to the root of that package, and a single Ballerina file gives its file name. The top-level `filePath` is the path of the file as the scan loaded it.
 

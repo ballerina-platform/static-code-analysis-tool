@@ -35,11 +35,14 @@
           }
         ]
       },
+      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
     "filePath": "<ABS_SOURCE_ROOT>/main.bal",
+    "message": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "abe3e131a18957620e2937b42b1d2079:1"
     }

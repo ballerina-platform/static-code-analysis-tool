@@ -45,6 +45,7 @@ public class RuleImpl implements Rule {
     private final Severity severity;
     private final List<String> tags;
     private final Standards standards;
+    private final String hint;
     private final RuleKind ruleKind;
 
     private RuleImpl(Builder builder) {
@@ -58,6 +59,7 @@ public class RuleImpl implements Rule {
         this.severity = builder.severity;
         this.tags = builder.tags;
         this.standards = builder.standards;
+        this.hint = builder.hint;
     }
 
     private RuleImpl(RuleImpl staged, String id) {
@@ -71,6 +73,7 @@ public class RuleImpl implements Rule {
         this.severity = staged.severity;
         this.tags = staged.tags;
         this.standards = staged.standards;
+        this.hint = staged.hint;
     }
 
     /**
@@ -136,6 +139,11 @@ public class RuleImpl implements Rule {
         return standards;
     }
 
+    @Override
+    public String hint() {
+        return hint;
+    }
+
     static Builder builder() {
         return new Builder();
     }
@@ -164,6 +172,7 @@ public class RuleImpl implements Rule {
                 .description(description).details(description.equals(rule.details()) ? null : rule.details())
                 .helpUri(rule.helpUri())
                 .ruleKind(rule.kind()).severity(rule.severity()).tags(rule.tags()).standards(rule.standards())
+                .hint(rule.hint())
                 .build();
     }
 
@@ -199,6 +208,7 @@ public class RuleImpl implements Rule {
         private Severity severity;
         private List<String> tags;
         private Standards standards;
+        private String hint;
 
         Builder id(String id) {
             this.id = id;
@@ -247,6 +257,11 @@ public class RuleImpl implements Rule {
 
         Builder standards(Standards standards) {
             this.standards = standards;
+            return this;
+        }
+
+        Builder hint(String hint) {
+            this.hint = hint == null || hint.isBlank() ? null : hint;
             return this;
         }
 
