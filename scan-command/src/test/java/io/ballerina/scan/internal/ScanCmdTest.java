@@ -36,6 +36,7 @@ import io.ballerina.scan.Standards;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanUtils;
 import org.testng.Assert;
+import org.testng.SkipException;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -46,9 +47,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -225,6 +228,45 @@ public class ScanCmdTest extends BaseTest {
     void testRealPathOfMissingPath() {
         Path missing = Path.of("missing-dir", "..", "missing.bal");
         Assert.assertEquals(ScanCmd.realPath(missing), missing.toAbsolutePath().normalize());
+    }
+
+    @Test(description = "test a package with a source file that cannot be read fails to load, and a file in it is "
+            + "still a file inside the package")
+    void testScanCommandUnreadablePackageSource() throws IOException {
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            throw new SkipException("File permissions are POSIX only");
+        }
+        Path packageRoot = Files.createTempDirectory("scan-target-unreadable");
+        Path unreadable = packageRoot.resolve("hidden.bal");
+        Files.writeString(packageRoot.resolve("Ballerina.toml"),
+                "[package]\norg = \"scan\"\nname = \"unreadable\"\nversion = \"0.1.0\"\n");
+        Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+        Files.writeString(unreadable, "function hidden() {}\n");
+        try {
+            Files.setPosixFilePermissions(unreadable, Set.of());
+            if (Files.isReadable(unreadable)) {
+                throw new SkipException("The user can read any file");
+            }
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(packageRoot.toString());
+            scanCmd.execute();
+            String output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + packageRoot),
+                    output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+
+            String file = packageRoot.resolve("main.bal").toString();
+            scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(file);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
+                    + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        } finally {
+            Files.setPosixFilePermissions(unreadable, Set.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE));
+            ProjectUtils.deleteDirectory(packageRoot);
+        }
     }
 
     @Test(description = "test a bala is not a scan target")

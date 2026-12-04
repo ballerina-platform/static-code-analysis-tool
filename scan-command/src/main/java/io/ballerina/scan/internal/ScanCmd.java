@@ -1794,12 +1794,9 @@ public class ScanCmd implements BLauncherCmd {
 
     // The loader loads the root of a workspace package as its workspace
     private static List<Path> packageRoots(Project project) {
-        return switch (project.kind()) {
-            case BUILD_PROJECT -> List.of(project.sourceRoot());
-            case WORKSPACE_PROJECT -> ((WorkspaceProject) project).projects().stream()
-                    .map(Project::sourceRoot).toList();
-            default -> List.of();
-        };
+        return project instanceof WorkspaceProject workspaceProject
+                ? workspaceProject.projects().stream().map(Project::sourceRoot).toList()
+                : List.of(project.sourceRoot());
     }
 
     // A package that failed to load is not among the loaded roots, so its root is found from the path
