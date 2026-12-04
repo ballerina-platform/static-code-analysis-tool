@@ -199,8 +199,8 @@ public class ScanCmdTest extends BaseTest {
         Assert.assertEquals(ScanCmd.realPath(missing), missing.toAbsolutePath().normalize());
     }
 
-    @Test(description = "test a package with a source file that cannot be read fails to load, and a file in it is "
-            + "still a file inside the package")
+    @Test(description = "test a package or a source file that cannot be read fails to load, and a file in such a "
+            + "package is still a file inside the package")
     void testScanCommandUnreadablePackageSource() throws IOException {
         if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
             throw new SkipException("File permissions are POSIX only");
@@ -231,6 +231,15 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
                     + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
             Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            Files.delete(packageRoot.resolve("Ballerina.toml"));
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(unreadable.toString());
+            scanCmd.execute();
+            output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + unreadable),
+                    output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
         } finally {
             Files.setPosixFilePermissions(unreadable, Set.of(PosixFilePermission.OWNER_READ,
                     PosixFilePermission.OWNER_WRITE));

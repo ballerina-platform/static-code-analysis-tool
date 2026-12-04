@@ -1136,8 +1136,8 @@ public class ScanCmd implements BLauncherCmd {
      */
     private Project loadTarget() {
         Path target = realPath(projectPath);
-        boolean sourceFile = Files.isRegularFile(target)
-                && target.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
+        boolean sourceFile = Files.isRegularFile(projectPath)
+                && projectPath.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
         if (!sourceFile && !Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
             throw invalidTarget();
         }
@@ -1162,7 +1162,7 @@ public class ScanCmd implements BLauncherCmd {
         return project;
     }
 
-    // A package that fails to load has no project, so its root is found from the path
+    // A file the loader cannot load has no project, so its package root is found from the path
     private Optional<Path> enclosingPackageRoot() {
         try {
             return Optional.of(ProjectPaths.packageRoot(projectPath.toAbsolutePath().normalize()));
