@@ -19,6 +19,7 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.Source;
 import io.ballerina.tools.diagnostics.Location;
@@ -45,6 +46,8 @@ public class IssueImpl implements Issue {
     private final String filePath;
     // Transient, so the JSON results do not serialize the whole source of the file
     private final transient TextDocument textDocument;
+    private final String message;
+    private final String hint;
     // Transient, so that the JSON report writes it in its own form instead of serializing it
     private transient Finding finding;
 
@@ -53,7 +56,7 @@ public class IssueImpl implements Issue {
               Source source,
               String fileName,
               String filePath) {
-        this(location, rule, source, fileName, filePath, null);
+        this(location, rule, source, fileName, filePath, null, null);
     }
 
     IssueImpl(Location location,
@@ -61,7 +64,8 @@ public class IssueImpl implements Issue {
               Source source,
               String fileName,
               String filePath,
-              TextDocument textDocument) {
+              TextDocument textDocument,
+              IssueDetails details) {
         LineRange lineRange = location.lineRange();
         TextRange textRange = location.textRange();
         this.location = new BLangDiagnosticLocation(lineRange.fileName(), lineRange.startLine().line(),
@@ -72,6 +76,8 @@ public class IssueImpl implements Issue {
         this.fileName = fileName;
         this.filePath = filePath;
         this.textDocument = textDocument;
+        this.message = details != null && details.message() != null ? details.message() : this.rule.description();
+        this.hint = details != null && details.hint() != null ? details.hint() : this.rule.hint();
     }
 
     @Override
@@ -87,6 +93,16 @@ public class IssueImpl implements Issue {
     @Override
     public Source source() {
         return source;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+
+    @Override
+    public String hint() {
+        return hint;
     }
 
     public String filePath() {

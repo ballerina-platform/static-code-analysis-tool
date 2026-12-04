@@ -63,4 +63,26 @@ public interface Issue {
     default Map<String, String> partialFingerprints() {
         return Map.of();
     }
+
+    /**
+     * Returns the message of the issue: the message the analyzer gave this issue through {@link IssueDetails}, or
+     * the {@link Rule#description()} of its rule when it gave none.
+     *
+     * @return message of the issue
+     * @since 0.11.3
+     */
+    default String message() {
+        return rule().description();
+    }
+
+    /**
+     * Returns a short instruction on how to fix the issue: the hint the analyzer gave this issue through
+     * {@link IssueDetails}, or the {@link Rule#hint()} of its rule when it gave none.
+     *
+     * @return hint of the issue, or {@code null} when neither the issue nor its rule has one
+     * @since 0.11.3
+     */
+    default String hint() {
+        return rule().hint();
+    }
 }

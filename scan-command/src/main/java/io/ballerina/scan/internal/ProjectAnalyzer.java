@@ -81,6 +81,7 @@ import static io.ballerina.projects.util.ProjectConstants.IMPORT_PREFIX;
 import static io.ballerina.scan.internal.ScanToolConstants.FORWARD_SLASH;
 import static io.ballerina.scan.internal.ScanToolConstants.RULES_FILE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_DESCRIPTION;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_HINT;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_ID;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_KIND;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_CATEGORIES;
@@ -457,10 +458,16 @@ public class ProjectAnalyzer {
         return ruleObject;
     }
 
-    private boolean isValidRule(JsonObject ruleObject) {
+    static boolean isValidRule(JsonObject ruleObject) {
         return isWholeNumber(ruleObject.get(RULE_ID), 1, Integer.MAX_VALUE) &&
                 ruleObject.has(RULE_KIND) &&
-                ruleObject.has(RULE_DESCRIPTION);
+                ruleObject.has(RULE_DESCRIPTION) &&
+                isOptionalString(ruleObject.get(RULE_HINT));
+    }
+
+    private static boolean isOptionalString(JsonElement element) {
+        return element == null || element.isJsonNull()
+                || element.isJsonPrimitive() && element.getAsJsonPrimitive().isString();
     }
 
     static void requireValidStandards(String pluginName, JsonObject ruleObject) {

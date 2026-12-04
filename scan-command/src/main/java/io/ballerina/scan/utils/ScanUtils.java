@@ -139,6 +139,7 @@ import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_CWE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_DETAILS;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_FINGERPRINT;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_HELP_URI;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_HINT;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_KIND;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_MESSAGE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_NAME;
@@ -365,6 +366,12 @@ public final class ScanUtils {
                     issueAsJson.getAsJsonObject("location").addProperty("snippet", snippetText);
                 }
             }
+            if (issue.message() != null) {
+                issueAsJson.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issue.message());
+            }
+            if (issue.hint() != null) {
+                issueAsJson.addProperty(SCAN_REPORT_ISSUE_HINT, issue.hint());
+            }
             addPartialFingerprints(issueAsJson, issue);
             SuppressedIssue suppressedIssue = suppressions.get(issue);
             if (suppressedIssue != null) {
@@ -502,8 +509,13 @@ public final class ScanUtils {
             result.addProperty("level", resolveSarifLevel(rule));
 
             JsonObject message = new JsonObject();
-            message.addProperty("text", rule.details() != null ? rule.details() : rule.name());
+            message.addProperty("text", issueImpl.message());
             result.add("message", message);
+            if (issueImpl.hint() != null) {
+                JsonObject resultProperties = new JsonObject();
+                resultProperties.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
+                result.add("properties", resultProperties);
+            }
 
             // Create locations array
             JsonArray locations = new JsonArray();
@@ -580,6 +592,12 @@ public final class ScanUtils {
             JsonObject fullDescription = new JsonObject();
             fullDescription.addProperty("text", rule.details());
             obj.add("fullDescription", fullDescription);
+        }
+
+        if (rule.hint() != null) {
+            JsonObject help = new JsonObject();
+            help.addProperty("text", rule.hint());
+            obj.add("help", help);
         }
 
         JsonObject defaultConfiguration = new JsonObject();
@@ -957,7 +975,10 @@ public final class ScanUtils {
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, rule.kind().toString());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, effectiveSeverity(rule).name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_TYPE, issueImpl.source().toString());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, rule.description());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issueImpl.message());
+        if (issueImpl.hint() != null) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
+        }
         // details() falls back to description(), so only emit it when it's actually distinct.
         if (rule.details() != null && !rule.details().equals(rule.description())) {
             scanReportIssue.addProperty(SCAN_REPORT_ISSUE_DETAILS, rule.details());

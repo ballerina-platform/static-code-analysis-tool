@@ -20,6 +20,7 @@
     "source": "BUILT_IN",
     "fileName": "bal_project_with_exclude_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
+    "message": "rule 1",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "1e2362cbd33112c55ff953aa474c3c6e:1"
     }
@@ -45,6 +46,7 @@
     "source": "EXTERNAL",
     "fileName": "bal_project_with_exclude_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
+    "message": "rule 1",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "5716c565716469fbd163c72f5356b68a:1"
     }
@@ -70,6 +72,7 @@
     "source": "BUILT_IN",
     "fileName": "bal_project_with_exclude_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
+    "message": "rule 1",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "b6f6e2b13ee2a692b7b95aae1af52698:1"
     }

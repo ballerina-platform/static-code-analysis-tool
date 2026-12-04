@@ -21,6 +21,7 @@ package io.ballerina.scan.internal;
 import io.ballerina.projects.Document;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Reporter;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.Source;
@@ -64,21 +65,48 @@ public class ReporterImpl implements Reporter {
         issues.add(createIssue(reportedDocument, location, rule));
     }
 
+    @Override
+    public void reportIssue(Document reportedDocument, Location location, int ruleId, IssueDetails details) {
+        issues.add(createIssue(reportedDocument, location, ruleId, details));
+    }
+
+    @Override
+    public void reportIssue(Document reportedDocument, Location location, Rule rule, IssueDetails details) {
+        issues.add(createIssue(reportedDocument, location, rule, details));
+    }
+
     /**
      * Creates the issue for a report without recording it, failing on a numeric rule ID the analyzer does not have.
      */
     protected Issue createIssue(Document reportedDocument, Location location, int ruleId) {
+        return createIssue(reportedDocument, location, ruleId, null);
+    }
+
+    /**
+     * Creates the issue for a report with its own message and hint, without recording it, failing on a numeric rule
+     * ID the analyzer does not have.
+     */
+    protected Issue createIssue(Document reportedDocument, Location location, int ruleId, IssueDetails details) {
         Rule rule = rules.get(ruleId);
         if (rule == null) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.RULE_NOT_FOUND, ruleId));
         }
-        return createIssue(reportedDocument, location, rule);
+        return createIssue(reportedDocument, location, rule, details);
     }
 
     /**
      * Creates the issue for a report without recording it, failing on a rule that cannot be written to the reports.
      */
     protected Issue createIssue(Document reportedDocument, Location location, Rule reportedRule) {
+        return createIssue(reportedDocument, location, reportedRule, null);
+    }
+
+    /**
+     * Creates the issue for a report with its own message and hint, without recording it, failing on a rule that
+     * cannot be written to the reports.
+     */
+    protected Issue createIssue(Document reportedDocument, Location location, Rule reportedRule,
+                                IssueDetails details) {
         Rule rule = RuleImpl.of(reportedRule);
         String fullyQualifiedRuleId = rule.id();
         String[] parts = fullyQualifiedRuleId.split(":");
@@ -97,7 +125,7 @@ public class ReporterImpl implements Reporter {
             }
         }
         return new IssueImpl(location, rule, source, reportFileName(reportedDocument),
-                reportFilePath(reportedDocument), reportedDocument.textDocument());
+                reportFilePath(reportedDocument), reportedDocument.textDocument(), details);
     }
 
     // The path of a document as recorded in the issues reported for it
