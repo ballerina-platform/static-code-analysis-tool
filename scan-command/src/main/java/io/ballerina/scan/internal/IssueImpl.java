@@ -19,6 +19,7 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.Source;
 import io.ballerina.tools.diagnostics.Location;
@@ -41,6 +42,9 @@ public class IssueImpl implements Issue {
     private final Source source;
     private final String fileName;
     private final String filePath;
+    // Transient, so that the JSON report writes the message and hint of the issue with their fallbacks
+    private final transient String message;
+    private final transient String hint;
     // Transient, so that the JSON report writes it in its own form instead of serializing it
     private transient Finding finding;
 
@@ -49,6 +53,15 @@ public class IssueImpl implements Issue {
               Source source,
               String fileName,
               String filePath) {
+        this(location, rule, source, fileName, filePath, null);
+    }
+
+    IssueImpl(Location location,
+              Rule rule,
+              Source source,
+              String fileName,
+              String filePath,
+              IssueDetails details) {
         LineRange lineRange = location.lineRange();
         TextRange textRange = location.textRange();
         this.location = new BLangDiagnosticLocation(lineRange.fileName(), lineRange.startLine().line(),
@@ -58,6 +71,8 @@ public class IssueImpl implements Issue {
         this.source = source;
         this.fileName = fileName;
         this.filePath = filePath;
+        this.message = details == null ? null : details.message();
+        this.hint = details == null ? null : details.hint();
     }
 
     @Override
@@ -73,6 +88,16 @@ public class IssueImpl implements Issue {
     @Override
     public Source source() {
         return source;
+    }
+
+    @Override
+    public String message() {
+        return message != null ? message : rule.description();
+    }
+
+    @Override
+    public String hint() {
+        return hint != null ? hint : rule.hint();
     }
 
     public String filePath() {

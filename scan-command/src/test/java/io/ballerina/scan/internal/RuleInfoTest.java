@@ -108,6 +108,7 @@ public class RuleInfoTest {
             Assert.assertEquals(string(rule, "description"), coreRule.description(), key);
             Assert.assertEquals(string(rule, "fullDescription"), coreRule.details(), key);
             Assert.assertEquals(string(rule, "helpUri"), coreRule.helpUri(), key);
+            Assert.assertEquals(string(rule, "hint"), coreRule.hint(), key);
             Assert.assertEquals(strings(rule.getAsJsonArray("tags")), coreRule.tags(), key);
             JsonObject standards = rule.getAsJsonObject("standards");
             Standards coreStandards = coreRule.standards();

@@ -34,6 +34,7 @@
           }
         ]
       },
+      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
