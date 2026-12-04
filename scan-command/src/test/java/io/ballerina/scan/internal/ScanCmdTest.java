@@ -353,7 +353,8 @@ public class ScanCmdTest extends BaseTest {
         assertTextRange(externalIssue);
     }
 
-    @Test(description = "test html analysis report omits rule metadata fields the rule does not define")
+    @Test(description = "test html analysis report omits the rule metadata fields the rule does not define, "
+            + "and gives a rule without a severity the one of its kind")
     void testScanReportWithMinimalRuleMetadata() throws IOException {
         Rule coreRule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG);
         Rule externalRule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG, "exampleOrg",
@@ -368,15 +369,17 @@ public class ScanCmdTest extends BaseTest {
         List<String> expectedIssueTypes = List.of("BUILT_IN", "EXTERNAL");
         for (int i = 0; i < reportIssues.size(); i++) {
             JsonObject issue = reportIssues.get(i).getAsJsonObject();
-            // No severity, help URI, tags or standards, and details/name fall back to the description, so
-            // only the always-present fields may appear.
+            // No help URI, tags or standards, and details/name fall back to the description, so only the
+            // always-present fields may appear.
             Assert.assertEquals(issue.keySet(),
-                    Set.of("ruleID", "name", "ruleKind", "issueType", "message", "textRange"));
+                    Set.of("ruleID", "name", "ruleKind", "severity", "issueType", "message", "textRange"));
             Assert.assertEquals(issue.get("ruleID").getAsString(), expectedRuleIds.get(i));
             Assert.assertEquals(issue.get("issueType").getAsString(), expectedIssueTypes.get(i));
             Assert.assertEquals(issue.get("name").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("message").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("ruleKind").getAsString(), "BUG");
+            // A rule without a severity is shown with the one the gate counts its kind as
+            Assert.assertEquals(issue.get("severity").getAsString(), "HIGH");
             assertTextRange(issue);
         }
     }
