@@ -11,54 +11,59 @@ DESCRIPTION
         files of a package is not allowed.
 
         The issues printed to standard output are JSON, or SARIF with the
-        deprecated --format=sarif. --report saves scan_results.json,
-        scan_results.sarif or index.html, the HTML report, in
-        <target-dir>/report, and can be given more than once or as a
-        comma-separated list. --target-dir defaults to the target directory of
-        the package, or the current directory for a single source file, and a
+        deprecated --format=sarif, which also saves SARIF instead of JSON.
+        --report saves scan_results.json, scan_results.sarif or index.html, the
+        HTML report, in <target-dir>/report, can be given more than once or as a
+        comma-separated list, and replaces the deprecated --format and
+        --scan-report. --target-dir defaults to the target directory of the
+        package, or the current directory for a single source file, and a
         relative path is resolved against the current directory.
 
-        --include-rules and --exclude-rules add to 'include' and 'exclude' in
-        the [rule] table of Scan.toml, and cannot be used when Scan.toml sets
-        the other one. --list-rules lists all available rules, with their kind,
-        severity and name; a rule that declares no severity is listed with that
-        of its kind, such as 'HIGH (kind)'.
+        --include-rules and --exclude-rules cannot be used together. They add to
+        'include' and 'exclude' in the [rule] table of Scan.toml, and cannot be
+        used when Scan.toml sets the other one. --list-rules lists the core
+        rules, the rules of the dependencies and, for a package, of the
+        analyzers in Scan.toml, with their kind, severity and name; a rule that
+        declares no severity is listed with that of its kind, such as
+        'HIGH (kind)'.
 
         --exclude-tests leaves the test sources of the package out of the scan,
         so that their issues and @scan:Suppress annotations are not reported.
         Written alone, it means true, and it overrides 'excludeTests' in the
-        [analysis] table of Scan.toml either way. A separate true or false after
-        the option is read as its value, so a target directory with that name
-        must be written as ./true or ./false.
+        [analysis] table of Scan.toml either way; without either, test sources
+        are scanned. Not supported for a single source file. A separate true or
+        false after the option is read as its value, so a target directory with
+        that name must be written as ./true or ./false.
 
         --platforms reports the results to platforms declared in the
-        [[platform]] table of Scan.toml, after they are printed and saved; the
-        scan fails if any platform fails. Not supported for a single source
-        file.
+        [[platform]] table of Scan.toml, after they are printed and saved; no
+        platform is reported to unless it is named, and the scan fails if any
+        platform fails. Not supported for a single source file.
 
         The quality gate fails the scan when the number of issues at or above
         --fail-on-severity (BLOCKER, HIGH, MEDIUM, LOW, INFO or NONE, in any
-        case; INFO when only a count is given) reaches --fail-on-count. NONE
-        turns the gate off. Each gate option replaces only its own setting in
-        the [gate] table of Scan.toml. The gate counts the issues left after
-        rule selection and suppressions, is checked last, after the platforms,
-        and only changes the exit code; reports always hold every issue. By
-        default no gate is set.
+        case) reaches --fail-on-count, a whole number of 1 or more. NONE turns
+        the gate off. When neither the option nor Scan.toml sets them, the
+        severity is INFO and the count is 1. Each gate option replaces only its
+        own setting in the [gate] table of Scan.toml. The gate counts the issues
+        left after rule selection and suppressions, is checked last, after the
+        platforms, and only changes the exit code; reports always hold every
+        issue. By default no gate is set.
 
 OPTIONS
-        --exclude-rules=<rules>         Skip these rules, comma-separated
-        --exclude-tests[=<true|false>]  Leave test sources out (default: false)
-        --fail-on-count=<n>             Fail on n gated issues (default: 1)
-        --fail-on-severity=<severity>   Fail on issues at or above it
-        -h, --help                      Print this help
-        --ignore-suppressions           Report suppressed issues too
-        --include-rules=<rules>         Run only these rules, comma-separated
-        --list-rules                    List the available rules
-        --platforms=<names>             Report to these Scan.toml platforms
-        --report=<json|sarif|html>      Reports to save (default: json)
-        --require-suppression-reason    Fail on suppressions without a reason
-        --require-suppression-rule-id   Fail on suppressions without a rule
-        --target-dir=<path>             Report directory (default: target)
+        --exclude-rules=<rules>           Skip these rules, comma-separated
+        --exclude-tests[=<true|false>]    Leave the test sources out
+        --fail-on-count=<n>               Fail on n or more gated issues
+        --fail-on-severity=<severity>     Fail on issues at or above it
+        -h, --help                        Print this help
+        --ignore-suppressions             Report suppressed issues too
+        --include-rules=<rules>           Run only these rules, comma-separated
+        --list-rules                      List the available rules
+        --platforms=<names>               Report to these Scan.toml platforms
+        --report=<json|sarif|html>[,...]  Reports to save (default: json)
+        --require-suppression-reason      Fail on suppressions without a reason
+        --require-suppression-rule-id     Fail on suppressions without a rule
+        --target-dir=<path>               Directory to save the report folder in
 
 EXAMPLES
         # Scan the current package and save the JSON results.
