@@ -79,6 +79,8 @@ public class IssueDetailsTest extends BaseTest {
         Assert.assertEquals(same, DETAILS);
         Assert.assertEquals(same.hashCode(), DETAILS.hashCode());
         Assert.assertNotEquals(IssueDetails.builder().message(DETAILS.message()).build(), DETAILS);
+        Assert.assertNotEquals(IssueDetails.builder().message("Another message").hint(DETAILS.hint()).build(), DETAILS);
+        Assert.assertNotEquals(IssueDetails.builder().message(DETAILS.message()).hint("Another hint").build(), DETAILS);
         Assert.assertNotEquals(DETAILS, "not details");
         Assert.assertEquals(DETAILS.toString(), "IssueDetails[message=Variable 'password' holds a hard-coded "
                 + "secret, hint=Make 'password' a configurable variable]");
