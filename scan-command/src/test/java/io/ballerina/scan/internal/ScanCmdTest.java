@@ -207,9 +207,23 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
                     + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
             Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            String manifest = packageRoot.resolve("Ballerina.toml").toString();
+            scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(manifest);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package, workspace or source file: " + manifest);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
         } finally {
             ProjectUtils.deleteDirectory(packageRoot);
         }
+    }
+
+    @Test(description = "test a path that cannot be resolved to a real path is compared in its normalized form")
+    void testRealPathOfMissingPath() {
+        Path missing = Path.of("missing-dir", "..", "missing.bal");
+        Assert.assertEquals(ScanCmd.realPath(missing), missing.toAbsolutePath().normalize());
     }
 
     @Test(description = "test a bala is not a scan target")

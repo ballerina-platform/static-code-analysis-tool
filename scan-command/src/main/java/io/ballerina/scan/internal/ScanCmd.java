@@ -1797,16 +1797,15 @@ public class ScanCmd implements BLauncherCmd {
                 || packageRoots.stream().anyMatch(root -> target.equals(realPath(root)))) {
             return;
         }
-        if (Files.isRegularFile(target) && target.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT)) {
-            Optional<Path> packageRoot = packageRoots.stream()
-                    .filter(root -> target.startsWith(realPath(root)))
-                    .max(Comparator.comparingInt(Path::getNameCount));
-            if (packageRoot.isPresent()) {
-                throw ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.FILE_IN_PACKAGE, projectPath,
-                        packageRoot.get().toAbsolutePath().normalize()), List.of());
-            }
+        if (!Files.isRegularFile(target) || !target.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT)) {
+            throw invalidTarget();
         }
-        throw invalidTarget();
+        throw packageRoots.stream()
+                .filter(root -> target.startsWith(realPath(root)))
+                .max(Comparator.comparingInt(Path::getNameCount))
+                .map(root -> ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.FILE_IN_PACKAGE,
+                        projectPath, root.toAbsolutePath().normalize()), List.of()))
+                .orElse(invalidTarget());
     }
 
     private ScanFailure invalidTarget() {
@@ -1815,7 +1814,7 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     // The loader may report a root through a link, so paths are compared as real paths
-    private static Path realPath(Path path) {
+    static Path realPath(Path path) {
         try {
             return path.toRealPath();
         } catch (IOException ex) {
