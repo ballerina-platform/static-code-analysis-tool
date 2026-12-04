@@ -51,6 +51,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -378,10 +379,27 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertEquals(issue.get("name").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("message").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("ruleKind").getAsString(), "BUG");
-            // A rule without a severity is shown with the one the gate counts its kind as
             Assert.assertEquals(issue.get("severity").getAsString(), "HIGH");
             assertTextRange(issue);
         }
+    }
+
+    @Test(description = "test html analysis report gives each rule kind its severity and keeps a declared one")
+    void testScanReportSeverityOfRuleKinds() throws IOException {
+        Rule vulnerability = RuleFactory.createRule(1, "rule 1", RuleKind.VULNERABILITY, "exampleOrg", "exampleName");
+        Rule codeSmell = RuleFactory.createRule(2, "rule 2", RuleKind.CODE_SMELL, "exampleOrg", "exampleName");
+        Rule declared = RuleFactory.createCoreRule(RuleImpl.builder().numericId(3).description("rule 3")
+                .ruleKind(RuleKind.BUG).severity(Severity.INFO));
+
+        JsonArray reportIssues = generateSingleFileReportIssues(List.of(
+                new IssueImpl(REPORT_ISSUE_LOCATION, vulnerability, Source.EXTERNAL, "main.bal", mainBalPath()),
+                new IssueImpl(REPORT_ISSUE_LOCATION, codeSmell, Source.EXTERNAL, "main.bal", mainBalPath()),
+                new IssueImpl(REPORT_ISSUE_LOCATION, declared, Source.BUILT_IN, "main.bal", mainBalPath())));
+        Map<String, String> severities = new HashMap<>();
+        reportIssues.forEach(issue -> severities.put(issue.getAsJsonObject().get("ruleID").getAsString(),
+                issue.getAsJsonObject().get("severity").getAsString()));
+        Assert.assertEquals(severities, Map.of("exampleOrg/exampleName:1", "MEDIUM", "exampleOrg/exampleName:2",
+                "LOW", "ballerina:3", "INFO"));
     }
 
     @Test(description = "test html analysis report leaves out details that just repeat the description")
