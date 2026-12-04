@@ -43,12 +43,12 @@ DESCRIPTION
         The quality gate fails the scan when the number of issues at or above
         --fail-on-severity (BLOCKER, HIGH, MEDIUM, LOW, INFO or NONE, in any
         case) reaches --fail-on-count, a whole number of 1 or more. NONE turns
-        the gate off. When neither the option nor Scan.toml sets them, the
-        severity is INFO and the count is 1. Each gate option replaces only its
-        own setting in the [gate] table of Scan.toml. The gate counts the issues
-        left after rule selection and suppressions, is checked last, after the
-        platforms, and only changes the exit code; reports always hold every
-        issue. By default no gate is set.
+        the gate off. When only one of them is set, on the command line or in
+        Scan.toml, the severity defaults to INFO and the count to 1. Each gate
+        option replaces only its own setting in the [gate] table of Scan.toml.
+        The gate counts the issues left after rule selection and suppressions,
+        is checked last, after the platforms, and only changes the exit code;
+        reports always hold every issue. By default no gate is set.
 
 OPTIONS
         --exclude-rules=<rules>           Skip these rules, comma-separated
