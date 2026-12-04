@@ -98,8 +98,7 @@ public class ScanCmdTest extends BaseTest {
 
         StringBuilder usageResult = new StringBuilder();
         scanCmd.printUsage(usageResult);
-        expected = "Tool providing static code analysis support for Ballerina";
-        Assert.assertEquals(usageResult.toString(), expected);
+        Assert.assertEquals(usageResult.toString(), ScanToolConstants.SCAN_DESCRIPTION);
 
         StringBuilder longDescription = new StringBuilder();
         scanCmd.printLongDesc(longDescription);
@@ -116,6 +115,56 @@ public class ScanCmdTest extends BaseTest {
         scanCmd.execute();
         String expected = getExpectedOutput("tool-help.txt");
         Assert.assertEquals(readOutput(true).trim(), expected);
+    }
+
+    @Test(description = "test the help keeps the man-page sections, uses one description everywhere, lists every "
+            + "visible option once in alphabetical order and fits in 80 columns")
+    void testHelpLayout() {
+        StringBuilder help = new StringBuilder();
+        new ScanCmd(printStream).printLongDesc(help);
+        List<String> lines = help.toString().lines().toList();
+        Assert.assertEquals(lines.stream().filter(line -> !line.isEmpty() && !line.startsWith(" ")).toList(),
+                List.of("NAME", "SYNOPSIS", "DESCRIPTION", "OPTIONS", "EXAMPLES"));
+        lines.forEach(line -> Assert.assertTrue(line.length() <= 80, "Line longer than 80 columns: " + line));
+
+        String description = ScanToolConstants.SCAN_DESCRIPTION;
+        Assert.assertEquals(lines.get(lines.indexOf("NAME") + 1).trim(), "ballerina-scan - " + description);
+        Assert.assertEquals(ScanCmd.class.getAnnotation(CommandLine.Command.class).description(),
+                new String[]{description});
+
+        List<String> optionLines = lines.subList(lines.indexOf("OPTIONS") + 1, lines.indexOf("EXAMPLES") - 1);
+        List<String> longNames = optionLines.stream()
+                .map(line -> line.trim().split(" {2,}")[0])
+                .map(names -> names.substring(names.lastIndexOf("--")).split("[=\\[]")[0])
+                .toList();
+        Assert.assertEquals(longNames, longNames.stream().sorted().toList());
+        List<String> visibleOptions = new CommandLine(new ScanCmd(printStream)).getCommandSpec().options().stream()
+                .filter(option -> !option.hidden())
+                .map(CommandLine.Model.OptionSpec::longestName)
+                .sorted()
+                .toList();
+        List<String> listed = longNames.stream().filter(name -> !name.equals("--help")).toList();
+        Assert.assertEquals(listed, visibleOptions);
+        Assert.assertTrue(optionLines.stream().anyMatch(line -> line.trim().startsWith("-h, --help ")),
+                String.join("\n", optionLines));
+
+        List<String> exampleLines = lines.subList(lines.indexOf("EXAMPLES") + 1, lines.size()).stream()
+                .filter(line -> !line.isEmpty())
+                .toList();
+        for (int i = 0; i < exampleLines.size(); i += 2) {
+            Assert.assertTrue(exampleLines.get(i).trim().startsWith("# "), exampleLines.get(i));
+            Assert.assertTrue(exampleLines.get(i + 1).trim().startsWith("$ bal scan"), exampleLines.get(i + 1));
+        }
+    }
+
+    @Test(description = "test '?' is no longer an alias of --help but a path, as it does not start with a dash")
+    void testQuestionMarkIsNotHelp() throws IOException {
+        ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+        new CommandLine(scanCmd).parseArgs("?");
+        scanCmd.execute();
+        Assert.assertEquals(readOutput(true).trim(),
+                "bal scan: error: not a Ballerina package or source file: ?");
+        Assert.assertEquals(scanCmd.exitCode(), 3);
     }
 
     @Test(description = "test scan command with Ballerina project")
