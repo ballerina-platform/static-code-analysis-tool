@@ -194,6 +194,54 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a package or a source file that cannot be read fails to load, and a file in such a "
+            + "package is still a file inside the package")
+    void testScanCommandUnreadablePackageSource() throws IOException {
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            throw new SkipException("File permissions are POSIX only");
+        }
+        Path packageRoot = Files.createTempDirectory("scan-target-unreadable");
+        Path unreadable = packageRoot.resolve("hidden.bal");
+        Files.writeString(packageRoot.resolve("Ballerina.toml"),
+                "[package]\norg = \"scan\"\nname = \"unreadable\"\nversion = \"0.1.0\"\n");
+        Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+        Files.writeString(unreadable, "function hidden() {}\n");
+        try {
+            Files.setPosixFilePermissions(unreadable, Set.of());
+            if (Files.isReadable(unreadable)) {
+                throw new SkipException("The user can read any file");
+            }
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(packageRoot.toString());
+            scanCmd.execute();
+            String output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + packageRoot),
+                    output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+
+            String file = packageRoot.resolve("main.bal").toString();
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(file);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
+                    + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            Files.delete(packageRoot.resolve("Ballerina.toml"));
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(unreadable.toString());
+            scanCmd.execute();
+            output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + unreadable),
+                    output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+        } finally {
+            Files.setPosixFilePermissions(unreadable, Set.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE));
+            ProjectUtils.deleteDirectory(packageRoot);
+        }
+    }
+
     @Test(description = "test a bala and a source file in it are not scan targets")
     void testScanCommandBalaArguments() throws IOException {
         Path balaRepository = Path.of(Objects.requireNonNull(System.getProperty("ballerina.home"),
@@ -228,13 +276,15 @@ public class ScanCmdTest extends BaseTest {
                 Files.writeString(packageRoot.resolve("Ballerina.toml"),
                         "[package]\norg = \"scan\"\nname = \"nested\"\nversion = \"0.1.0\"\n");
                 Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+                // The scan target defaults to the current directory
+                System.setProperty("user.dir", packageRoot.toString());
                 ScanCmd scanCmd = new ScanCmd(printStream);
-                new CommandLine(scanCmd).parseArgs(packageRoot.toString());
                 Assert.assertEquals(scanCmd.getProject().sourceRoot(), packageRoot.toAbsolutePath().normalize());
                 Files.delete(packageRoot.resolve("Ballerina.toml"));
                 Files.delete(packageRoot.resolve("main.bal"));
             }
         } finally {
+            System.setProperty("user.dir", userDir);
             ProjectUtils.deleteDirectory(root);
         }
     }
