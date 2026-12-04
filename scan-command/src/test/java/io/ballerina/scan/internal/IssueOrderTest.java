@@ -184,6 +184,14 @@ public class IssueOrderTest extends BaseTest {
         Assert.assertEquals(ScanUtils.inReportOrder(List.of(mainIssue, otherIssue)), List.of(mainIssue, otherIssue));
     }
 
+    @Test(description = "test rules with the same provider and number are ordered by their full ID")
+    void testRulesOrderedByFullId() {
+        BLangDiagnosticLocation location = new BLangDiagnosticLocation("a.bal", 0, 0, 0, 1, 0, 1);
+        Issue first = new OtherIssue(location, new OtherRule("myorg/tool:S1"));
+        Issue second = new OtherIssue(location, new OtherRule("myorg/tool:S2"));
+        Assert.assertEquals(ScanUtils.inReportOrder(List.of(second, first)), List.of(first, second));
+    }
+
     private JsonObject scanReportData(List<Issue> issues) throws IOException {
         Path report = ScanUtils.generateScanReport(issues, project, reportDir.toString(), suppressions);
         return ScanReportTestUtils.readScanReportData(report);
@@ -207,6 +215,23 @@ public class IssueOrderTest extends BaseTest {
         @Override
         public Source source() {
             return Source.EXTERNAL;
+        }
+    }
+
+    private record OtherRule(String id) implements Rule {
+        @Override
+        public int numericId() {
+            return 0;
+        }
+
+        @Override
+        public String description() {
+            return id;
+        }
+
+        @Override
+        public RuleKind kind() {
+            return RuleKind.CODE_SMELL;
         }
     }
 }
