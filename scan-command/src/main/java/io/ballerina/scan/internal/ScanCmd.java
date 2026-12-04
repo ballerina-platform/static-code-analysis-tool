@@ -22,7 +22,6 @@ import io.ballerina.cli.BLauncherCmd;
 import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
-import io.ballerina.projects.ProjectException;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.ProjectLoadResult;
 import io.ballerina.projects.directory.BuildProject;
@@ -1753,59 +1752,74 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Loads the package, workspace or file to scan, failing as an invalid target when the path is not one, and as a
-     * runtime error when it cannot be loaded. The kind of target is decided by the project loader, so that the scan
-     * accepts the same paths as {@code bal build}.
+     * Loads the package, workspace or file to scan. The project loader decides what the target is; only a directory
+     * with a Ballerina.toml or a source file is loaded, so that other paths are rejected without loading anything.
      */
     private Project loadProject() {
+        Path target = realPath(projectPath);
+        boolean sourceFile = Files.isRegularFile(target)
+                && target.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
+        if (!sourceFile && !Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
+            throw invalidTarget();
+        }
         ProjectLoadResult loadResult;
         try {
             // The scan never updates Dependencies.toml, so it uses the locked versions instead of looking for
             // newer ones in Central after every source change.
             BuildOptions buildOptions = BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).build();
             loadResult = ProjectLoader.load(projectPath, buildOptions);
-        } catch (ProjectException ex) {
-            throw invalidTarget();
         } catch (RuntimeException ex) {
+            Optional<Path> packageRoot = sourceFile ? enclosingPackageRoot(target, List.of()) : Optional.empty();
+            if (packageRoot.isPresent()) {
+                throw fileInPackage(packageRoot.get());
+            }
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
                     List.of("error: " + ScanFailure.describe(ex)));
         }
         Project project = loadResult.project();
-        requireScanTarget(project);
+        if (sourceFile && project.kind() != ProjectKind.SINGLE_FILE_PROJECT) {
+            throw enclosingPackageRoot(target, packageRoots(project)).map(this::fileInPackage)
+                    .orElse(invalidTarget());
+        }
         if (loadResult.diagnostics().hasErrors()) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
                     loadResult.diagnostics().errors().stream().map(ScanCmd::formatDiagnostic).toList());
         }
+        if (!sourceFile && !target.equals(realPath(project.sourceRoot()))
+                && packageRoots(project).stream().noneMatch(root -> target.equals(realPath(root)))) {
+            throw invalidTarget();
+        }
         return project;
     }
 
-    /**
-     * Accepts a source file, the root of a package, and the root of a workspace or of one of its packages, which
-     * the loader loads as the whole workspace. Any other path the loader accepts, such as a file or module inside a
-     * package or a bala, is rejected as an invalid target.
-     */
-    private void requireScanTarget(Project project) {
-        List<Path> packageRoots = switch (project.kind()) {
-            case SINGLE_FILE_PROJECT -> List.of();
+    // The loader loads the root of a workspace package as its workspace
+    private static List<Path> packageRoots(Project project) {
+        return switch (project.kind()) {
             case BUILD_PROJECT -> List.of(project.sourceRoot());
             case WORKSPACE_PROJECT -> ((WorkspaceProject) project).projects().stream()
                     .map(Project::sourceRoot).toList();
-            default -> throw invalidTarget();
+            default -> List.of();
         };
-        Path target = realPath(projectPath);
-        if (project.kind() == ProjectKind.SINGLE_FILE_PROJECT || target.equals(realPath(project.sourceRoot()))
-                || packageRoots.stream().anyMatch(root -> target.equals(realPath(root)))) {
-            return;
+    }
+
+    // A package that failed to load is not among the loaded roots, so its root is found from the path
+    private Optional<Path> enclosingPackageRoot(Path file, List<Path> loadedRoots) {
+        Optional<Path> loadedRoot = loadedRoots.stream()
+                .filter(root -> file.startsWith(realPath(root)))
+                .max(Comparator.comparingInt(Path::getNameCount));
+        if (loadedRoot.isPresent()) {
+            return loadedRoot;
         }
-        if (!Files.isRegularFile(target) || !target.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT)) {
-            throw invalidTarget();
+        try {
+            return Optional.of(ProjectPaths.packageRoot(projectPath.toAbsolutePath().normalize()));
+        } catch (RuntimeException ex) {
+            return Optional.empty();
         }
-        throw packageRoots.stream()
-                .filter(root -> target.startsWith(realPath(root)))
-                .max(Comparator.comparingInt(Path::getNameCount))
-                .map(root -> ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.FILE_IN_PACKAGE,
-                        projectPath, root.toAbsolutePath().normalize()), List.of()))
-                .orElse(invalidTarget());
+    }
+
+    private ScanFailure fileInPackage(Path packageRoot) {
+        return ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.FILE_IN_PACKAGE, projectPath,
+                packageRoot.toAbsolutePath().normalize()), List.of());
     }
 
     private ScanFailure invalidTarget() {

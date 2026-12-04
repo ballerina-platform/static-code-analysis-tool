@@ -54,6 +54,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
 import static io.ballerina.scan.TestConstants.LINUX_LINE_SEPARATOR;
@@ -228,9 +229,10 @@ public class ScanCmdTest extends BaseTest {
 
     @Test(description = "test a bala is not a scan target")
     void testScanCommandBalaArgument() throws IOException {
-        Path bala = Path.of(System.getProperty("ballerina.home"), "repo", "bala", "ballerina", "lang.regexp",
-                "0.0.0", "any");
-        Assert.assertTrue(Files.isDirectory(bala), bala.toString());
+        Path bala;
+        try (Stream<Path> paths = Files.walk(Path.of(System.getProperty("ballerina.home"), "repo", "bala"), 4)) {
+            bala = paths.filter(path -> Files.isRegularFile(path.resolve("bala.json"))).findFirst().orElseThrow();
+        }
         ScanCmd scanCmd = new ScanCmd(printStream, printStream);
         new CommandLine(scanCmd).parseArgs(bala.toString());
         scanCmd.execute();
@@ -242,14 +244,66 @@ public class ScanCmdTest extends BaseTest {
     @Test(description = "test the root of a workspace package is scanned as the workspace, as the loader loads it")
     void testScanCommandWorkspacePackageArgument() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-project");
+        Path report = workspacePath.resolve("target").resolve("report");
+        ProjectUtils.deleteDirectory(report);
         Path packageRoot = workspacePath.resolve("bal-project-with-analyzer-configurations");
         ScanCmd scanCmd = new ScanCmd(printStream);
         new CommandLine(scanCmd).parseArgs("--include-rules=ballerina:1", packageRoot.toString());
         scanCmd.execute();
         String output = readOutput(true);
         Assert.assertEquals(scanCmd.exitCode(), 0, output);
-        Assert.assertTrue(Files.exists(workspacePath.resolve("target").resolve("report")
-                .resolve("scan_results.json")), output);
+        Assert.assertTrue(Files.exists(report.resolve("scan_results.json")), output);
+    }
+
+    @Test(description = "test a workspace package that does not load reports its errors, and a file in it is "
+            + "still a file inside a package")
+    void testScanCommandBrokenWorkspacePackageArguments() throws IOException {
+        Path workspace = Files.createTempDirectory("scan-target-workspace");
+        Path broken = workspace.resolve("broken");
+        Files.createDirectories(broken);
+        Files.writeString(workspace.resolve("Ballerina.toml"), "[workspace]\npackages = [\"broken\"]\n");
+        Files.writeString(broken.resolve("Ballerina.toml"), "[package\norg = \"scan\"\n");
+        Files.writeString(broken.resolve("main.bal"), "public function main() {}\n");
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(broken.toString());
+            scanCmd.execute();
+            String output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + broken), output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+
+            String file = broken.resolve("main.bal").toString();
+            scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(file);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
+                    + file + "; scan the package at " + broken.toAbsolutePath().normalize());
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        } finally {
+            ProjectUtils.deleteDirectory(workspace);
+        }
+    }
+
+    @Test(description = "test a source file the loader cannot load outside any package fails to load")
+    void testScanCommandUnloadableSourceFile() throws IOException {
+        Path workspace = Files.createTempDirectory("scan-target-loose");
+        Path member = workspace.resolve("member");
+        Files.createDirectories(member);
+        Files.writeString(workspace.resolve("Ballerina.toml"), "[workspace]\npackages = [\"member\"]\n");
+        Files.writeString(member.resolve("Ballerina.toml"),
+                "[package]\norg = \"scan\"\nname = \"member\"\nversion = \"0.1.0\"\n");
+        Path file = workspace.resolve("loose.bal");
+        Files.writeString(file, "public function main() {}\n");
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(file.toString());
+            scanCmd.execute();
+            String output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + file), output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+        } finally {
+            ProjectUtils.deleteDirectory(workspace);
+        }
     }
 
     @Test(description = "test scan command with single file project with single file as argument")
