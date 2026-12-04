@@ -21,6 +21,7 @@ package io.ballerina.scan.internal;
 import io.ballerina.cli.BLauncherCmd;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
+import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectConstants;
 import io.ballerina.projects.util.ProjectPaths;
@@ -75,6 +76,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -1124,42 +1126,57 @@ public class ScanCmd implements BLauncherCmd {
      * Loads the project to scan.
      *
      * @return the project
-     * @throws RuntimeException if the path is not a valid Ballerina project, which exits as an invalid target
+     * @throws RuntimeException if the path is not a package or source file, which exits as an invalid target, or if
+     *                          it cannot be loaded, which exits as a runtime error
      */
     protected Project getProject() {
         return loadTarget();
     }
 
     /**
-     * Loads the package or source file to scan. The project loader decides what the target is; only a directory
-     * with a Ballerina.toml or a source file is loaded, so that other paths are rejected without loading anything.
+     * Loads the package or source file to scan. A directory with a Ballerina.toml is loaded as that package; the
+     * project loader decides whether a source file stands alone, and any other path is rejected without loading.
      */
     private Project loadTarget() {
-        Path target = realPath(projectPath);
         boolean sourceFile = Files.isRegularFile(projectPath)
                 && projectPath.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
-        if (!sourceFile && !Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
-            throw invalidTarget();
+        // A relative path such as '.' has no parent to find the package root from
+        Path target = projectPath.toAbsolutePath().normalize();
+        if (!sourceFile) {
+            if (!Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
+                throw invalidTarget();
+            }
+            // The loader would load an enclosing package for a package inside a modules or generated directory
+            return loadProject(() -> BuildProject.load(target));
         }
         Project project;
         try {
-            // A relative path such as '.' has no parent to find the package root from
-            project = ProjectLoader.loadProject(projectPath.toAbsolutePath().normalize());
+            project = ProjectLoader.loadProject(target);
         } catch (RuntimeException ex) {
-            Optional<Path> packageRoot = sourceFile ? enclosingPackageRoot() : Optional.empty();
+            Optional<Path> packageRoot = enclosingPackageRoot();
             if (packageRoot.isPresent()) {
                 throw fileInPackage(packageRoot.get());
             }
-            throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
-                    List.of("error: " + ScanFailure.describe(ex)));
+            throw loadFailure(ex);
         }
-        if (sourceFile && project.kind() != ProjectKind.SINGLE_FILE_PROJECT) {
-            throw fileInPackage(project.sourceRoot());
+        return switch (project.kind()) {
+            case SINGLE_FILE_PROJECT -> project;
+            case BUILD_PROJECT -> throw fileInPackage(project.sourceRoot());
+            default -> throw invalidTarget();
+        };
+    }
+
+    private Project loadProject(Supplier<Project> loader) {
+        try {
+            return loader.get();
+        } catch (RuntimeException ex) {
+            throw loadFailure(ex);
         }
-        if (!sourceFile && !target.equals(realPath(project.sourceRoot()))) {
-            throw invalidTarget();
-        }
-        return project;
+    }
+
+    private ScanFailure loadFailure(RuntimeException ex) {
+        return ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
+                List.of("error: " + ScanFailure.describe(ex)));
     }
 
     // A file the loader cannot load has no project, so its package root is found from the path
@@ -1179,15 +1196,6 @@ public class ScanCmd implements BLauncherCmd {
     private ScanFailure invalidTarget() {
         return ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.INVALID_PROJECT_PATH, projectPath),
                 List.of());
-    }
-
-    // The loader may report a root through a link, so paths are compared as real paths
-    static Path realPath(Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException ex) {
-            return path.toAbsolutePath().normalize();
-        }
     }
 
     /**
