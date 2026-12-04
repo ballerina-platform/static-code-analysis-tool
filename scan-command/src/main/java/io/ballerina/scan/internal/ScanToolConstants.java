@@ -36,6 +36,7 @@ public class ScanToolConstants {
     static final String RULE_ID = "id";
     static final String RULE_DESCRIPTION = "description";
     static final String RULE_SEVERITY = "severity";
+    static final String RULE_HINT = "hint";
     static final String RULE_STANDARDS = "standards";
     static final String RULE_STANDARDS_CWE = "cwe";
     static final String RULE_STANDARDS_OWASP = "owasp";

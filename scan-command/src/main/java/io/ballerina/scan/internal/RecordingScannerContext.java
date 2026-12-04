@@ -20,6 +20,7 @@ package io.ballerina.scan.internal;
 
 import io.ballerina.projects.Document;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Reporter;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.ScannerContext;
@@ -87,6 +88,24 @@ class RecordingScannerContext implements ScannerContext {
             Issue issue = createIssue(reportedDocument, location, rule);
             if (delegate != null) {
                 delegate.reportIssue(reportedDocument, location, rule);
+            }
+            getIssues().add(issue);
+        }
+
+        @Override
+        public void reportIssue(Document reportedDocument, Location location, int ruleId, IssueDetails details) {
+            Issue issue = createIssue(reportedDocument, location, ruleId, details);
+            if (delegate != null) {
+                delegate.reportIssue(reportedDocument, location, ruleId, details);
+            }
+            getIssues().add(issue);
+        }
+
+        @Override
+        public void reportIssue(Document reportedDocument, Location location, Rule rule, IssueDetails details) {
+            Issue issue = createIssue(reportedDocument, location, rule, details);
+            if (delegate != null) {
+                delegate.reportIssue(reportedDocument, location, rule, details);
             }
             getIssues().add(issue);
         }
