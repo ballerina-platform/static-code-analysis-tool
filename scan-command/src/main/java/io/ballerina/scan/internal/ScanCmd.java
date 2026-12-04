@@ -1757,8 +1757,8 @@ public class ScanCmd implements BLauncherCmd {
      */
     private Project loadProject() {
         Path target = realPath(projectPath);
-        boolean sourceFile = Files.isRegularFile(target)
-                && target.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
+        boolean sourceFile = Files.isRegularFile(projectPath)
+                && projectPath.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
         if (!sourceFile && !Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
             throw invalidTarget();
         }
@@ -1779,27 +1779,28 @@ public class ScanCmd implements BLauncherCmd {
         Project project = loadResult.project();
         if (sourceFile && project.kind() != ProjectKind.SINGLE_FILE_PROJECT) {
             throw enclosingPackageRoot(target, packageRoots(project)).map(this::fileInPackage)
-                    .orElse(invalidTarget());
-        }
-        if (loadResult.diagnostics().hasErrors()) {
-            throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
-                    loadResult.diagnostics().errors().stream().map(ScanCmd::formatDiagnostic).toList());
+                    .orElseGet(this::invalidTarget);
         }
         if (!sourceFile && !target.equals(realPath(project.sourceRoot()))
                 && packageRoots(project).stream().noneMatch(root -> target.equals(realPath(root)))) {
             throw invalidTarget();
         }
+        if (loadResult.diagnostics().hasErrors()) {
+            throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
+                    loadResult.diagnostics().errors().stream().map(ScanCmd::formatDiagnostic).toList());
+        }
         return project;
     }
 
-    // The loader loads the root of a workspace package as its workspace
+    // The loader loads the root of a workspace package as its workspace; the manifest also lists packages that
+    // failed to load
     private static List<Path> packageRoots(Project project) {
         return project instanceof WorkspaceProject workspaceProject
-                ? workspaceProject.projects().stream().map(Project::sourceRoot).toList()
+                ? workspaceProject.manifest().packages().stream().map(workspaceProject.sourceRoot()::resolve).toList()
                 : List.of(project.sourceRoot());
     }
 
-    // A package that failed to load is not among the loaded roots, so its root is found from the path
+    // A file the loader cannot load has no loaded roots, so its package root is found from the path
     private Optional<Path> enclosingPackageRoot(Path file, List<Path> loadedRoots) {
         Optional<Path> loadedRoot = loadedRoots.stream()
                 .filter(root -> file.startsWith(realPath(root)))

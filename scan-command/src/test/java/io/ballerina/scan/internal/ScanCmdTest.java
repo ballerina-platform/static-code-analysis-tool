@@ -289,12 +289,16 @@ public class ScanCmdTest extends BaseTest {
         Path report = workspacePath.resolve("target").resolve("report");
         ProjectUtils.deleteDirectory(report);
         Path packageRoot = workspacePath.resolve("bal-project-with-analyzer-configurations");
-        ScanCmd scanCmd = new ScanCmd(printStream);
-        new CommandLine(scanCmd).parseArgs("--include-rules=ballerina:1", packageRoot.toString());
-        scanCmd.execute();
-        String output = readOutput(true);
-        Assert.assertEquals(scanCmd.exitCode(), 0, output);
-        Assert.assertTrue(Files.exists(report.resolve("scan_results.json")), output);
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs("--include-rules=ballerina:1", packageRoot.toString());
+            scanCmd.execute();
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertTrue(Files.exists(report.resolve("scan_results.json")), output);
+        } finally {
+            ProjectUtils.deleteDirectory(report);
+        }
     }
 
     @Test(description = "test a workspace package that does not load reports its errors, and a file in it is "
