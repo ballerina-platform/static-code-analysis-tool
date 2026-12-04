@@ -42,9 +42,8 @@ public class IssueImpl implements Issue {
     private final Source source;
     private final String fileName;
     private final String filePath;
-    // Transient, so that the JSON report writes the message and hint of the issue with their fallbacks
-    private final transient String message;
-    private final transient String hint;
+    private final String message;
+    private final String hint;
     // Transient, so that the JSON report writes it in its own form instead of serializing it
     private transient Finding finding;
 
@@ -71,8 +70,8 @@ public class IssueImpl implements Issue {
         this.source = source;
         this.fileName = fileName;
         this.filePath = filePath;
-        this.message = details == null ? null : details.message();
-        this.hint = details == null ? null : details.hint();
+        this.message = details != null && details.message() != null ? details.message() : this.rule.description();
+        this.hint = details != null && details.hint() != null ? details.hint() : this.rule.hint();
     }
 
     @Override
@@ -92,12 +91,12 @@ public class IssueImpl implements Issue {
 
     @Override
     public String message() {
-        return message != null ? message : rule.description();
+        return message;
     }
 
     @Override
     public String hint() {
-        return hint != null ? hint : rule.hint();
+        return hint;
     }
 
     public String filePath() {

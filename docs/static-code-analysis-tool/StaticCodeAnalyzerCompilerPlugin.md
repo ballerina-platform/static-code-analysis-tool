@@ -179,6 +179,8 @@ reporter.reportIssue(document, location, 1, IssueDetails.builder()
         .build());
 ```
 
+`IssueDetails` and the `reportIssue` overloads that take it are new in this release of the scan tool. An analyzer that calls them fails with a `NoClassDefFoundError` or `NoSuchMethodError` under an older scan tool, so use them only when the analyzer needs this scan tool version or later. A `Reporter` implemented outside the scan tool, such as one used in the analyzer's own tests, reports an issue without its details unless it overrides both overloads.
+
 The reporters’ `reportIssue` method accepts the numeric identifier of a rule, matches it to the fully qualified identifier of the corresponding in-memory rule, and reports the `Issue` associated with that rule. 
 
 An `Issue` is the in-memory representation of a static code analysis issue reported by the `Reporter`.

@@ -464,11 +464,12 @@ public class ScanLanguageServerTool {
         return jsonArray;
     }
 
-    private static JsonObject issueToJsonObject(Issue issue) {
+    static JsonObject issueToJsonObject(Issue issue) {
         JsonObject obj = new JsonObject();
         if (issue.rule() != null) {
             obj.addProperty("ruleId", issue.rule().id());
             obj.addProperty("message", issue.rule().name());
+            obj.addProperty("issueMessage", issue.message());
             if (issue.hint() != null) {
                 obj.addProperty("hint", issue.hint());
             }

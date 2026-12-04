@@ -378,10 +378,6 @@ public final class ScanUtils {
             issueAsJson.add("location", toLocationJson(issueImpl, root));
             issuesAsJson.get(i).getAsJsonObject().entrySet()
                     .forEach(field -> issueAsJson.add(field.getKey(), field.getValue()));
-            issueAsJson.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issueImpl.message());
-            if (issueImpl.hint() != null) {
-                issueAsJson.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
-            }
             issuesAsJson.set(i, issueAsJson);
             String snippetText = SnippetExtractor.extract(issueImpl.filePath(), issueImpl.location().textRange(),
                     fileContentCache);
