@@ -273,8 +273,10 @@ The following fields are optional. They are included in the JSON, SARIF and HTML
 - `fullDescription` - Full description of the rule. Defaults to the description.
 - `helpUri` - Link to the documentation of the rule.
 - `severity` - One of `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. A rule without a severity is counted by its kind, `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`, in the quality gate, the SARIF level and the HTML report, and `bal scan --list-rules` shows that severity followed by `(kind)`, such as `HIGH (kind)`.
-- `tags` - Tags of the rule.
+- `tags` - Tags of the rule, as an array of strings.
 - `standards` - The CWE identifiers and OWASP Top 10 categories, by year, that the rule covers: `cwe` is a list of CWE numbers, and `owasp` a list of objects, each with a `year` and the `categories` of that edition, from `1` to `10`. A CWE number or year that is not a whole number of 1 or more, a category outside `1` to `10`, or an OWASP entry without a `year` fails the scan with an invalid standards error.
+
+The `id` must be a whole number of 1 or more, and `kind`, `description`, `name`, `fullDescription`, `helpUri` and `severity` must be strings. An optional field can be left out or set to `null`. A `rules.json` that is not valid JSON or not a JSON array, an entry that is not an object or lacks a required field, or a field of the wrong type, such as `"tags": "security"`, fails the scan with an error that names the plugin, and for a field of the wrong type, the rule ID.
 
 ## Step 3: Implementing the compiler plugin classes to perform static code analysis
 
