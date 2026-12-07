@@ -138,10 +138,12 @@ public class ScanCmdTest extends BaseTest {
                 new String[]{description});
 
         List<String> optionLines = lines.subList(lines.indexOf("OPTIONS") + 1, lines.indexOf("EXAMPLES") - 1);
-        List<String> longNames = optionLines.stream()
-                .map(line -> line.trim().split(" {2,}")[0])
-                .map(names -> names.substring(names.lastIndexOf("--")).split("[=\\[]")[0])
-                .toList();
+        List<String> longNames = new ArrayList<>();
+        for (String line : optionLines) {
+            String names = line.trim().split(" {2,}")[0];
+            Assert.assertTrue(names.contains("--"), "Option line without a long option name: " + line);
+            longNames.add(names.substring(names.lastIndexOf("--")).split("[=\\[]")[0]);
+        }
         Assert.assertEquals(longNames, longNames.stream().sorted().toList());
         List<String> visibleOptions = new CommandLine(new ScanCmd(printStream)).getCommandSpec().options().stream()
                 .filter(option -> !option.hidden())
@@ -157,8 +159,12 @@ public class ScanCmdTest extends BaseTest {
                 .filter(line -> !line.isEmpty())
                 .toList();
         for (int i = 0; i < exampleLines.size(); i += 2) {
-            Assert.assertTrue(exampleLines.get(i).trim().startsWith("# "), exampleLines.get(i));
-            Assert.assertTrue(exampleLines.get(i + 1).trim().startsWith("$ bal scan"), exampleLines.get(i + 1));
+            Assert.assertTrue(exampleLines.get(i).trim().startsWith("# "), "Example without a comment: "
+                    + exampleLines.get(i));
+            Assert.assertTrue(i + 1 < exampleLines.size(), "Example comment without a command: "
+                    + exampleLines.get(i));
+            Assert.assertTrue(exampleLines.get(i + 1).trim().startsWith("$ bal scan"), "Example without a command: "
+                    + exampleLines.get(i + 1));
         }
     }
 
