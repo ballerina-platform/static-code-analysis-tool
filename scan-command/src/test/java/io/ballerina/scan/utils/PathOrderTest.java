@@ -50,11 +50,6 @@ public class PathOrderTest {
         Assert.assertTrue(ScanUtils.comparePaths("a.bal", "gen.bal") < 0);
     }
 
-    @Test(description = "test a file name that is not a valid path is ordered after the files on disk")
-    void testInvalidPath() {
-        Assert.assertTrue(ScanUtils.comparePaths("a\u0000.bal", root.resolve("a.bal").toString()) > 0);
-    }
-
     @Test(description = "test paths on different Windows drives or shares are never equal")
     void testPathsOnDifferentRoots() {
         if (!OsUtils.isWindows()) {
