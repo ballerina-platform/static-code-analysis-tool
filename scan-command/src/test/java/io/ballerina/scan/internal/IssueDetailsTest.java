@@ -37,6 +37,7 @@ import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.ScannerContext;
 import io.ballerina.scan.Source;
+import io.ballerina.scan.utils.ScanToolException;
 import io.ballerina.scan.utils.ScanUtils;
 import io.ballerina.tools.diagnostics.Location;
 import io.ballerina.tools.text.LineRange;
@@ -61,6 +62,7 @@ import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
  * @since 0.15.0
  */
 public class IssueDetailsTest extends BaseTest {
+    private static final String PLUGIN = "exampleOrg/exampleName";
     private static final IssueDetails DETAILS = IssueDetails.builder()
             .message("Variable 'password' holds a hard-coded secret")
             .hint("Make 'password' a configurable variable")
@@ -233,17 +235,20 @@ public class IssueDetailsTest extends BaseTest {
     void testHintInRulesJson() {
         JsonObject withHint = JsonParser.parseString("{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", "
                 + "\"hint\": \"Fix it.\"}").getAsJsonObject();
-        Assert.assertTrue(ProjectAnalyzer.isValidRule(withHint));
+        ProjectAnalyzer.requireValidRule(PLUGIN, withHint);
         Rule rule = RuleFactory.createRule(new Gson().fromJson(withHint, CoreRuleDefinition.class).toRuleBuilder(),
                 "exampleOrg", "exampleName");
         Assert.assertEquals(rule.hint(), "Fix it.");
 
-        Assert.assertTrue(ProjectAnalyzer.isValidRule(JsonParser.parseString(
-                "{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", \"hint\": null}").getAsJsonObject()));
+        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString(
+                "{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", \"hint\": null}"));
         for (String hint : List.of("1", "true", "[\"Fix it.\"]", "{}")) {
             JsonObject invalid = JsonParser.parseString("{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", "
                     + "\"hint\": " + hint + "}").getAsJsonObject();
-            Assert.assertFalse(ProjectAnalyzer.isValidRule(invalid), hint);
+            ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                    () -> ProjectAnalyzer.requireValidRule(PLUGIN, invalid));
+            Assert.assertEquals(exception.getMessage(), "invalid 'hint' for rule 1 in plugin '" + PLUGIN
+                    + "'. Expected a string, but found: " + hint.replace(" ", ""), hint);
         }
     }
 
