@@ -19,6 +19,7 @@
 package io.ballerina.scan.internal;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.scan.Rule;
@@ -30,6 +31,9 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -163,5 +167,114 @@ public class RuleImplTest {
                 {"{\"owasp\": [{\"year\": 2021, \"categories\": [null]}]}", false},
                 {"{\"owasp\": [{\"year\": 2021, \"categories\": 3}]}", false},
         };
+    }
+
+    private static final String PLUGIN = "exampleOrg/exampleName";
+    private static final String SEVERITIES = "[BLOCKER, HIGH, MEDIUM, LOW, INFO]";
+
+    @Test(description = "test that an analyzer rule with a field of the wrong type fails with a scan error",
+            dataProvider = "invalidRules")
+    void testInvalidRuleFields(String fields, String expectedMessage) {
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString(fields)));
+        Assert.assertEquals(exception.getMessage(), expectedMessage, fields);
+    }
+
+    @DataProvider
+    Object[][] invalidRules() {
+        String rule = "{\"id\": 7, \"kind\": \"BUG\", \"description\": \"rule 7\", ";
+        String missing = "invalid json format for rule object in plugin '" + PLUGIN + "'. rule object should "
+                + "contain 'id', 'kind', and 'description' but found: ";
+        String field = "' for rule 7 in plugin '" + PLUGIN + "'. Expected ";
+        return new Object[][]{
+                {"\"rule 7\"", missing + "\"rule 7\""},
+                {"{\"id\": 7, \"kind\": null, \"description\": \"rule 7\"}",
+                        missing + "{\"id\":7,\"kind\":null,\"description\":\"rule 7\"}"},
+                {"{\"id\": 7, \"kind\": \"BUG\"}", missing + "{\"id\":7,\"kind\":\"BUG\"}"},
+                {"{\"id\": 7.0, \"kind\": \"BUG\", \"description\": 5}",
+                        "invalid 'description" + field + "a string, but found: 5"},
+                {"{\"id\": 7, \"kind\": {}, \"description\": \"rule 7\"}",
+                        "invalid kind for rule 7 in plugin '" + PLUGIN
+                                + "'. Expected one of [CODE_SMELL, BUG, VULNERABILITY], but found: '{}'"},
+                {rule + "\"severity\": 1}", "invalid severity for rule 7 in plugin '" + PLUGIN
+                        + "'. Expected one of " + SEVERITIES + ", but found: '1'"},
+                {rule + "\"severity\": [\"HIGH\"]}", "invalid severity for rule 7 in plugin '" + PLUGIN
+                        + "'. Expected one of " + SEVERITIES + ", but found: '[\"HIGH\"]'"},
+                {rule + "\"name\": []}", "invalid 'name" + field + "a string, but found: []"},
+                {rule + "\"name\": 1}", "invalid 'name" + field + "a string, but found: 1"},
+                {rule + "\"fullDescription\": {}}", "invalid 'fullDescription" + field + "a string, but found: {}"},
+                {rule + "\"helpUri\": true}", "invalid 'helpUri" + field + "a string, but found: true"},
+                {rule + "\"helpUri\": [\"https://example.org/r?a=1&b=2\"]}",
+                        "invalid 'helpUri" + field + "a string, but found: [\"https://example.org/r?a=1&b=2\"]"},
+                {rule + "\"tags\": \"x\"}", "invalid 'tags" + field + "an array of strings, but found: \"x\""},
+                {rule + "\"tags\": [\"x\", null]}",
+                        "invalid 'tags" + field + "an array of strings, but found: [\"x\",null]"},
+                {rule + "\"tags\": [1]}", "invalid 'tags" + field + "an array of strings, but found: [1]"},
+                {rule + "\"tags\": [{}]}", "invalid 'tags" + field + "an array of strings, but found: [{}]"},
+        };
+    }
+
+    @Test(description = "test that an analyzer rule may leave out or null its optional fields")
+    void testValidRuleFields() {
+        String required = "\"id\": 7, \"kind\": \"BUG\", \"description\": \"rule 7\"";
+        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + "}"));
+        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + ", \"name\": null, "
+                + "\"fullDescription\": null, \"helpUri\": null, \"severity\": null, \"tags\": null, "
+                + "\"standards\": null}"));
+        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + ", \"name\": \"Rule\", "
+                + "\"fullDescription\": \"Details\", \"helpUri\": \"https://example.com\", \"severity\": \"HIGH\", "
+                + "\"tags\": [\"security\"], \"standards\": {\"cwe\": [798]}}"));
+    }
+
+    @Test(description = "test that a rules.json that is not a JSON array fails with a scan error",
+            dataProvider = "invalidRuleFiles")
+    void testInvalidRuleFile(String content, String found) {
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> ProjectAnalyzer.getRuleJsonArray(PLUGIN, content));
+        Assert.assertEquals(exception.getMessage(), "invalid json format for 'rules.json' in plugin '" + PLUGIN
+                + "'. expected an array, but found: " + found);
+    }
+
+    @DataProvider
+    Object[][] invalidRuleFiles() {
+        return new Object[][]{
+                {"{\"id\": 1}", "{\"id\":1}"},
+                {"  ", "nothing"},
+        };
+    }
+
+    @Test(description = "test that a rules.json that is not valid JSON fails with the position of the error",
+            dataProvider = "unparsableRuleFiles")
+    void testUnparsableRuleFile(String content, String reason) {
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> ProjectAnalyzer.getRuleJsonArray(PLUGIN, content));
+        Assert.assertEquals(exception.getMessage(), "invalid json in 'rules.json' of plugin '" + PLUGIN + "': "
+                + reason);
+    }
+
+    @DataProvider
+    Object[][] unparsableRuleFiles() {
+        String rule = "{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\"}";
+        return new Object[][]{
+                {"[{\"id\": 1,\n  \"kind\" \"BUG\"}]", "Expected ':' at line 2 column 11 path $[0].kind"},
+                {"[" + rule + "] []", "unexpected content after the rules at line 1 column 49"},
+                {"[" + rule + ",]", "the rule at index 1 is empty or null, as after a trailing comma"},
+                {"[" + rule + ", null]", "the rule at index 1 is empty or null, as after a trailing comma"},
+        };
+    }
+
+    @Test(description = "test that a rules.json is read leniently, as Gson does")
+    void testLenientRuleFile() throws IOException {
+        String content = ProjectAnalyzer.readRuleFile(new ByteArrayInputStream(("""
+                [
+                  // rule 1
+                  {'id': 1, kind: BUG, "description": "first
+                  line"}
+                ]""").getBytes(StandardCharsets.UTF_8)));
+        JsonArray rules = ProjectAnalyzer.getRuleJsonArray(PLUGIN, content);
+        Assert.assertEquals(rules.size(), 1);
+        JsonObject rule = ProjectAnalyzer.requireValidRule(PLUGIN, rules.get(0));
+        Assert.assertEquals(rule.get("kind").getAsString(), "BUG");
+        Assert.assertEquals(rule.get("description").getAsString(), "first\n  line");
     }
 }
