@@ -294,10 +294,52 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a source file of a bala that cannot be loaded is still not a scan target")
+    void testScanCommandBrokenBalaSourceArgument() throws IOException {
+        Path balaRepository = Path.of(Objects.requireNonNull(System.getProperty("ballerina.home"),
+                "the ballerina.home system property must point to the Ballerina distribution"), "repo", "bala");
+        Path bala;
+        try (Stream<Path> paths = Files.walk(balaRepository, 4)) {
+            bala = paths.filter(path -> Files.isRegularFile(path.resolve("bala.json"))).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no bala in " + balaRepository));
+        }
+        Path copy = Files.createTempDirectory("scan-target-bala").resolve("bala");
+        try {
+            try (Stream<Path> paths = Files.walk(bala)) {
+                for (Path path : paths.toList()) {
+                    Path destination = copy.resolve(bala.relativize(path).toString());
+                    if (Files.isDirectory(path)) {
+                        Files.createDirectories(destination);
+                    } else {
+                        Files.copy(path, destination);
+                    }
+                }
+            }
+            Files.writeString(copy.resolve("package.json"), "{");
+            Path source;
+            try (Stream<Path> paths = Files.walk(copy.resolve("modules"))) {
+                source = paths.filter(path -> path.toString().endsWith(".bal")).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("no source file in " + copy));
+            }
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs(source.toString());
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package, workspace or source file: " + source);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        } finally {
+            ProjectUtils.deleteDirectory(copy.getParent());
+        }
+    }
+
     @Test(description = "test the root of a workspace package is scanned as the workspace, as the loader loads it")
     void testScanCommandWorkspacePackageArgument() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-project");
         Path report = workspacePath.resolve("target").resolve("report");
+        List<Path> packageReports = List.of(
+                workspacePath.resolve("bal-project-with-analyzer-configurations").resolve("target").resolve("report"),
+                workspacePath.resolve("bal-project-with-include-rule-configurations").resolve("target")
+                        .resolve("report"));
         ProjectUtils.deleteDirectory(report);
         Path packageRoot = workspacePath.resolve("bal-project-with-analyzer-configurations");
         try {
@@ -309,6 +351,7 @@ public class ScanCmdTest extends BaseTest {
             Assert.assertTrue(Files.exists(report.resolve("scan_results.json")), output);
         } finally {
             ProjectUtils.deleteDirectory(report);
+            packageReports.forEach(ProjectUtils::deleteDirectory);
         }
     }
 

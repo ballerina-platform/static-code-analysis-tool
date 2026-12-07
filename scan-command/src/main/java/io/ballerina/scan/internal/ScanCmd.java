@@ -1759,7 +1759,7 @@ public class ScanCmd implements BLauncherCmd {
         Path target = realPath(projectPath);
         boolean sourceFile = Files.isRegularFile(projectPath)
                 && projectPath.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
-        if (!sourceFile && !Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
+        if (sourceFile ? isInBala(target) : !Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
             throw invalidTarget();
         }
         ProjectLoadResult loadResult;
@@ -1777,9 +1777,6 @@ public class ScanCmd implements BLauncherCmd {
                     List.of("error: " + ScanFailure.describe(ex)));
         }
         Project project = loadResult.project();
-        if (sourceFile && project.kind() == ProjectKind.BALA_PROJECT) {
-            throw invalidTarget();
-        }
         if (sourceFile && project.kind() != ProjectKind.SINGLE_FILE_PROJECT) {
             throw enclosingPackageRoot(target, packageRoots(project)).map(this::fileInPackage)
                     .orElseGet(this::invalidTarget);
@@ -1805,9 +1802,10 @@ public class ScanCmd implements BLauncherCmd {
 
     // A file the loader cannot load has no loaded roots, so its package root is found from the path
     private Optional<Path> enclosingPackageRoot(Path file, List<Path> loadedRoots) {
+        // Roots are matched and ranked by their real paths, but named as the loader gives them, like the target
         Optional<Path> loadedRoot = loadedRoots.stream()
                 .filter(root -> file.startsWith(realPath(root)))
-                .max(Comparator.comparingInt(Path::getNameCount));
+                .max(Comparator.comparingInt(root -> realPath(root).getNameCount()));
         if (loadedRoot.isPresent()) {
             return loadedRoot;
         }
@@ -1816,6 +1814,20 @@ public class ScanCmd implements BLauncherCmd {
         } catch (RuntimeException ex) {
             return Optional.empty();
         }
+    }
+
+    // A source file of a bala is not a target, even when the bala is damaged and loads as a single file; the
+    // search stops at the nearest package, so a bala.json further up does not reject the files of a package
+    private static boolean isInBala(Path file) {
+        for (Path directory = file.getParent(); directory != null; directory = directory.getParent()) {
+            if (Files.isRegularFile(directory.resolve(ProjectConstants.BALLERINA_TOML))) {
+                return false;
+            }
+            if (Files.isRegularFile(directory.resolve(ProjectConstants.BALA_JSON))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ScanFailure fileInPackage(Path packageRoot) {
