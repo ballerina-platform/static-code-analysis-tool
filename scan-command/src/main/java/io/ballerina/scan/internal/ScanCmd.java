@@ -1149,6 +1149,9 @@ public class ScanCmd implements BLauncherCmd {
             // The loader would load an enclosing package for a package inside a modules or generated directory
             return loadProject(() -> BuildProject.load(target));
         }
+        if (isInBala(target)) {
+            throw invalidTarget();
+        }
         Project project;
         try {
             project = ProjectLoader.loadProject(target);
@@ -1186,6 +1189,20 @@ public class ScanCmd implements BLauncherCmd {
         } catch (RuntimeException ex) {
             return Optional.empty();
         }
+    }
+
+    // A source file of a bala is not a target, even when the bala is damaged and loads as a single file; the
+    // search stops at the nearest package, so a bala.json further up does not reject the files of a package
+    private static boolean isInBala(Path file) {
+        for (Path directory = file.getParent(); directory != null; directory = directory.getParent()) {
+            if (Files.isRegularFile(directory.resolve(ProjectConstants.BALLERINA_TOML))) {
+                return false;
+            }
+            if (Files.isRegularFile(directory.resolve(ProjectConstants.BALA_JSON))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ScanFailure fileInPackage(Path packageRoot) {
