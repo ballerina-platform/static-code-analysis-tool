@@ -238,7 +238,7 @@ public class IssueDetailsTest extends BaseTest {
             ScanToolException exception = Assert.expectThrows(ScanToolException.class,
                     () -> ProjectAnalyzer.requireValidRule(PLUGIN, invalid));
             Assert.assertEquals(exception.getMessage(), "invalid 'hint' for rule 1 in plugin '" + PLUGIN
-                    + "'. Expected a string, but found: " + hint.replace(" ", ""), hint);
+                    + "'. Expected a string, but found: " + hint, hint);
         }
     }
 
