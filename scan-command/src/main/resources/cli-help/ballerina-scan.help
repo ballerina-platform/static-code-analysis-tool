@@ -6,9 +6,9 @@ SYNOPSIS
 
 DESCRIPTION
         Compile and analyze a package, the packages of a workspace in dependency
-        order, or a single source file, print the issues to standard output as
-        JSON, and save the reports. Without a path, the workspace or package in
-        the current directory is scanned. Scanning individual source files of a
+        order, or a single source file, print the issues to standard output, and
+        save the reports. Without a path, the workspace or package in the
+        current directory is scanned. Scanning individual source files of a
         package is not allowed.
 
         The issues printed to standard output are JSON, or SARIF with the
@@ -34,12 +34,17 @@ DESCRIPTION
         so that their issues and @scan:Suppress annotations are not reported.
         Written alone, it means true, and it overrides 'excludeTests' in the
         [analysis] table of Scan.toml either way; without either, test sources
-        are scanned. Not supported for a single source file.
+        are scanned. For a single source file, it is ignored with a warning.
 
         --platforms reports the results to platforms declared in the
         [[platform]] table of Scan.toml, after they are printed and saved; no
         platform is reported to unless it is named, and the scan fails if any
-        platform fails. Not supported for a single source file.
+        platform fails. Giving it for a single source file is an error.
+
+        --ignore-suppressions, --require-suppression-reason and
+        --require-suppression-rule-id act as 'enabled = false',
+        'requireReason = true' and 'requireRuleId = true' in the [suppression]
+        table of Scan.toml, and override what Scan.toml sets.
 
         The quality gate fails the scan when the number of issues at or above
         --fail-on-severity (BLOCKER, HIGH, MEDIUM, LOW, INFO or NONE, in any
