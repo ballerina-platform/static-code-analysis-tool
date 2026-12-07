@@ -39,11 +39,13 @@ OPTIONS
 
         --include-rules=<rule1, ...>
                 Run analysis for a specific set of rules. Added to 'include' in the [rule] table of
-                Scan.toml; it cannot be used when Scan.toml sets 'exclude'.
+                Scan.toml; it cannot be used when Scan.toml sets 'exclude'. A provider followed by
+                ':*', such as 'exampleOrg/examplePlugin:*', names every rule of that provider.
 
         --exclude-rules=<rule1, ...>
                 Exclude analysis for a specific set of rules. Added to 'exclude' in the [rule] table
-                of Scan.toml; it cannot be used when Scan.toml sets 'include'.
+                of Scan.toml; it cannot be used when Scan.toml sets 'include'. A provider followed by
+                ':*', such as 'exampleOrg/examplePlugin:*', names every rule of that provider.
 
         --exclude-tests[=<true|false>]
                 Leave the test sources of each package out of the scan, so that their issues and
@@ -117,6 +119,9 @@ EXAMPLES
 
         Exclude analysis for a specific set of rules.
                 $ bal scan --exclude-rules="ballerina:1, ballerina:2"
+
+        Exclude analysis for every rule of an analyzer.
+                $ bal scan --exclude-rules="exampleOrg/examplePlugin:*"
 
         Run analysis and report to sonarqube
                 $ bal scan --platforms=sonarqube
