@@ -19,6 +19,7 @@
 package io.ballerina.scan.internal;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.scan.Rule;
@@ -30,6 +31,9 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -190,11 +194,11 @@ public class RuleImplTest {
                 {"{\"id\": 7.0, \"kind\": \"BUG\", \"description\": 5}",
                         "invalid 'description" + field + "a string, but found: 5"},
                 {"{\"id\": 7, \"kind\": {}, \"description\": \"rule 7\"}",
-                        "invalid kind for rule object in plugin '" + PLUGIN
+                        "invalid kind for rule 7 in plugin '" + PLUGIN
                                 + "'. Expected one of [CODE_SMELL, BUG, VULNERABILITY], but found: '{}'"},
-                {rule + "\"severity\": 1}", "invalid severity for rule object in plugin '" + PLUGIN
+                {rule + "\"severity\": 1}", "invalid severity for rule 7 in plugin '" + PLUGIN
                         + "'. Expected one of " + SEVERITIES + ", but found: '1'"},
-                {rule + "\"severity\": [\"HIGH\"]}", "invalid severity for rule object in plugin '" + PLUGIN
+                {rule + "\"severity\": [\"HIGH\"]}", "invalid severity for rule 7 in plugin '" + PLUGIN
                         + "'. Expected one of " + SEVERITIES + ", but found: '[\"HIGH\"]'"},
                 {rule + "\"name\": []}", "invalid 'name" + field + "a string, but found: []"},
                 {rule + "\"name\": 1}", "invalid 'name" + field + "a string, but found: 1"},
@@ -239,12 +243,38 @@ public class RuleImplTest {
         };
     }
 
-    @Test(description = "test that a rules.json that is not valid JSON fails with the position of the error")
-    void testUnparsableRuleFile() {
+    @Test(description = "test that a rules.json that is not valid JSON fails with the position of the error",
+            dataProvider = "unparsableRuleFiles")
+    void testUnparsableRuleFile(String content, String reason) {
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> ProjectAnalyzer.getRuleJsonArray(PLUGIN, "[{\"id\": 1,\n  \"kind\" \"BUG\"}]"));
-        Assert.assertTrue(exception.getMessage().startsWith("invalid json in 'rules.json' of plugin '" + PLUGIN
-                + "': "), exception.getMessage());
-        Assert.assertTrue(exception.getMessage().contains("line 2"), exception.getMessage());
+                () -> ProjectAnalyzer.getRuleJsonArray(PLUGIN, content));
+        Assert.assertEquals(exception.getMessage(), "invalid json in 'rules.json' of plugin '" + PLUGIN + "': "
+                + reason);
+    }
+
+    @DataProvider
+    Object[][] unparsableRuleFiles() {
+        String rule = "{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\"}";
+        return new Object[][]{
+                {"[{\"id\": 1,\n  \"kind\" \"BUG\"}]", "Expected ':' at line 2 column 11 path $[0].kind"},
+                {"[" + rule + "] []", "unexpected content after the rules at line 1 column 49"},
+                {"[" + rule + ",]", "the rule at index 1 is empty or null, as after a trailing comma"},
+                {"[" + rule + ", null]", "the rule at index 1 is empty or null, as after a trailing comma"},
+        };
+    }
+
+    @Test(description = "test that a rules.json is read leniently, as Gson does")
+    void testLenientRuleFile() throws IOException {
+        String content = ProjectAnalyzer.readRuleFile(new ByteArrayInputStream(("""
+                [
+                  // rule 1
+                  {'id': 1, kind: BUG, "description": "first
+                  line"}
+                ]""").getBytes(StandardCharsets.UTF_8)));
+        JsonArray rules = ProjectAnalyzer.getRuleJsonArray(PLUGIN, content);
+        Assert.assertEquals(rules.size(), 1);
+        JsonObject rule = ProjectAnalyzer.requireValidRule(PLUGIN, rules.get(0));
+        Assert.assertEquals(rule.get("kind").getAsString(), "BUG");
+        Assert.assertEquals(rule.get("description").getAsString(), "first\n  line");
     }
 }
