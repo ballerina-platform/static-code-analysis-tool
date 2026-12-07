@@ -28,6 +28,7 @@ import io.ballerina.projects.Document;
 import io.ballerina.projects.Module;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.ProjectLoader;
+import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
 import io.ballerina.scan.IssueDetails;
@@ -296,22 +297,26 @@ public class IssueDetailsTest extends BaseTest {
         }
 
         Path reportDir = Files.createTempDirectory("issue-details-report");
-        JsonObject reportData = readScanReportData(ScanUtils.generateScanReport(issues, project,
-                reportDir.toString()));
-        List<JsonObject> reportIssues = new ArrayList<>();
-        for (JsonElement scannedFile : reportData.getAsJsonArray("scannedFiles")) {
-            scannedFile.getAsJsonObject().getAsJsonArray("issues")
-                    .forEach(issue -> reportIssues.add(issue.getAsJsonObject()));
-        }
-        Assert.assertEquals(reportIssues.size(), 2);
-        for (JsonObject reportIssue : reportIssues) {
-            if (reportIssue.get("ruleID").getAsString().equals(rule.id())) {
-                Assert.assertEquals(reportIssue.get("message").getAsString(), DETAILS.message());
-                Assert.assertEquals(reportIssue.get("hint").getAsString(), DETAILS.hint());
-            } else {
-                Assert.assertEquals(reportIssue.get("message").getAsString(), "A rule without a hint");
-                Assert.assertFalse(reportIssue.has("hint"));
+        try {
+            JsonObject reportData = readScanReportData(ScanUtils.generateScanReport(issues, project,
+                    reportDir.toString()));
+            List<JsonObject> reportIssues = new ArrayList<>();
+            for (JsonElement scannedFile : reportData.getAsJsonArray("scannedFiles")) {
+                scannedFile.getAsJsonObject().getAsJsonArray("issues")
+                        .forEach(issue -> reportIssues.add(issue.getAsJsonObject()));
             }
+            Assert.assertEquals(reportIssues.size(), 2);
+            for (JsonObject reportIssue : reportIssues) {
+                if (reportIssue.get("ruleID").getAsString().equals(rule.id())) {
+                    Assert.assertEquals(reportIssue.get("message").getAsString(), DETAILS.message());
+                    Assert.assertEquals(reportIssue.get("hint").getAsString(), DETAILS.hint());
+                } else {
+                    Assert.assertEquals(reportIssue.get("message").getAsString(), "A rule without a hint");
+                    Assert.assertFalse(reportIssue.has("hint"));
+                }
+            }
+        } finally {
+            ProjectUtils.deleteDirectory(reportDir);
         }
     }
 

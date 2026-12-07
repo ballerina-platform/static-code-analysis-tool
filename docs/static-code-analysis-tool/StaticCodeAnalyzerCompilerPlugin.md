@@ -294,7 +294,7 @@ The following fields are optional. They are included in the JSON, SARIF and HTML
 - `name` - Human-readable name of the rule. Defaults to the description.
 - `fullDescription` - Full description of the rule. Defaults to the description.
 - `helpUri` - Link to the documentation of the rule.
-- `hint` - A short instruction on how to fix an issue of the rule, such as `Read the token from a configurable variable.` It is a string; any other value fails the scan with an invalid rule error.
+- `hint` - A short instruction on how to fix an issue of the rule, such as `Read the token from a configurable variable.` It is a string, or `null` for no hint; any other value fails the scan with `invalid 'hint' for rule <id> in plugin '<plugin>'`.
 - `severity` - One of `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. A rule without a severity is counted by its kind in the quality gate: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`, and `bal scan --list-rules` shows that severity followed by `(kind)`, such as `HIGH (kind)`.
 - `tags` - Tags of the rule.
 - `standards` - The CWE identifiers and OWASP Top 10 categories, by year, that the rule covers: `cwe` is a list of CWE numbers, and `owasp` a list of objects, each with a `year` and the `categories` of that edition, from `1` to `10`. A CWE number or year that is not a whole number of 1 or more, a category outside `1` to `10`, or an OWASP entry without a `year` fails the scan with an invalid rule error.
