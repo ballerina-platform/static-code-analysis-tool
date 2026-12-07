@@ -140,8 +140,9 @@ public final class CoreRuleOutputTest extends BaseTest {
         Assert.assertFalse(sarif.contains("\"level\": \"note\""), sarif);
     }
 
-    @Test(description = "test that a path that cannot be made relative to the source root is given by its name")
-    void testRelativePathOfUnrelatedPath() {
+    @Test(description = "test that an absolute path is given by its file name against a relative source root, "
+            + "since the two cannot be made relative to each other")
+    void testRelativePathAgainstRelativeRoot() {
         Assert.assertEquals(ScanUtils.getRelativePath(balProject.resolve("main.bal").toAbsolutePath().toString(),
                 "relative-root"), "main.bal");
     }
