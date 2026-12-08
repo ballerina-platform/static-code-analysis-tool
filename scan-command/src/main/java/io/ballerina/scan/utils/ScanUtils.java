@@ -208,6 +208,8 @@ public final class ScanUtils {
     // A workspace Scan.toml cannot set platforms
     private static final String WORKSPACE_TABLE_VALUES = joinWith(TOP_LEVEL_TABLES.entrySet().stream()
             .filter(table -> !table.getKey().equals(PLATFORM_TABLE)).map(Map.Entry::getValue).toList(), "or");
+    // Sorts after any root, so that a file with no path on disk comes after the files on disk
+    private static final String NO_ROOT = "\uffff";
     private static final Comparator<Issue> LOCATION_AND_RULE_ORDER = Comparator
             .comparingInt((Issue issue) -> issue.location().lineRange().startLine().line())
             .thenComparingInt(issue -> issue.location().lineRange().startLine().offset())
@@ -215,6 +217,7 @@ public final class ScanUtils {
             .thenComparingInt(issue -> issue.location().lineRange().endLine().offset())
             .thenComparing(issue -> ruleProvider(issue.rule().id()))
             .thenComparingInt(issue -> issue.rule().numericId())
+            .thenComparing(issue -> issue.rule().id(), ScanUtils::compareRuleIds)
             .thenComparing(Issue::source);
 
     private ScanUtils() {
@@ -582,7 +585,8 @@ public final class ScanUtils {
      * Returns issues produced by the scan tool in the order the reports list them: by file path, start line, start
      * column, end line, end column and rule ID, so that a report does not depend on the order the modules and
      * packages were scanned in. Rule IDs of the same provider are compared by number, so {@code ballerina:2} comes
-     * before {@code ballerina:10}.
+     * before {@code ballerina:10}, and rules with the same number are compared by their full ID with digit runs
+     * compared as numbers, so {@code myorg/tool:S2} comes before {@code myorg/tool:S10}.
      *
      * @param issues the issues, as reported by the scan tool
      * @return a sorted copy of the issues
@@ -617,15 +621,55 @@ public final class ScanUtils {
         return Integer.compare(firstSegments.size(), secondSegments.size());
     }
 
-    // The root comes first, as Path iterates only the names, so that files on different drives stay apart. A file
-    // with no path on disk has only its name, which is not resolved, so that the order does not depend on the
-    // working directory
+    // The root comes first, so that files on different drives stay apart; a file with no root sorts after them
     private static List<String> pathSegments(String filePath) {
-        Path path = Path.of(filePath).normalize();
         List<String> segments = new ArrayList<>();
-        segments.add(String.valueOf(path.getRoot()));
+        Path path = Path.of(filePath).normalize();
+        segments.add(Optional.ofNullable(path.getRoot()).map(Path::toString).orElse(NO_ROOT));
         path.forEach(segment -> segments.add(segment.toString()));
         return segments;
+    }
+
+    // Compares digit runs as numbers, so S2 comes before S10; IDs that differ only in leading zeros compare as text
+    static int compareRuleIds(String first, String second) {
+        int i = 0;
+        int j = 0;
+        while (i < first.length() && j < second.length()) {
+            if (isAsciiDigit(first.charAt(i)) && isAsciiDigit(second.charAt(j))) {
+                int firstStart = i;
+                int secondStart = j;
+                i = endOfDigits(first, i);
+                j = endOfDigits(second, j);
+                String firstNumber = first.substring(firstStart, i).replaceFirst("^0+(?=.)", "");
+                String secondNumber = second.substring(secondStart, j).replaceFirst("^0+(?=.)", "");
+                int comparison = firstNumber.length() != secondNumber.length()
+                        ? Integer.compare(firstNumber.length(), secondNumber.length())
+                        : firstNumber.compareTo(secondNumber);
+                if (comparison != 0) {
+                    return comparison;
+                }
+            } else {
+                if (first.charAt(i) != second.charAt(j)) {
+                    return Character.compare(first.charAt(i), second.charAt(j));
+                }
+                i++;
+                j++;
+            }
+        }
+        int comparison = Integer.compare(first.length() - i, second.length() - j);
+        return comparison != 0 ? comparison : first.compareTo(second);
+    }
+
+    private static boolean isAsciiDigit(char character) {
+        return character >= '0' && character <= '9';
+    }
+
+    private static int endOfDigits(String text, int start) {
+        int end = start;
+        while (end < text.length() && isAsciiDigit(text.charAt(end))) {
+            end++;
+        }
+        return end;
     }
 
     // Compared apart from the numeric ID, so that ballerina:2 comes before ballerina:10
