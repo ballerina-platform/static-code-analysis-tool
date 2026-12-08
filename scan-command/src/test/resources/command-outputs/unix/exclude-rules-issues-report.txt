@@ -37,18 +37,18 @@
       "snippet": "function getResult() returns int|error => 1;\n\npublic function main() {\n    // Non-compliant\n    int result = checkpanic getResult();\n}"
     },
     "rule": {
-      "id": "exampleOrg/example_module_static_code_analyzer:1",
+      "id": "ballerinax/example_module_static_code_analyzer:1",
       "numericId": 1,
       "description": "rule 1",
       "tags": [],
       "ruleKind": "CODE_SMELL"
     },
-    "source": "EXTERNAL",
+    "source": "BUILT_IN",
     "fileName": "bal_project_with_analyzer_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>/main.bal",
     "message": "rule 1",
     "partialFingerprints": {
-      "ballerinaScanHash/v1": "3f39008718f82dc686798a3a9c33b6d2:1"
+      "ballerinaScanHash/v1": "c60ac9c75e5a827a21a64bddbd789541:1"
     }
   },
   {
@@ -63,18 +63,18 @@
       "snippet": "function getResult() returns int|error => 1;\n\npublic function main() {\n    // Non-compliant\n    int result = checkpanic getResult();\n}"
     },
     "rule": {
-      "id": "ballerinax/example_module_static_code_analyzer:1",
+      "id": "exampleOrg/example_module_static_code_analyzer:1",
       "numericId": 1,
       "description": "rule 1",
       "tags": [],
       "ruleKind": "CODE_SMELL"
     },
-    "source": "BUILT_IN",
+    "source": "EXTERNAL",
     "fileName": "bal_project_with_analyzer_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>/main.bal",
     "message": "rule 1",
     "partialFingerprints": {
-      "ballerinaScanHash/v1": "c60ac9c75e5a827a21a64bddbd789541:1"
+      "ballerinaScanHash/v1": "3f39008718f82dc686798a3a9c33b6d2:1"
     }
   }
 ]

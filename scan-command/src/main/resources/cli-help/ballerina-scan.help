@@ -1,139 +1,129 @@
 NAME
-        ballerina-scan - Static code analyzer
+        ballerina-scan - Perform static code analysis of Ballerina source code
 
 SYNOPSIS
         bal scan [OPTIONS] [<package>|<source-file>]
 
 DESCRIPTION
-        Compile and perform static code analysis, print results to the console, and report results.
+        Compile and analyze a package or a single source file, print the issues
+        to standard output, and save the reports. Without a path, the package in
+        the current directory is scanned. Scanning individual source files of a
+        package is not allowed.
 
-        Analyzes the source code defined in each module when compiling a package or analyzes the given
-        source file when compiling a single Ballerina file.
+        The issues printed to standard output are JSON, or SARIF with the
+        deprecated --format=sarif, which also saves SARIF instead of JSON.
+        --report saves scan_results.json, scan_results.sarif or index.html, the
+        HTML report, in <target-dir>/report, can be given more than once or as a
+        comma-separated list, and replaces the deprecated --format and
+        --scan-report. --target-dir defaults to the target directory of the
+        package, or the current directory for a single source file, and a
+        relative path is resolved against the current directory.
 
-        Note: Analyzing individual Ballerina files of a package is not allowed.
+        --include-rules and --exclude-rules cannot be used together. They add to
+        'include' and 'exclude' in the [rule] table of Scan.toml, and cannot be
+        used when Scan.toml sets the other one. --list-rules lists the core
+        rules, the rules of the dependencies and, for a package, of the
+        analyzers in Scan.toml, with their kind, severity and name; a rule that
+        declares no severity is listed with that of its kind, such as
+        'HIGH (kind)'.
 
+        --exclude-tests leaves the test sources of the package out of the scan,
+        so that their issues and @scan:Suppress annotations are not reported.
+        Written alone, it means true, and it overrides 'excludeTests' in the
+        [analysis] table of Scan.toml either way; without either, test sources
+        are scanned. For a single source file, it is ignored with a warning. A
+        separate true or false after the option is read as its value, so a
+        target directory with that name must be written as ./true or ./false.
+
+        --platforms reports the results to platforms declared in the
+        [[platform]] table of Scan.toml, after they are printed and saved; no
+        platform is reported to unless it is named, and the scan fails if any
+        platform fails. Giving it for a single source file is an error.
+
+        --ignore-suppressions, --require-suppression-reason and
+        --require-suppression-rule-id act as 'enabled = false',
+        'requireReason = true' and 'requireRuleId = true' in the [suppression]
+        table of Scan.toml, and override what Scan.toml sets.
+
+        The quality gate fails the scan when the number of issues at or above
+        --fail-on-severity (BLOCKER, HIGH, MEDIUM, LOW, INFO or NONE, in any
+        case) reaches --fail-on-count, a whole number of 1 or more. NONE turns
+        the gate off. When only one of them is set, on the command line or in
+        Scan.toml, the severity defaults to INFO and the count to 1. Each gate
+        option replaces only its own setting in the [gate] table of Scan.toml.
+        The gate counts the issues left after rule selection and suppressions,
+        is checked last, after the platforms, and only changes the exit code;
+        reports always hold every issue. By default no gate is set.
 
 OPTIONS
-        --target-dir=<path>
-                Target directory path for saving analysis reports. The results are saved in
-                <path>/report. Default is the target directory of the package, or the current
-                directory for a single Ballerina file. A relative path is resolved against the
-                current directory.
-
-        --report=<json|sarif|html>[,...]
-                Reports to save in <target-dir>/report: scan_results.json, scan_results.sarif or
-                index.html, the HTML report. Can be given more than once. Default is json.
-                The issues printed to standard output are JSON, or SARIF with the
-                deprecated --format=sarif. Replaces --format and --scan-report.
-
-        --list-rules
-                List all available rules, along with their kind, severity and name. A rule
-                that declares no severity is listed with the severity of its kind, such as
-                'HIGH (kind)'.
-
-        --include-rules=<rule1, ...>
-                Run analysis for a specific set of rules. Added to 'include' in the [rule] table of
-                Scan.toml; it cannot be used when Scan.toml sets 'exclude'.
-
-        --exclude-rules=<rule1, ...>
-                Exclude analysis for a specific set of rules. Added to 'exclude' in the [rule] table
-                of Scan.toml; it cannot be used when Scan.toml sets 'include'.
-
-        --exclude-tests[=<true|false>]
-                Leave the test sources of the package out of the scan, so that their issues and
-                @scan:Suppress annotations are not reported. Written alone, it means true.
-                Overrides 'excludeTests' in the [analysis] table of Scan.toml either way.
-                A separate true or false after the option is read as its value, so a target
-                directory with that name must be written as ./true or ./false.
-
-        --platforms=<platformName1, ...>
-                Report the results to these platforms, which must be declared in the [[platform]]
-                table of Scan.toml. No platform is reported to unless it is named here. The results
-                are printed and saved first; then every platform is run, and the scan fails if any
-                of them fails. Not supported for a single Ballerina file.
-
-        --ignore-suppressions
-                Disregard @scan:Suppress annotations and report every issue.
-
-        --require-suppression-reason
-                Fail the scan when a @scan:Suppress annotation gives no reason.
-
-        --require-suppression-rule-id
-                Fail the scan when a @scan:Suppress annotation names no rule.
-
-        --fail-on-severity=<BLOCKER|HIGH|MEDIUM|LOW|INFO|NONE>
-                Fail the scan when the number of issues at or above this severity reaches
-                --fail-on-count, or 1 if the count is not set. NONE turns the gate off. The value is
-                case-insensitive.
-
-        --fail-on-count=<n>
-                Fail the scan when there are n or more issues at or above --fail-on-severity, or of
-                any severity if it is not set. A whole number of 1 or more. Has no effect when the
-                severity is NONE.
-
-                Each gate option replaces only its own setting in the [gate] table of Scan.toml, so
-                a setting that is not given on the command line is still read from Scan.toml. The
-                gate counts the issues left after rule selection and suppressions, and only changes
-                the exit code. It is checked last, after the platforms. Reports always hold every
-                issue. By default no gate is set.
+        --exclude-rules=<rules>           Skip these rules, comma-separated
+        --exclude-tests[=<true|false>]    Leave the test sources out
+        --fail-on-count=<n>               Fail on n or more gated issues
+        --fail-on-severity=<severity>     Fail on issues at or above it
+        -h, --help                        Print this help
+        --ignore-suppressions             Report suppressed issues too
+        --include-rules=<rules>           Run only these rules, comma-separated
+        --list-rules                      List the available rules
+        --platforms=<names>               Report to these Scan.toml platforms
+        --report=<json|sarif|html>[,...]  Reports to save (default: json)
+        --require-suppression-reason      Fail on suppressions without a reason
+        --require-suppression-rule-id     Fail on suppressions without a rule
+        --target-dir=<path>               Directory to save the report folder in
 
 EXAMPLES
-        Run analysis against all Ballerina documents in the current package, print results to the
-        console, and save results in JSON file format in the target directory.
-                $ bal scan
+        # Scan the current package and save the JSON results.
+        $ bal scan
 
-        Run analysis against a standalone Ballerina file, print results to the console and save
-        them in the report directory of the current directory. The file path of the Ballerina
-        file can be relative or absolute.
-                $ bal scan main.bal
+        # Scan a single source file, given by a relative or absolute path.
+        $ bal scan main.bal
 
-        Run analysis and save analysis results in a specified directory.
-                $ bal scan --target-dir="results"
+        # Save the results in another directory.
+        $ bal scan --target-dir="results"
 
-        Run analysis and save the JSON results and the HTML report in the target directory.
-                $ bal scan --report=json,html
+        # Save the JSON results and the HTML report.
+        $ bal scan --report=json,html
 
-        Run analysis and save the results in SARIF format, for example for code scanning.
-                $ bal scan --report=sarif
+        # Save the results as SARIF, for example for code scanning.
+        $ bal scan --report=sarif
 
-        Run analysis and save the results in SARIF format and the HTML report in one run.
-                $ bal scan --report=sarif,html
+        # Save the SARIF results and the HTML report in one run.
+        $ bal scan --report=sarif,html
 
-        View all available rules.
-                $ bal scan --list-rules
+        # List all available rules.
+        $ bal scan --list-rules
 
-        Run analysis for a specific rule.
-                $ bal scan --include-rules="ballerina:1"
+        # Run only one rule.
+        $ bal scan --include-rules="ballerina:1"
 
-        Run analysis for a specific set of rules.
-                $ bal scan --include-rules="ballerina:1, ballerina:2"
+        # Run only a set of rules.
+        $ bal scan --include-rules="ballerina:1, ballerina:2"
 
-        Exclude analysis for a specific rule.
-                $ bal scan --exclude-rules="ballerina:1"
+        # Skip one rule.
+        $ bal scan --exclude-rules="ballerina:1"
 
-        Exclude analysis for a specific set of rules.
-                $ bal scan --exclude-rules="ballerina:1, ballerina:2"
+        # Skip a set of rules.
+        $ bal scan --exclude-rules="ballerina:1, ballerina:2"
 
-        Run analysis and report to sonarqube
-                $ bal scan --platforms=sonarqube
+        # Report the results to SonarQube.
+        $ bal scan --platforms=sonarqube
 
-        Run analysis and report to multiple platforms
-                $ bal scan --platforms="sonarqube, semgrep, codeql"
+        # Report the results to several platforms.
+        $ bal scan --platforms="sonarqube, semgrep, codeql"
 
-        Run analysis reporting every issue, including those suppressed with @scan:Suppress.
-                $ bal scan --ignore-suppressions
+        # Report every issue, including those suppressed with @scan:Suppress.
+        $ bal scan --ignore-suppressions
 
-        Run analysis and fail if any @scan:Suppress annotation lacks a reason.
-                $ bal scan --require-suppression-reason
+        # Fail if a @scan:Suppress annotation gives no reason.
+        $ bal scan --require-suppression-reason
 
-        Run analysis and fail on one or more BLOCKER or HIGH issues.
-                $ bal scan --fail-on-severity=HIGH
+        # Fail on one or more BLOCKER or HIGH issues.
+        $ bal scan --fail-on-severity=HIGH
 
-        Run analysis and fail on 5 or more BLOCKER, HIGH or MEDIUM issues.
-                $ bal scan --fail-on-severity=MEDIUM --fail-on-count=5
+        # Fail on 5 or more BLOCKER, HIGH or MEDIUM issues.
+        $ bal scan --fail-on-severity=MEDIUM --fail-on-count=5
 
-        Run analysis without the test sources of the package.
-                $ bal scan --exclude-tests
+        # Scan without the test sources of the package.
+        $ bal scan --exclude-tests
 
-        Run analysis with the test sources that Scan.toml leaves out.
-                $ bal scan --exclude-tests=false
+        # Scan the test sources that Scan.toml leaves out.
+        $ bal scan --exclude-tests=false

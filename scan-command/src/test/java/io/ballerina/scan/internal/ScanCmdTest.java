@@ -34,6 +34,7 @@ import io.ballerina.scan.Source;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanUtils;
 import org.testng.Assert;
+import org.testng.SkipException;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -44,13 +45,17 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static io.ballerina.scan.TestConstants.LINUX_LINE_SEPARATOR;
 import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
@@ -98,8 +103,7 @@ public class ScanCmdTest extends BaseTest {
 
         StringBuilder usageResult = new StringBuilder();
         scanCmd.printUsage(usageResult);
-        expected = "Tool providing static code analysis support for Ballerina";
-        Assert.assertEquals(usageResult.toString(), expected);
+        Assert.assertEquals(usageResult.toString(), ScanToolConstants.SCAN_DESCRIPTION);
 
         StringBuilder longDescription = new StringBuilder();
         scanCmd.printLongDesc(longDescription);
@@ -116,6 +120,62 @@ public class ScanCmdTest extends BaseTest {
         scanCmd.execute();
         String expected = getExpectedOutput("tool-help.txt");
         Assert.assertEquals(readOutput(true).trim(), expected);
+    }
+
+    @Test(description = "test the help keeps the man-page sections, uses one description everywhere, lists every "
+            + "visible option once in alphabetical order and fits in 80 columns")
+    void testHelpLayout() {
+        StringBuilder help = new StringBuilder();
+        new ScanCmd(printStream).printLongDesc(help);
+        List<String> lines = help.toString().lines().toList();
+        Assert.assertEquals(lines.stream().filter(line -> !line.isEmpty() && !line.startsWith(" ")).toList(),
+                List.of("NAME", "SYNOPSIS", "DESCRIPTION", "OPTIONS", "EXAMPLES"));
+        lines.forEach(line -> Assert.assertTrue(line.length() <= 80, "Line longer than 80 columns: " + line));
+
+        String description = ScanToolConstants.SCAN_DESCRIPTION;
+        Assert.assertEquals(lines.get(lines.indexOf("NAME") + 1).trim(), "ballerina-scan - " + description);
+        Assert.assertEquals(ScanCmd.class.getAnnotation(CommandLine.Command.class).description(),
+                new String[]{description});
+
+        List<String> optionLines = lines.subList(lines.indexOf("OPTIONS") + 1, lines.indexOf("EXAMPLES") - 1);
+        List<String> longNames = new ArrayList<>();
+        for (String line : optionLines) {
+            String names = line.trim().split(" {2,}")[0];
+            Assert.assertTrue(names.contains("--"), "Option line without a long option name: " + line);
+            longNames.add(names.substring(names.lastIndexOf("--")).split("[=\\[]")[0]);
+        }
+        Assert.assertEquals(longNames, longNames.stream().sorted().toList());
+        List<String> visibleOptions = new CommandLine(new ScanCmd(printStream)).getCommandSpec().options().stream()
+                .filter(option -> !option.hidden())
+                .map(CommandLine.Model.OptionSpec::longestName)
+                .sorted()
+                .toList();
+        List<String> listed = longNames.stream().filter(name -> !name.equals("--help")).toList();
+        Assert.assertEquals(listed, visibleOptions);
+        Assert.assertTrue(optionLines.stream().anyMatch(line -> line.trim().startsWith("-h, --help ")),
+                String.join("\n", optionLines));
+
+        List<String> exampleLines = lines.subList(lines.indexOf("EXAMPLES") + 1, lines.size()).stream()
+                .filter(line -> !line.isEmpty())
+                .toList();
+        for (int i = 0; i < exampleLines.size(); i += 2) {
+            Assert.assertTrue(exampleLines.get(i).trim().startsWith("# "), "Example without a comment: "
+                    + exampleLines.get(i));
+            Assert.assertTrue(i + 1 < exampleLines.size(), "Example comment without a command: "
+                    + exampleLines.get(i));
+            Assert.assertTrue(exampleLines.get(i + 1).trim().startsWith("$ bal scan"), "Example without a command: "
+                    + exampleLines.get(i + 1));
+        }
+    }
+
+    @Test(description = "test '?' is no longer an alias of --help but a path, as it does not start with a dash")
+    void testQuestionMarkIsNotHelp() throws IOException {
+        ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+        new CommandLine(scanCmd).parseArgs("?");
+        scanCmd.execute();
+        Assert.assertEquals(readOutput(true).trim(),
+                "bal scan: error: not a Ballerina package or source file: ?");
+        Assert.assertEquals(scanCmd.exitCode(), 3);
     }
 
     @Test(description = "test scan command with Ballerina project")
@@ -150,6 +210,176 @@ public class ScanCmdTest extends BaseTest {
                 + "; scan the package at " + validBalProject.toAbsolutePath().normalize();
         Assert.assertEquals(readOutput(true).trim(), expected);
         Assert.assertEquals(scanCmd.exitCode(), 3);
+    }
+
+    @Test(description = "test a module of a package and a file in it are rejected, naming the package for the file")
+    void testScanCommandModuleArguments() throws IOException {
+        Path packageRoot = Files.createTempDirectory("scan-target");
+        Path module = packageRoot.resolve("modules").resolve("util");
+        Files.createDirectories(module);
+        Files.writeString(packageRoot.resolve("Ballerina.toml"),
+                "[package]\norg = \"scan\"\nname = \"target\"\nversion = \"0.1.0\"\n");
+        Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+        Files.writeString(module.resolve("util.bal"), "public function f() {}\n");
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(module.toString());
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package or source file: " + module);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            String file = module.resolve("util.bal").toString();
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(file);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
+                    + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            String manifest = packageRoot.resolve("Ballerina.toml").toString();
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(manifest);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package or source file: " + manifest);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        } finally {
+            ProjectUtils.deleteDirectory(packageRoot);
+        }
+    }
+
+    @Test(description = "test a package or a source file that cannot be read fails to load, and a file in such a "
+            + "package is still a file inside the package")
+    void testScanCommandUnreadablePackageSource() throws IOException {
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            throw new SkipException("File permissions are POSIX only");
+        }
+        Path packageRoot = Files.createTempDirectory("scan-target-unreadable");
+        Path unreadable = packageRoot.resolve("hidden.bal");
+        Files.writeString(packageRoot.resolve("Ballerina.toml"),
+                "[package]\norg = \"scan\"\nname = \"unreadable\"\nversion = \"0.1.0\"\n");
+        Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+        Files.writeString(unreadable, "function hidden() {}\n");
+        try {
+            Files.setPosixFilePermissions(unreadable, Set.of());
+            if (Files.isReadable(unreadable)) {
+                throw new SkipException("The user can read any file");
+            }
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(packageRoot.toString());
+            scanCmd.execute();
+            String output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + packageRoot),
+                    output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+
+            String file = packageRoot.resolve("main.bal").toString();
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(file);
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(), "bal scan: error: cannot scan a file inside a package: "
+                    + file + "; scan the package at " + packageRoot.toAbsolutePath().normalize());
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+
+            Files.delete(packageRoot.resolve("Ballerina.toml"));
+            scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(unreadable.toString());
+            scanCmd.execute();
+            output = readOutput(true).trim();
+            Assert.assertTrue(output.startsWith("bal scan: error: failed to load the project at " + unreadable),
+                    output);
+            Assert.assertEquals(scanCmd.exitCode(), 1);
+        } finally {
+            Files.setPosixFilePermissions(unreadable, Set.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE));
+            ProjectUtils.deleteDirectory(packageRoot);
+        }
+    }
+
+    @Test(description = "test a bala and a source file in it are not scan targets")
+    void testScanCommandBalaArguments() throws IOException {
+        Path balaRepository = Path.of(Objects.requireNonNull(System.getProperty("ballerina.home"),
+                "the ballerina.home system property must point to the Ballerina distribution"), "repo", "bala");
+        Path bala;
+        try (Stream<Path> paths = Files.walk(balaRepository, 4)) {
+            bala = paths.filter(path -> Files.isRegularFile(path.resolve("bala.json"))).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no bala in " + balaRepository));
+        }
+        Path source;
+        try (Stream<Path> paths = Files.walk(bala.resolve("modules"))) {
+            source = paths.filter(path -> path.toString().endsWith(".bal")).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no source file in " + bala));
+        }
+        for (Path target : List.of(bala, source)) {
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(target.toString());
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package or source file: " + target);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        }
+    }
+
+    @Test(description = "test a source file of a bala that cannot be loaded is still not a scan target")
+    void testScanCommandBrokenBalaSourceArgument() throws IOException {
+        Path balaRepository = Path.of(Objects.requireNonNull(System.getProperty("ballerina.home"),
+                "the ballerina.home system property must point to the Ballerina distribution"), "repo", "bala");
+        Path bala;
+        try (Stream<Path> paths = Files.walk(balaRepository, 4)) {
+            bala = paths.filter(path -> Files.isRegularFile(path.resolve("bala.json"))).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no bala in " + balaRepository));
+        }
+        Path copy = Files.createTempDirectory("scan-target-bala").resolve("bala");
+        try {
+            try (Stream<Path> paths = Files.walk(bala)) {
+                for (Path path : paths.toList()) {
+                    Path destination = copy.resolve(bala.relativize(path).toString());
+                    if (Files.isDirectory(path)) {
+                        Files.createDirectories(destination);
+                    } else {
+                        Files.copy(path, destination);
+                    }
+                }
+            }
+            Files.writeString(copy.resolve("package.json"), "{");
+            Path source;
+            try (Stream<Path> paths = Files.walk(copy.resolve("modules"))) {
+                source = paths.filter(path -> path.toString().endsWith(".bal")).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("no source file in " + copy));
+            }
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            new CommandLine(scanCmd).parseArgs(source.toString());
+            scanCmd.execute();
+            Assert.assertEquals(readOutput(true).trim(),
+                    "bal scan: error: not a Ballerina package or source file: " + source);
+            Assert.assertEquals(scanCmd.exitCode(), 3);
+        } finally {
+            ProjectUtils.deleteDirectory(copy.getParent());
+        }
+    }
+
+    @Test(description = "test a package inside a modules or generated directory is loaded as itself")
+    void testScanCommandNestedPackageArguments() throws IOException {
+        Path root = Files.createTempDirectory("scan-target-nested");
+        try {
+            for (Path packageRoot : List.of(root.resolve("modules").resolve("inner"),
+                    root.resolve("generated").resolve("client"), root.resolve("generated"))) {
+                Files.createDirectories(packageRoot);
+                Files.writeString(packageRoot.resolve("Ballerina.toml"),
+                        "[package]\norg = \"scan\"\nname = \"nested\"\nversion = \"0.1.0\"\n");
+                Files.writeString(packageRoot.resolve("main.bal"), "public function main() {}\n");
+                // The scan target defaults to the current directory
+                System.setProperty("user.dir", packageRoot.toString());
+                ScanCmd scanCmd = new ScanCmd(printStream);
+                Assert.assertEquals(scanCmd.getProject().sourceRoot(), packageRoot.toAbsolutePath().normalize());
+                Files.delete(packageRoot.resolve("Ballerina.toml"));
+                Files.delete(packageRoot.resolve("main.bal"));
+            }
+        } finally {
+            System.setProperty("user.dir", userDir);
+            ProjectUtils.deleteDirectory(root);
+        }
     }
 
     @Test(description = "test scan command with single file project with single file as argument")
@@ -327,9 +557,10 @@ public class ScanCmdTest extends BaseTest {
         JsonArray scannedFiles = scanData.getAsJsonArray("scannedFiles");
         Assert.assertEquals(scannedFiles.size(), 2);
         JsonObject mainFile = findScannedFile(scannedFiles, validBalProject.resolve("main.bal"));
-        // Project documents come first; files only known through issues follow
-        Assert.assertEquals(scannedFiles.get(0).getAsJsonObject(), mainFile);
         JsonObject secondFile = findScannedFile(scannedFiles, otherFile);
+        // Files are listed by path, whether they are project documents or known only through issues
+        Assert.assertEquals(scannedFiles.get(0).getAsJsonObject(), secondFile);
+        Assert.assertEquals(scannedFiles.get(1).getAsJsonObject(), mainFile);
         Assert.assertEquals(mainFile.getAsJsonArray("issues").size(), 2);
         Assert.assertEquals(secondFile.getAsJsonArray("issues").size(), 1);
         Assert.assertEquals(secondFile.get("fileContent").getAsString(),

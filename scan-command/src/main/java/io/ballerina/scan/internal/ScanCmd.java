@@ -22,7 +22,7 @@ import io.ballerina.cli.BLauncherCmd;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.directory.BuildProject;
-import io.ballerina.projects.directory.SingleFileProject;
+import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectConstants;
 import io.ballerina.projects.util.ProjectPaths;
 import io.ballerina.projects.util.ProjectUtils;
@@ -84,6 +84,7 @@ import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_RULE_PREFIX
 import static io.ballerina.scan.internal.ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.RUNNING_SCANS_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.SCAN_COMMAND;
+import static io.ballerina.scan.internal.ScanToolConstants.SCAN_DESCRIPTION;
 import static io.ballerina.scan.utils.ScanUtils.convertIssuesToJsonString;
 import static io.ballerina.scan.utils.ScanUtils.convertIssuesToSarifString;
 import static io.ballerina.scan.utils.ScanUtils.joinWith;
@@ -93,7 +94,7 @@ import static io.ballerina.scan.utils.ScanUtils.joinWith;
  *
  * @since 0.1.0
  */
-@CommandLine.Command(name = SCAN_COMMAND, description = "Perform static code analysis for Ballerina packages")
+@CommandLine.Command(name = SCAN_COMMAND, description = SCAN_DESCRIPTION)
 public class ScanCmd implements BLauncherCmd {
     private static final String FAIL_ON_SEVERITY_OPTION = "--fail-on-severity";
     private static final String FAIL_ON_COUNT_OPTION = "--fail-on-count";
@@ -128,7 +129,7 @@ public class ScanCmd implements BLauncherCmd {
 
     private Path projectPath;
 
-    @CommandLine.Option(names = { "--help", "-h", "?" }, hidden = true)
+    @CommandLine.Option(names = { "--help", "-h" }, hidden = true)
     private boolean helpFlag;
 
     @CommandLine.Option(names = "--platform-triggered",
@@ -293,7 +294,7 @@ public class ScanCmd implements BLauncherCmd {
     @Override
     @SuppressWarnings("deprecation")
     public void printUsage(StringBuilder out) {
-        out.append("Tool providing static code analysis support for Ballerina");
+        out.append(SCAN_DESCRIPTION);
     }
 
     @Override
@@ -938,14 +939,16 @@ public class ScanCmd implements BLauncherCmd {
         List<Issue> externalIssues = projectAnalyzer.runExternalAnalyzers(rules.externalAnalyzers());
         failOnCompilationErrors(projectAnalyzer);
 
-        List<Issue> issues = projectAnalyzer.analyze(rules.coreRules());
-        issues.addAll(externalIssues);
+        List<Issue> foundIssues = projectAnalyzer.analyze(rules.coreRules());
+        foundIssues.addAll(externalIssues);
         // Before rule selection and suppressions, so that leaving out an issue does not renumber the others
-        Fingerprints.assign(project, issues);
+        Fingerprints.assign(project, foundIssues);
 
         PackageConfig config = packageScan.config();
         RuleSelection ruleSelection = config.ruleSelection();
-        issues.removeIf(issue -> !ruleSelection.selects(issue.rule().id()));
+        foundIssues.removeIf(issue -> !ruleSelection.selects(issue.rule().id()));
+        // Platforms receive the issues in the order the reports list them
+        List<Issue> issues = ScanUtils.inReportOrder(foundIssues);
 
         SuppressionOutcome suppressionOutcome = SuppressionFilter.apply(project, issues,
                 ProjectAnalyzer.rules(rules.coreRules(), rules.externalAnalyzers()), ruleSelection,
@@ -1126,57 +1129,93 @@ public class ScanCmd implements BLauncherCmd {
      * Loads the project to scan.
      *
      * @return the project
-     * @throws RuntimeException if the path is not a valid Ballerina project, which exits as an invalid target
+     * @throws RuntimeException if the path is not a package or source file, which exits as an invalid target, or if
+     *                          it cannot be loaded, which exits as a runtime error
      */
     protected Project getProject() {
         return loadTarget();
     }
 
+    /**
+     * Loads the package or source file to scan. A directory with a Ballerina.toml is loaded as that package; the
+     * project loader decides whether a source file stands alone, and any other path is rejected without loading.
+     */
     private Project loadTarget() {
-        if (Files.isDirectory(projectPath)) {
-            if (!Files.isRegularFile(projectPath.resolve(ProjectConstants.BALLERINA_TOML))) {
-                throw ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.INVALID_PROJECT_PATH,
-                        projectPath), List.of());
+        boolean sourceFile = Files.isRegularFile(projectPath)
+                && projectPath.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT);
+        // A relative path such as '.' has no parent to find the package root from
+        Path target = projectPath.toAbsolutePath().normalize();
+        if (!sourceFile) {
+            if (!Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
+                throw invalidTarget();
             }
-            // A relative path such as '.' has no parent to find the package root from
-            Path packageRoot = projectPath.toAbsolutePath().normalize();
-            return loadProject(() -> BuildProject.load(packageRoot));
+            // The loader would load an enclosing package for a package inside a modules or generated directory
+            return loadProject(() -> BuildProject.load(target));
         }
-        if (!Files.isRegularFile(projectPath) || !projectPath.toString().endsWith(ProjectConstants.BLANG_SOURCE_EXT)) {
-            throw ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.INVALID_PROJECT_PATH, projectPath),
-                    List.of());
+        if (isInBala(target)) {
+            throw invalidTarget();
         }
-        Optional<Path> packageRoot = getEnclosingPackageRoot();
-        if (packageRoot.isPresent()) {
-            throw ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.FILE_IN_PACKAGE, projectPath,
-                    packageRoot.get()), List.of());
+        Project project;
+        try {
+            project = ProjectLoader.loadProject(target);
+        } catch (RuntimeException ex) {
+            Optional<Path> packageRoot = enclosingPackageRoot();
+            if (packageRoot.isPresent()) {
+                throw fileInPackage(packageRoot.get());
+            }
+            throw loadFailure(ex);
         }
-        Path balFile = projectPath.toAbsolutePath().normalize();
-        return loadProject(() -> SingleFileProject.load(balFile));
+        return switch (project.kind()) {
+            case SINGLE_FILE_PROJECT -> project;
+            case BUILD_PROJECT -> throw fileInPackage(project.sourceRoot());
+            default -> throw invalidTarget();
+        };
     }
 
-    /**
-     * Loads the package or file to scan, failing as a runtime error when it cannot be loaded.
-     */
     private Project loadProject(Supplier<Project> loader) {
         try {
             return loader.get();
         } catch (RuntimeException ex) {
-            throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
-                    List.of("error: " + ScanFailure.describe(ex)));
+            throw loadFailure(ex);
         }
     }
 
-    private Optional<Path> getEnclosingPackageRoot() {
+    private ScanFailure loadFailure(RuntimeException ex) {
+        return ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
+                List.of("error: " + ScanFailure.describe(ex)));
+    }
+
+    // A file the loader cannot load has no project, so its package root is found from the path
+    private Optional<Path> enclosingPackageRoot() {
         try {
-            Path absolutePath = projectPath.toAbsolutePath().normalize();
-            if (ProjectPaths.isStandaloneBalFile(absolutePath)) {
-                return Optional.empty();
-            }
-            return Optional.of(ProjectPaths.packageRoot(absolutePath));
+            return Optional.of(ProjectPaths.packageRoot(projectPath.toAbsolutePath().normalize()));
         } catch (RuntimeException ex) {
             return Optional.empty();
         }
+    }
+
+    // A source file of a bala is not a target, even when the bala is damaged and loads as a single file; the
+    // search stops at the nearest package, so a bala.json further up does not reject the files of a package
+    private static boolean isInBala(Path file) {
+        for (Path directory = file.getParent(); directory != null; directory = directory.getParent()) {
+            if (Files.isRegularFile(directory.resolve(ProjectConstants.BALLERINA_TOML))) {
+                return false;
+            }
+            if (Files.isRegularFile(directory.resolve(ProjectConstants.BALA_JSON))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private ScanFailure fileInPackage(Path packageRoot) {
+        return ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.FILE_IN_PACKAGE, projectPath,
+                packageRoot.toAbsolutePath().normalize()), List.of());
+    }
+
+    private ScanFailure invalidTarget() {
+        return ScanFailure.invalidTarget(DiagnosticLog.error(DiagnosticCode.INVALID_PROJECT_PATH, projectPath),
+                List.of());
     }
 
     /**
