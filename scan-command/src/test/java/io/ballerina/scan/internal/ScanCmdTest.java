@@ -1663,4 +1663,61 @@ public class ScanCmdTest extends BaseTest {
             ProjectUtils.deleteDirectory(root);
         }
     }
+
+    @Test(description = "test a package whose build tools generate code that imports a dependency its "
+            + "Dependencies.toml does not lock is not scanned, after the tool output, and Dependencies.toml is not "
+            + "changed")
+    void testUnlockedDependenciesOfGeneratedModules() throws IOException {
+        Path root = Files.createTempDirectory("generated-unlocked-dependencies");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.generator]]
+                    id = "generate"
+                    targetModule = "tools.gen"
+                    """, StandardOpenOption.APPEND);
+            // The module an earlier build generated, which imports only dependencies that are locked
+            Path module = Files.createDirectories(ballerinaProject.resolve("generated").resolve("gen"));
+            Files.writeString(module.resolve("value.bal"), """
+                    import ballerina/lang.regexp as _;
+
+                    public function value() returns int => 1;
+                    """);
+            String dependenciesToml = Files.readString(ballerinaProject.resolve("Dependencies.toml"));
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream) {
+                    try {
+                        Files.writeString(module.resolve("value.bal"), """
+                                import ballerina/lang.regexp as _;
+                                import ballerina/lang.array as _;
+
+                                public function value() returns int => 1;
+                                """);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    toolStream.println("\tgenerator(generate)");
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.startsWith("\tgenerator(generate)\n\nbal scan: error: cannot scan package "
+                    + "'demo/tools': its Dependencies.toml is out of date, as it does not lock "), output);
+            String error = output.lines().filter(line -> line.contains("does not lock")).findFirst().orElseThrow();
+            Assert.assertTrue(error.contains("'ballerina/lang.array'") && !error.contains("'ballerina/lang.regexp'"),
+                    error);
+            Assert.assertEquals(Files.readString(ballerinaProject.resolve("Dependencies.toml")), dependenciesToml);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
 }

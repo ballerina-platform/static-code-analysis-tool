@@ -1207,12 +1207,13 @@ public class ScanCmd implements BLauncherCmd {
         // Listing the rules does not need the generated modules, so it does not write them
         if (!listRules && project instanceof BuildProject buildProject
                 && !buildProject.currentPackage().manifest().tools().isEmpty()) {
-            // A package without a lock file is reported before the tools write anything
+            // A package whose lock file is missing or out of date is reported before the tools write anything
             if (!ProjectUtils.isProjectEmpty(project)) {
                 ScanUtils.requireLockedDependencies(project);
             }
             runBuildTools(buildProject);
-            // Loaded again, so that the generated modules are read
+            // Loaded again, so that the generated modules are read; run checks Dependencies.toml again for the
+            // dependencies the generated code imports
             project = loadTarget();
         }
         return project;
