@@ -95,6 +95,8 @@ public enum DiagnosticCode {
     UNRESOLVED_DEPENDENCIES("STATIC_ANALYSIS_ERROR_070", "unresolved.dependencies"),
     INVALID_JSON_FORMAT_RULE_FIELD("STATIC_ANALYSIS_ERROR_071", "invalid.json.format.rule.field"),
     INVALID_JSON_RULES_FILE("STATIC_ANALYSIS_ERROR_072", "invalid.json.rules.file"),
+    NO_WORKSPACE_PLATFORMS("STATIC_ANALYSIS_ERROR_073", "no.workspace.platforms"),
+    WORKSPACE_PLATFORMS_IN_PACKAGE_SCAN("STATIC_ANALYSIS_ERROR_074", "workspace.platforms.in.package.scan"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
     UNKNOWN_RULE_PROVIDER("STATIC_ANALYSIS_WARNING_006", "unknown.rule.provider"),
@@ -108,7 +110,8 @@ public enum DiagnosticCode {
     WORKSPACE_RULE_NOT_AVAILABLE("STATIC_ANALYSIS_WARNING_014", "workspace.rule.not.available"),
     SCAN_FILE_OVERRIDDEN("STATIC_ANALYSIS_WARNING_016", "scan.file.overridden"),
     DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option"),
-    PACKAGE_PLATFORMS_IGNORED("STATIC_ANALYSIS_WARNING_019", "package.platforms.ignored");
+    PACKAGE_PLATFORMS_IGNORED("STATIC_ANALYSIS_WARNING_019", "package.platforms.ignored"),
+    WORKSPACE_PLATFORMS_NOT_REPORTED("STATIC_ANALYSIS_WARNING_020", "workspace.platforms.not.reported");
 
     private final String diagnosticId;
     private final String messageKey;

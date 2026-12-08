@@ -86,6 +86,10 @@ public class ScanTomlFile {
         this.remoteLocation = remoteLocation;
     }
 
+    Optional<String> getRemoteLocation() {
+        return Optional.ofNullable(remoteLocation);
+    }
+
     void setFailOnSeverity(GateSeverity severity) {
         failOnSeverity = severity;
         writtenSettings.put(GATE_FAIL_ON_SEVERITY_SETTING, "\"" + severity + "\"");

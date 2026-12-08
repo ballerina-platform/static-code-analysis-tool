@@ -669,7 +669,7 @@ public final class ScanUtils {
             JsonObject artifactLocation = new JsonObject();
             String relativePath = relativePaths.get(issue);
             if (relativePath != null) {
-                artifactLocation.addProperty("uri", relativePath);
+                artifactLocation.addProperty("uri", toUriReference(relativePath));
                 artifactLocation.addProperty("uriBaseId", SARIF_SRCROOT);
             } else {
                 artifactLocation.addProperty("uri", issueImpl.location().lineRange().fileName());
@@ -720,8 +720,26 @@ public final class ScanUtils {
     }
 
     // SARIF resolves a relative URI against a base URI only when the base ends with a slash
+    /**
+     * Returns a relative path with forward slashes as a relative URI reference, percent-encoding every character
+     * that is not allowed in a path segment. A colon is encoded too, so that a first segment such as {@code a:b} is
+     * not read as a URI scheme.
+     */
+    private static String toUriReference(String relativePath) {
+        StringBuilder uri = new StringBuilder();
+        for (byte b : relativePath.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xFF);
+            if (c < 0x80 && (Character.isLetterOrDigit(c) || "-._~/!$&'()*+,;=@".indexOf(c) >= 0)) {
+                uri.append(c);
+            } else {
+                uri.append('%').append(String.format("%02X", b & 0xFF));
+            }
+        }
+        return uri.toString();
+    }
+
     private static String toDirectoryUri(Path directory) {
-        String uri = directory.toUri().toString();
+        String uri = directory.toUri().toASCIIString();
         return uri.endsWith("/") ? uri : uri + "/";
     }
 
@@ -1635,23 +1653,58 @@ public final class ScanUtils {
      */
     public static Optional<Path> packageScanTomlPath(Path packageRoot) {
         Path root = packageRoot.toAbsolutePath().normalize();
-        Path ballerinaTomlPath = root.resolve(ProjectConstants.BALLERINA_TOML);
-        if (Files.isRegularFile(ballerinaTomlPath)) {
-            Toml ballerinaToml;
-            try {
-                ballerinaToml = Toml.read(ballerinaTomlPath);
-            } catch (IOException ex) {
-                throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.READING_CONFIG_FILE, ex.getMessage()));
-            }
-            Optional<String> configPath = ballerinaToml.getTable(SCAN_TABLE)
-                    .flatMap(scanTable -> scanTable.<TomlValueNode>get(SCAN_FILE_FIELD))
-                    .map(value -> value.toNativeValue().toString());
-            if (configPath.isPresent()) {
-                return isUrl(configPath.get()) ? Optional.empty()
-                        : convertConfigurationPath(configPath.get()).map(path -> root.resolve(path).normalize());
-            }
+        Optional<String> configPath = configPath(root);
+        if (configPath.isPresent()) {
+            return isUrl(configPath.get()) ? Optional.empty()
+                    : convertConfigurationPath(configPath.get()).map(path -> root.resolve(path).normalize());
         }
         return Optional.of(root.resolve(SCAN_FILE));
+    }
+
+    /**
+     * Returns whether the Scan.toml file a package uses is the Scan.toml file of the workspace that lists it: read as
+     * the workspace file, or through a {@code configPath} that names the same file or URL as the workspace's.
+     *
+     * @param packageRoot  the root of the package
+     * @param scanTomlFile the Scan.toml file the package uses
+     * @return true when the file is the workspace's
+     * @throws ScanToolException if a Ballerina.toml file cannot be read
+     * @since 0.15.0
+     */
+    public static boolean isEnclosingWorkspaceScanToml(Path packageRoot, ScanTomlFile scanTomlFile) {
+        if (scanTomlFile.isWorkspaceFile()) {
+            return true;
+        }
+        if (scanTomlFile.getPath().isEmpty()) {
+            return false;
+        }
+        Optional<Path> workspaceRoot = enclosingWorkspaceRoot(packageRoot);
+        if (workspaceRoot.isEmpty()) {
+            return false;
+        }
+        Optional<String> remoteLocation = scanTomlFile.getRemoteLocation();
+        if (remoteLocation.isPresent()) {
+            return configPath(workspaceRoot.get()).map(remoteLocation.get()::equals).orElse(false);
+        }
+        Path file = scanTomlFile.getPath().get().toAbsolutePath().normalize();
+        return packageScanTomlPath(workspaceRoot.get()).map(file::equals).orElse(false);
+    }
+
+    // The [scan] configPath of the Ballerina.toml file at a root, as written
+    private static Optional<String> configPath(Path root) {
+        Path ballerinaTomlPath = root.resolve(ProjectConstants.BALLERINA_TOML);
+        if (!Files.isRegularFile(ballerinaTomlPath)) {
+            return Optional.empty();
+        }
+        Toml ballerinaToml;
+        try {
+            ballerinaToml = Toml.read(ballerinaTomlPath);
+        } catch (IOException ex) {
+            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.READING_CONFIG_FILE, ex.getMessage()));
+        }
+        return ballerinaToml.getTable(SCAN_TABLE)
+                .flatMap(scanTable -> scanTable.<TomlValueNode>get(SCAN_FILE_FIELD))
+                .map(value -> value.toNativeValue().toString());
     }
 
     /**

@@ -1122,6 +1122,17 @@ public class ScanCmdTest extends BaseTest {
                 "include enabled");
         Assert.assertTrue(content.contains("\"ruleIndex\": 0"), "SARIF result should include ruleIndex");
         Assert.assertTrue(content.contains("\"snippet\""), "SARIF region should include a source snippet");
+
+        JsonObject run = JsonParser.parseString(content).getAsJsonObject().getAsJsonArray("runs").get(0)
+                .getAsJsonObject();
+        Assert.assertEquals(run.getAsJsonObject("originalUriBaseIds").getAsJsonObject("%SRCROOT%").get("uri")
+                .getAsString(), workspacePath.toAbsolutePath().normalize().toUri().toASCIIString()
+                .replaceAll("([^/])$", "$1/"));
+        for (JsonElement result : run.getAsJsonArray("results")) {
+            JsonObject artifactLocation = result.getAsJsonObject().getAsJsonArray("locations").get(0)
+                    .getAsJsonObject().getAsJsonObject("physicalLocation").getAsJsonObject("artifactLocation");
+            Assert.assertEquals(artifactLocation.get("uriBaseId").getAsString(), "%SRCROOT%", content);
+        }
     }
 
     @Test(description = "test scan command with exclude rules flag")
@@ -1684,11 +1695,12 @@ public class ScanCmdTest extends BaseTest {
                     streams[1]);
             Assert.assertFalse(streams[1].contains("Running scans on"), streams[1]);
 
-            // So does a workspace without a Scan.toml
+            // So does a workspace without a Scan.toml, saying that the packages' platforms are not used
             Files.delete(workspaceScanToml);
             streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
-            Assert.assertTrue(streams[1].contains("bal scan: error: platform 'examplePlatform' is not available"),
-                    streams[1]);
+            Assert.assertTrue(streams[1].contains("bal scan: error: platform 'examplePlatform' is not available; a "
+                    + "workspace scan reports only to the platforms of the workspace Scan.toml, and the workspace has "
+                    + "none"), streams[1]);
             Assert.assertFalse(streams[1].contains("Running scans on"), streams[1]);
         } finally {
             Files.deleteIfExists(workspaceScanToml);
@@ -1712,8 +1724,7 @@ public class ScanCmdTest extends BaseTest {
             new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform");
             ScanFailure failure = Assert.expectThrows(ScanFailure.class,
                     () -> scanCmd.executeProject(BuildProject.load(packageRoot)));
-            Assert.assertEquals(failure.reportLines().get(0), "bal scan: error: platform 'examplePlatform' is not "
-                    + "available; add its plugin to the [[platform]] table of Scan.toml");
+            Assert.assertEquals(failure.reportLines().get(0), workspacePlatformsInPackageScan(workspaceScanToml));
             Assert.assertFalse(err.toString(StandardCharsets.UTF_8).contains("Reporting issues to"));
         } finally {
             System.setProperty("user.dir", userDir);
@@ -1744,8 +1755,7 @@ public class ScanCmdTest extends BaseTest {
             new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform");
             ScanFailure failure = Assert.expectThrows(ScanFailure.class,
                     () -> scanCmd.executeProject(BuildProject.load(packageRoot)));
-            Assert.assertEquals(failure.reportLines().get(0), "bal scan: error: platform 'examplePlatform' is not "
-                    + "available; add its plugin to the [[platform]] table of Scan.toml");
+            Assert.assertEquals(failure.reportLines().get(0), workspacePlatformsInPackageScan(workspaceScanToml));
             Assert.assertFalse(err.toString(StandardCharsets.UTF_8).contains("Reporting issues to"));
         } finally {
             System.setProperty("user.dir", userDir);
@@ -1753,6 +1763,113 @@ public class ScanCmdTest extends BaseTest {
             Files.deleteIfExists(workspaceScanToml);
             Files.deleteIfExists(packageRoot.resolve("analysis-issues.json"));
             Files.deleteIfExists(packageRoot.resolve("platform-arguments.json"));
+        }
+    }
+
+    @Test(description = "test a platform-triggered scan of a package whose configPath names its workspace "
+            + "Scan.toml warns that the workspace's platforms are not reported to")
+    void testPlatformTriggeredPackageScanWarnsAboutWorkspacePlatforms() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        Path packageRoot = workspacePath.resolve("first-package").toAbsolutePath();
+        Path ballerinaToml = packageRoot.resolve("Ballerina.toml");
+        String originalBallerinaToml = Files.readString(ballerinaToml);
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setProperty("user.dir", packageRoot.toString());
+        try {
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            Files.writeString(ballerinaToml, originalBallerinaToml + """
+
+                    [scan]
+                    configPath = "../Scan.toml"
+                    """);
+            ScanCmd scanCmd = new ScanCmd(printStream, new PrintStream(err, true, StandardCharsets.UTF_8));
+            new CommandLine(scanCmd).parseArgs("--platform-triggered");
+            scanCmd.executeProject(BuildProject.load(packageRoot));
+            String stderr = err.toString(StandardCharsets.UTF_8);
+            Assert.assertTrue(stderr.contains("bal scan: warning: the platforms of "
+                    + workspaceScanToml.toAbsolutePath().normalize() + " are not reported to: it is the workspace "
+                    + "Scan.toml, whose platforms only a workspace scan reports to; scan the workspace instead"),
+                    stderr);
+            Assert.assertFalse(stderr.contains("Reporting issues to"), stderr);
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.writeString(ballerinaToml, originalBallerinaToml);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(packageRoot.resolve("analysis-issues.json"));
+            Files.deleteIfExists(packageRoot.resolve("platform-arguments.json"));
+        }
+    }
+
+    @Test(description = "test a package whose configPath URL is the workspace's is not reported to the workspace's "
+            + "platforms when scanned on its own")
+    void testPackageRemoteConfigPathToWorkspaceFileIgnoresWorkspacePlatforms() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms")
+                .toAbsolutePath();
+        Path packageRoot = workspacePath.resolve("first-package");
+        Path workspaceBallerinaToml = workspacePath.resolve("Ballerina.toml");
+        Path packageBallerinaToml = packageRoot.resolve("Ballerina.toml");
+        String originalWorkspaceToml = Files.readString(workspaceBallerinaToml);
+        String originalPackageToml = Files.readString(packageBallerinaToml);
+        String url = "https://example.invalid/Scan.toml";
+        String scanSection = System.lineSeparator() + "[scan]" + System.lineSeparator() + "configPath = \"" + url
+                + "\"" + System.lineSeparator();
+        // The remote file is read from its cache, so that the test does not need the network
+        String cacheName = Integer.toHexString(url.hashCode()) + "-Scan.toml";
+        List<Path> targetDirs = List.of(packageRoot.resolve("target"), workspacePath.resolve("target"));
+        List<Path> caches = targetDirs.stream().map(targetDir -> targetDir.resolve(cacheName)).toList();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setProperty("user.dir", packageRoot.toString());
+        try {
+            Files.writeString(workspaceBallerinaToml, originalWorkspaceToml + scanSection);
+            Files.writeString(packageBallerinaToml, originalPackageToml + scanSection);
+            for (Path targetDir : targetDirs) {
+                Files.createDirectories(targetDir);
+                Files.writeString(targetDir.resolve(cacheName), platformConfiguration(""));
+            }
+            ScanCmd scanCmd = new ScanCmd(printStream, new PrintStream(err, true, StandardCharsets.UTF_8));
+            new CommandLine(scanCmd).parseArgs("--platforms=examplePlatform");
+            ScanFailure failure = Assert.expectThrows(ScanFailure.class,
+                    () -> scanCmd.executeProject(BuildProject.load(packageRoot)));
+            Assert.assertEquals(failure.reportLines().get(0), "bal scan: error: cannot report to platform "
+                    + "'examplePlatform': this package uses " + url + ", the workspace Scan.toml, whose platforms "
+                    + "only a workspace scan reports to; scan the workspace instead");
+            Assert.assertFalse(err.toString(StandardCharsets.UTF_8).contains("Reporting issues to"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.writeString(workspaceBallerinaToml, originalWorkspaceToml);
+            Files.writeString(packageBallerinaToml, originalPackageToml);
+            for (Path cache : caches) {
+                Files.deleteIfExists(cache);
+            }
+            Files.deleteIfExists(packageRoot.resolve("analysis-issues.json"));
+            Files.deleteIfExists(packageRoot.resolve("platform-arguments.json"));
+        }
+    }
+
+    @Test(description = "test a workspace package whose configPath names the workspace Scan.toml is not warned that "
+            + "its platforms are ignored, as they are the workspace's")
+    void testWorkspacePackageConfigPathToWorkspaceFileIsNotWarned() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        Path ballerinaToml = workspacePath.resolve("first-package").resolve("Ballerina.toml");
+        String originalBallerinaToml = Files.readString(ballerinaToml);
+        try {
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            Files.writeString(ballerinaToml, originalBallerinaToml + """
+
+                    [scan]
+                    configPath = "../Scan.toml"
+                    """);
+            String[] streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
+            Assert.assertFalse(streams[1].contains("is ignored in a workspace scan"), streams[1]);
+            Assert.assertEquals(streams[1].split("Reporting issues to: examplePlatform\n", -1).length - 1, 1,
+                    streams[1]);
+        } finally {
+            Files.writeString(ballerinaToml, originalBallerinaToml);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(workspacePath.resolve("analysis-issues.json"));
+            Files.deleteIfExists(workspacePath.resolve("platform-arguments.json"));
         }
     }
 
@@ -1851,6 +1968,12 @@ public class ScanCmdTest extends BaseTest {
         return rootProject.resolve("test-static-code-analysis-platform-plugins")
                 .resolve("exampleOrg-static-code-analysis-platform-plugin").resolve("build").resolve("libs")
                 .resolve("exampleOrg-static-code-analysis-platform-plugin.jar");
+    }
+
+    private static String workspacePlatformsInPackageScan(Path workspaceScanToml) {
+        return "bal scan: error: cannot report to platform 'examplePlatform': this package uses "
+                + workspaceScanToml.toAbsolutePath().normalize() + ", the workspace Scan.toml, whose platforms only a "
+                + "workspace scan reports to; scan the workspace instead";
     }
 
     private String platformConfiguration(String extraArgument) throws IOException {

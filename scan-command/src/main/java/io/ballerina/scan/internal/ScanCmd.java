@@ -674,7 +674,9 @@ public class ScanCmd implements BLauncherCmd {
         scanningWorkspace = true;
         // Read before the packages, so that an error in it is reported once instead of for every package
         ScanTomlFile workspaceFile = workspaceDefaults(workspaceProject);
-        if (!listRules) {
+        if (!listRules && workspaceFile == null) {
+            failOnNamedPlatforms(DiagnosticCode.NO_WORKSPACE_PLATFORMS);
+        } else if (!listRules) {
             workspacePlatforms = selectPlatforms(workspaceFile, workspaceProject.sourceRoot(),
                     workspaceProject.targetDir());
         }
@@ -1025,28 +1027,44 @@ public class ScanCmd implements BLauncherCmd {
         List<SelectedPlatform> selectedPlatforms = List.of();
         if (scanningWorkspace && !listRules) {
             warnIgnoredPackagePlatforms(project, scanTomlFile);
+        } else if (!listRules && isEnclosingWorkspaceFile(project, scanTomlFile)) {
+            rejectWorkspacePlatforms(project, scanTomlFile);
         } else if (!listRules) {
-            // A package scanned on its own is not reported to the workspace's platforms, which hold the whole workspace
-            selectedPlatforms = selectPlatforms(isEnclosingWorkspaceFile(project, scanTomlFile) ? null : scanTomlFile,
-                    project.sourceRoot(), project.targetDir());
+            selectedPlatforms = selectPlatforms(scanTomlFile, project.sourceRoot(), project.targetDir());
         }
         return new PackageScan(project, scanTomlFile, config, selectedPlatforms);
     }
 
-    // A configPath can point a package at its workspace's Scan.toml, which it then reads without marking it as one
     private static boolean isEnclosingWorkspaceFile(Project project, ScanTomlFile scanTomlFile) {
-        if (scanTomlFile.isWorkspaceFile()) {
-            return true;
+        return project.kind() == ProjectKind.BUILD_PROJECT
+                && ScanUtils.isEnclosingWorkspaceScanToml(project.sourceRoot(), scanTomlFile);
+    }
+
+    /**
+     * Keeps a package scanned on its own from reporting to the platforms of the workspace Scan.toml it uses, as those
+     * hold the whole workspace: a named platform fails the scan, and a platform-triggered scan warns that the
+     * declared platforms are not reported to.
+     */
+    private void rejectWorkspacePlatforms(Project project, ScanTomlFile scanTomlFile) {
+        String file = scanTomlFile.isRemote() ? scanTomlFile.getDisplayPath(project.sourceRoot()).orElseThrow()
+                : scanTomlFile.getPath().map(path -> path.toAbsolutePath().normalize().toString())
+                .orElse(Constants.SCAN_FILE);
+        failOnNamedPlatforms(DiagnosticCode.WORKSPACE_PLATFORMS_IN_PACKAGE_SCAN, file);
+        if (platformTriggered && (!scanTomlFile.getPlatforms().isEmpty()
+                || !scanTomlFile.getPlatformsWithoutPath().isEmpty())) {
+            warn(DiagnosticLog.warning(DiagnosticCode.WORKSPACE_PLATFORMS_NOT_REPORTED, file));
         }
-        if (project.kind() != ProjectKind.BUILD_PROJECT || scanTomlFile.isRemote()
-                || scanTomlFile.getPath().isEmpty()) {
-            return false;
+    }
+
+    // Fails the scan with every platform named in --platforms, as none of them can be reported to
+    private void failOnNamedPlatforms(DiagnosticCode code, Object... arguments) {
+        List<String> named = quoted(platforms.stream().distinct().toList());
+        if (named.isEmpty()) {
+            return;
         }
-        Path packageFile = scanTomlFile.getPath().get().toAbsolutePath().normalize();
-        return ScanUtils.enclosingWorkspaceRoot(project.sourceRoot())
-                .flatMap(ScanUtils::packageScanTomlPath)
-                .map(packageFile::equals)
-                .orElse(false);
+        List<Object> messageArguments = new ArrayList<>(List.of(named.size(), joinWith(named, "and")));
+        messageArguments.addAll(List.of(arguments));
+        throw ScanFailure.runtime(DiagnosticLog.error(code, messageArguments.toArray()));
     }
 
     /**
@@ -1371,16 +1389,14 @@ public class ScanCmd implements BLauncherCmd {
      * when one is not declared or has no path. A platform is never reported to unless it is named on the command
      * line, or the scan is triggered by a platform.
      *
-     * @param scanTomlFile the file that declares the platforms, or null when none can be used
+     * @param scanTomlFile the file that declares the platforms
      * @param root         the root of the package or workspace scanned
      * @param targetDir    the target directory a remote plugin JAR is downloaded to
      */
     private List<SelectedPlatform> selectPlatforms(ScanTomlFile scanTomlFile, Path root, Path targetDir) {
         Map<String, ScanTomlFile.Platform> declared = new LinkedHashMap<>();
-        Set<String> withoutPath = scanTomlFile == null ? Set.of() : scanTomlFile.getPlatformsWithoutPath();
-        if (scanTomlFile != null) {
-            scanTomlFile.getPlatforms().forEach(platform -> declared.putIfAbsent(platform.name(), platform));
-        }
+        Set<String> withoutPath = scanTomlFile.getPlatformsWithoutPath();
+        scanTomlFile.getPlatforms().forEach(platform -> declared.putIfAbsent(platform.name(), platform));
         Set<String> declaredNames = new LinkedHashSet<>(declared.keySet());
         declaredNames.addAll(withoutPath);
         List<String> requested = requestedPlatforms(declaredNames);
@@ -1389,8 +1405,8 @@ public class ScanCmd implements BLauncherCmd {
         }
         Map<Boolean, List<String>> missing = requested.stream().filter(name -> !declared.containsKey(name))
                 .collect(Collectors.partitioningBy(withoutPath::contains));
-        failOnMissingPlatforms(quoted(missing.get(false)), quoted(missing.get(true)), scanTomlFile == null
-                ? Constants.SCAN_FILE : scanTomlFile.getDisplayPath(root).orElse(Constants.SCAN_FILE));
+        failOnMissingPlatforms(quoted(missing.get(false)), quoted(missing.get(true)),
+                scanTomlFile.getDisplayPath(root).orElse(Constants.SCAN_FILE));
         List<ScanTomlFile.Platform> selected = requested.stream().map(declared::get).toList();
 
         // Each JAR is loaded on its own, so that a broken one is blamed on the platform that names it
@@ -1434,7 +1450,7 @@ public class ScanCmd implements BLauncherCmd {
      * scan reports only to the platforms of the workspace Scan.toml.
      */
     private void warnIgnoredPackagePlatforms(Project project, ScanTomlFile scanTomlFile) {
-        if (scanTomlFile.isWorkspaceFile()) {
+        if (isEnclosingWorkspaceFile(project, scanTomlFile)) {
             return;
         }
         Set<String> declared = new LinkedHashSet<>();
