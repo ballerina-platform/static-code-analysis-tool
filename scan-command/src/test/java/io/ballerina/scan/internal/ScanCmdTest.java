@@ -51,6 +51,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -99,8 +100,7 @@ public class ScanCmdTest extends BaseTest {
 
         StringBuilder usageResult = new StringBuilder();
         scanCmd.printUsage(usageResult);
-        expected = "Tool providing static code analysis support for Ballerina";
-        Assert.assertEquals(usageResult.toString(), expected);
+        Assert.assertEquals(usageResult.toString(), ScanToolConstants.SCAN_DESCRIPTION);
 
         StringBuilder longDescription = new StringBuilder();
         scanCmd.printLongDesc(longDescription);
@@ -117,6 +117,62 @@ public class ScanCmdTest extends BaseTest {
         scanCmd.execute();
         String expected = getExpectedOutput("tool-help.txt");
         Assert.assertEquals(readOutput(true).trim(), expected);
+    }
+
+    @Test(description = "test the help keeps the man-page sections, uses one description everywhere, lists every "
+            + "visible option once in alphabetical order and fits in 80 columns")
+    void testHelpLayout() {
+        StringBuilder help = new StringBuilder();
+        new ScanCmd(printStream).printLongDesc(help);
+        List<String> lines = help.toString().lines().toList();
+        Assert.assertEquals(lines.stream().filter(line -> !line.isEmpty() && !line.startsWith(" ")).toList(),
+                List.of("NAME", "SYNOPSIS", "DESCRIPTION", "OPTIONS", "EXAMPLES"));
+        lines.forEach(line -> Assert.assertTrue(line.length() <= 80, "Line longer than 80 columns: " + line));
+
+        String description = ScanToolConstants.SCAN_DESCRIPTION;
+        Assert.assertEquals(lines.get(lines.indexOf("NAME") + 1).trim(), "ballerina-scan - " + description);
+        Assert.assertEquals(ScanCmd.class.getAnnotation(CommandLine.Command.class).description(),
+                new String[]{description});
+
+        List<String> optionLines = lines.subList(lines.indexOf("OPTIONS") + 1, lines.indexOf("EXAMPLES") - 1);
+        List<String> longNames = new ArrayList<>();
+        for (String line : optionLines) {
+            String names = line.trim().split(" {2,}")[0];
+            Assert.assertTrue(names.contains("--"), "Option line without a long option name: " + line);
+            longNames.add(names.substring(names.lastIndexOf("--")).split("[=\\[]")[0]);
+        }
+        Assert.assertEquals(longNames, longNames.stream().sorted().toList());
+        List<String> visibleOptions = new CommandLine(new ScanCmd(printStream)).getCommandSpec().options().stream()
+                .filter(option -> !option.hidden())
+                .map(CommandLine.Model.OptionSpec::longestName)
+                .sorted()
+                .toList();
+        List<String> listed = longNames.stream().filter(name -> !name.equals("--help")).toList();
+        Assert.assertEquals(listed, visibleOptions);
+        Assert.assertTrue(optionLines.stream().anyMatch(line -> line.trim().startsWith("-h, --help ")),
+                String.join("\n", optionLines));
+
+        List<String> exampleLines = lines.subList(lines.indexOf("EXAMPLES") + 1, lines.size()).stream()
+                .filter(line -> !line.isEmpty())
+                .toList();
+        for (int i = 0; i < exampleLines.size(); i += 2) {
+            Assert.assertTrue(exampleLines.get(i).trim().startsWith("# "), "Example without a comment: "
+                    + exampleLines.get(i));
+            Assert.assertTrue(i + 1 < exampleLines.size(), "Example comment without a command: "
+                    + exampleLines.get(i));
+            Assert.assertTrue(exampleLines.get(i + 1).trim().startsWith("$ bal scan"), "Example without a command: "
+                    + exampleLines.get(i + 1));
+        }
+    }
+
+    @Test(description = "test '?' is no longer an alias of --help but a path, as it does not start with a dash")
+    void testQuestionMarkIsNotHelp() throws IOException {
+        ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+        new CommandLine(scanCmd).parseArgs("?");
+        scanCmd.execute();
+        Assert.assertEquals(readOutput(true).trim(),
+                "bal scan: error: not a Ballerina package, workspace or source file: ?");
+        Assert.assertEquals(scanCmd.exitCode(), 3);
     }
 
     @Test(description = "test the usage line printed after a usage error matches the SYNOPSIS of the help")
@@ -353,7 +409,8 @@ public class ScanCmdTest extends BaseTest {
         assertTextRange(externalIssue);
     }
 
-    @Test(description = "test html analysis report omits rule metadata fields the rule does not define")
+    @Test(description = "test html analysis report omits the rule metadata fields the rule does not define, "
+            + "and gives a rule without a severity the one of its kind")
     void testScanReportWithMinimalRuleMetadata() throws IOException {
         Rule coreRule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG);
         Rule externalRule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG, "exampleOrg",
@@ -368,17 +425,36 @@ public class ScanCmdTest extends BaseTest {
         List<String> expectedIssueTypes = List.of("BUILT_IN", "EXTERNAL");
         for (int i = 0; i < reportIssues.size(); i++) {
             JsonObject issue = reportIssues.get(i).getAsJsonObject();
-            // No severity, help URI, tags or standards, and details/name fall back to the description, so
-            // only the always-present fields may appear.
+            // No help URI, tags or standards, and details/name fall back to the description, so only the
+            // always-present fields may appear.
             Assert.assertEquals(issue.keySet(),
-                    Set.of("ruleID", "name", "ruleKind", "issueType", "message", "textRange"));
+                    Set.of("ruleID", "name", "ruleKind", "severity", "issueType", "message", "textRange"));
             Assert.assertEquals(issue.get("ruleID").getAsString(), expectedRuleIds.get(i));
             Assert.assertEquals(issue.get("issueType").getAsString(), expectedIssueTypes.get(i));
             Assert.assertEquals(issue.get("name").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("message").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("ruleKind").getAsString(), "BUG");
+            Assert.assertEquals(issue.get("severity").getAsString(), "HIGH");
             assertTextRange(issue);
         }
+    }
+
+    @Test(description = "test html analysis report gives each rule kind its severity and keeps a declared one")
+    void testScanReportSeverityOfRuleKinds() throws IOException {
+        Rule vulnerability = RuleFactory.createRule(1, "rule 1", RuleKind.VULNERABILITY, "exampleOrg", "exampleName");
+        Rule codeSmell = RuleFactory.createRule(2, "rule 2", RuleKind.CODE_SMELL, "exampleOrg", "exampleName");
+        Rule declared = RuleFactory.createCoreRule(RuleImpl.builder().numericId(3).description("rule 3")
+                .ruleKind(RuleKind.BUG).severity(Severity.INFO));
+
+        JsonArray reportIssues = generateSingleFileReportIssues(List.of(
+                new IssueImpl(REPORT_ISSUE_LOCATION, vulnerability, Source.EXTERNAL, "main.bal", mainBalPath()),
+                new IssueImpl(REPORT_ISSUE_LOCATION, codeSmell, Source.EXTERNAL, "main.bal", mainBalPath()),
+                new IssueImpl(REPORT_ISSUE_LOCATION, declared, Source.BUILT_IN, "main.bal", mainBalPath())));
+        Map<String, String> severities = new HashMap<>();
+        reportIssues.forEach(issue -> severities.put(issue.getAsJsonObject().get("ruleID").getAsString(),
+                issue.getAsJsonObject().get("severity").getAsString()));
+        Assert.assertEquals(severities, Map.of("exampleOrg/exampleName:1", "MEDIUM", "exampleOrg/exampleName:2",
+                "LOW", "ballerina:3", "INFO"));
     }
 
     @Test(description = "test html analysis report leaves out details that just repeat the description")
