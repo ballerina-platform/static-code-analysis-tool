@@ -75,6 +75,7 @@ import io.ballerina.compiler.syntax.tree.TypeCastExpressionNode;
 import io.ballerina.compiler.syntax.tree.TypedBindingPatternNode;
 import io.ballerina.compiler.syntax.tree.VariableDeclarationNode;
 import io.ballerina.projects.Document;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.ScannerContext;
 
@@ -123,21 +124,23 @@ public class SecretChecker extends NodeVisitor {
 
     @Override
     public void visit(DefaultableParameterNode defaultableParameterNode) {
-        SecretNameMatcher.Kind kind = kind(defaultableParameterNode.paramName().map(Token::text).orElse(""));
+        String name = defaultableParameterNode.paramName().map(Token::text).orElse("");
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret() && defaultableParameterNode.expression() instanceof ExpressionNode expressionNode) {
-            validateExpression(expressionNode, kind);
+            validateExpression(expressionNode, kind, name);
         }
         super.visit(defaultableParameterNode);
     }
 
     @Override
     public void visit(SpecificFieldNode specificFieldNode) {
-        SecretNameMatcher.Kind kind = kind(fieldNameText(specificFieldNode));
+        String name = fieldNameText(specificFieldNode);
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret()) {
             if (specificFieldNode.valueExpr().isEmpty()) {
-                validateShorthandNotation(specificFieldNode, kind);
+                validateShorthandNotation(specificFieldNode, kind, name);
             } else {
-                validateExpression(specificFieldNode.valueExpr().get(), kind);
+                validateExpression(specificFieldNode.valueExpr().get(), kind, name);
             }
         }
         super.visit(specificFieldNode);
@@ -153,11 +156,12 @@ public class SecretChecker extends NodeVisitor {
         };
     }
 
-    private void validateShorthandNotation(SpecificFieldNode specificFieldNode, SecretNameMatcher.Kind kind) {
+    private void validateShorthandNotation(SpecificFieldNode specificFieldNode, SecretNameMatcher.Kind kind,
+                                           String name) {
         semanticModel.symbol(specificFieldNode)
                 .filter(symbol -> !(symbol instanceof VariableSymbol variable)
                         || canHoldSecret(variable.typeDescriptor()))
-                .ifPresent(symbol -> report(specificFieldNode, valueResolver.resolveSymbol(symbol), kind));
+                .ifPresent(symbol -> report(specificFieldNode, valueResolver.resolveSymbol(symbol), kind, name));
     }
 
     @Override
@@ -165,7 +169,7 @@ public class SecretChecker extends NodeVisitor {
         if (basicLiteralNode.kind() == SyntaxKind.STRING_LITERAL) {
             String cleanedLiteral = SecretValueFilter.literalValue(basicLiteralNode.literalToken().text());
             if (isUrlWithCredentials(cleanedLiteral)) {
-                reportHardCodedSecret(basicLiteralNode);
+                reportHardCodedSecretInUrl(basicLiteralNode);
             }
         }
         super.visit(basicLiteralNode);
@@ -184,7 +188,7 @@ public class SecretChecker extends NodeVisitor {
     @Override
     public void visit(TemplateExpressionNode templateExpressionNode) {
         if (isUrlTemplateWithCredentials(templateExpressionNode)) {
-            reportHardCodedSecret(templateExpressionNode);
+            reportHardCodedSecretInUrl(templateExpressionNode);
         }
         super.visit(templateExpressionNode);
     }
@@ -225,9 +229,10 @@ public class SecretChecker extends NodeVisitor {
 
     @Override
     public void visit(ModuleVariableDeclarationNode moduleVariableDeclarationNode) {
-        SecretNameMatcher.Kind kind = kind(variableName(moduleVariableDeclarationNode.typedBindingPattern()));
+        String name = variableName(moduleVariableDeclarationNode.typedBindingPattern());
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret() && moduleVariableDeclarationNode.initializer().isPresent()) {
-            validateExpression(moduleVariableDeclarationNode.initializer().get(), kind);
+            validateExpression(moduleVariableDeclarationNode.initializer().get(), kind, name);
         }
         super.visit(moduleVariableDeclarationNode);
     }
@@ -241,18 +246,20 @@ public class SecretChecker extends NodeVisitor {
 
     @Override
     public void visit(VariableDeclarationNode variableDeclarationNode) {
-        SecretNameMatcher.Kind kind = kind(variableName(variableDeclarationNode.typedBindingPattern()));
+        String name = variableName(variableDeclarationNode.typedBindingPattern());
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret() && variableDeclarationNode.initializer().isPresent()) {
-            validateExpression(variableDeclarationNode.initializer().get(), kind);
+            validateExpression(variableDeclarationNode.initializer().get(), kind, name);
         }
         super.visit(variableDeclarationNode);
     }
 
     @Override
     public void visit(AssignmentStatementNode assignmentStatementNode) {
-        SecretNameMatcher.Kind kind = targetKind(assignmentStatementNode.varRef());
+        String name = targetName(assignmentStatementNode.varRef());
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret()) {
-            validateExpression(assignmentStatementNode.expression(), kind);
+            validateExpression(assignmentStatementNode.expression(), kind, name);
         }
         super.visit(assignmentStatementNode);
     }
@@ -260,48 +267,51 @@ public class SecretChecker extends NodeVisitor {
     @Override
     public void visit(CompoundAssignmentStatementNode compoundAssignmentStatementNode) {
         if (compoundAssignmentStatementNode.binaryOperator().kind() == SyntaxKind.PLUS_TOKEN) {
-            SecretNameMatcher.Kind kind = targetKind(compoundAssignmentStatementNode.lhsExpression());
+            String name = targetName(compoundAssignmentStatementNode.lhsExpression());
+            SecretNameMatcher.Kind kind = kind(name);
             if (kind.isSecret()) {
-                validateExpression(compoundAssignmentStatementNode.rhsExpression(), kind);
+                validateExpression(compoundAssignmentStatementNode.rhsExpression(), kind, name);
             }
         }
         super.visit(compoundAssignmentStatementNode);
     }
 
-    private static SecretNameMatcher.Kind targetKind(Node target) {
+    // The name a value is assigned to, or an empty name, which is not a secret, for any other target
+    private static String targetName(Node target) {
         return switch (target) {
-            case SimpleNameReferenceNode variable -> kind(variable.name().text());
-            case FieldAccessExpressionNode fieldAccess -> kind(fieldAccess.fieldName().toSourceCode().trim());
-            case IndexedExpressionNode memberAccess -> SecretValueResolver.memberKey(memberAccess)
-                    .map(SecretNameMatcher::kind)
-                    .orElse(SecretNameMatcher.Kind.NONE);
-            default -> SecretNameMatcher.Kind.NONE;
+            case SimpleNameReferenceNode variable -> variable.name().text();
+            case FieldAccessExpressionNode fieldAccess -> fieldAccess.fieldName().toSourceCode().trim();
+            case IndexedExpressionNode memberAccess -> SecretValueResolver.memberKey(memberAccess).orElse("");
+            default -> "";
         };
     }
 
     @Override
     public void visit(NamedArgumentNode namedArgumentNode) {
-        SecretNameMatcher.Kind kind = kind(namedArgumentNode.argumentName().name().text());
+        String name = namedArgumentNode.argumentName().name().text();
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret()) {
-            validateExpression(namedArgumentNode.expression(), kind);
+            validateExpression(namedArgumentNode.expression(), kind, name);
         }
         super.visit(namedArgumentNode);
     }
 
     @Override
     public void visit(RecordFieldWithDefaultValueNode recordFieldWithDefaultValueNode) {
-        SecretNameMatcher.Kind kind = kind(recordFieldWithDefaultValueNode.fieldName().text().trim());
+        String name = recordFieldWithDefaultValueNode.fieldName().text().trim();
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret()) {
-            validateExpression(recordFieldWithDefaultValueNode.expression(), kind);
+            validateExpression(recordFieldWithDefaultValueNode.expression(), kind, name);
         }
         super.visit(recordFieldWithDefaultValueNode);
     }
 
     @Override
     public void visit(ObjectFieldNode objectFieldNode) {
-        SecretNameMatcher.Kind kind = kind(objectFieldNode.fieldName().text().trim());
+        String name = objectFieldNode.fieldName().text().trim();
+        SecretNameMatcher.Kind kind = kind(name);
         if (kind.isSecret() && objectFieldNode.expression().isPresent()) {
-            validateExpression(objectFieldNode.expression().get(), kind);
+            validateExpression(objectFieldNode.expression().get(), kind, name);
         }
         super.visit(objectFieldNode);
     }
@@ -417,11 +427,10 @@ public class SecretChecker extends NodeVisitor {
             Optional<ParameterSymbol> parameter = position < parameters.size()
                     ? Optional.of(parameters.get(position))
                     : restParameter;
-            SecretNameMatcher.Kind kind = parameter.flatMap(ParameterSymbol::getName)
-                    .map(this::parameterKind)
-                    .orElse(SecretNameMatcher.Kind.NONE);
+            String name = parameter.flatMap(ParameterSymbol::getName).orElse("");
+            SecretNameMatcher.Kind kind = name.isEmpty() ? SecretNameMatcher.Kind.NONE : parameterKind(name);
             if (kind.isSecret()) {
-                validateExpression(((PositionalArgumentNode) argument).expression(), kind);
+                validateExpression(((PositionalArgumentNode) argument).expression(), kind, name);
             }
             position++;
         }
@@ -432,30 +441,30 @@ public class SecretChecker extends NodeVisitor {
         return secretParameterKinds.computeIfAbsent(name, SecretNameMatcher::kind);
     }
 
-    private void validateExpression(ExpressionNode expressionNode, SecretNameMatcher.Kind kind) {
+    private void validateExpression(ExpressionNode expressionNode, SecretNameMatcher.Kind kind, String name) {
         if (expressionNode instanceof BracedExpressionNode braced) {
-            validateExpression(braced.expression(), kind);
+            validateExpression(braced.expression(), kind, name);
             return;
         }
         if (expressionNode instanceof TypeCastExpressionNode typeCast) {
-            validateExpression(typeCast.expression(), kind);
+            validateExpression(typeCast.expression(), kind, name);
             return;
         }
         // Each branch of a conditional or elvis expression is checked, and reported, where it is written.
         if (expressionNode instanceof ConditionalExpressionNode conditional) {
-            validateExpression(conditional.middleExpression(), kind);
-            validateExpression(conditional.endExpression(), kind);
+            validateExpression(conditional.middleExpression(), kind, name);
+            validateExpression(conditional.endExpression(), kind, name);
             return;
         }
         if (expressionNode instanceof BinaryExpressionNode binary
                 && binary.operator().kind() == SyntaxKind.ELVIS_TOKEN) {
             Stream.of(binary.lhsExpr(), binary.rhsExpr())
                     .filter(ExpressionNode.class::isInstance)
-                    .forEach(operand -> validateExpression((ExpressionNode) operand, kind));
+                    .forEach(operand -> validateExpression((ExpressionNode) operand, kind, name));
             return;
         }
         if (expressionNode.kind() == SyntaxKind.STRING_LITERAL) {
-            report(expressionNode, valueResolver.resolve(expressionNode), kind);
+            report(expressionNode, valueResolver.resolve(expressionNode), kind, name);
             return;
         }
         Optional<TypeSymbol> type = semanticModel.typeOf(expressionNode);
@@ -463,7 +472,7 @@ public class SecretChecker extends NodeVisitor {
                 && !type.map(SecretChecker::isByteArray).orElse(false)) {
             ((ListConstructorExpressionNode) expressionNode).expressions().forEach(member -> {
                 if (member instanceof ExpressionNode memberExpression) {
-                    validateExpression(memberExpression, kind);
+                    validateExpression(memberExpression, kind, name);
                 }
             });
             return;
@@ -472,7 +481,7 @@ public class SecretChecker extends NodeVisitor {
             // A map of secrets is checked value by value, while a record's fields are checked by their own names.
             MappingConstructorExpressionNode mapping = (MappingConstructorExpressionNode) expressionNode;
             if (valueResolver.isConstantMap(mapping).orElseGet(() -> type.map(SecretChecker::isMap).orElse(true))) {
-                mapping.fields().forEach(field -> validateMapValue(field, kind));
+                mapping.fields().forEach(field -> validateMapValue(field, kind, name));
             }
             return;
         }
@@ -484,7 +493,7 @@ public class SecretChecker extends NodeVisitor {
         if (containsUrlWithCredentials(expressionNode)) {
             return;
         }
-        report(expressionNode, valueResolver.resolve(expressionNode), kind);
+        report(expressionNode, valueResolver.resolve(expressionNode), kind, name);
     }
 
     // A list constant is typed by the shape of its value, so the type of the slot it is given to tells int[] from
@@ -500,21 +509,23 @@ public class SecretChecker extends NodeVisitor {
 
     // A field of a map of secrets is checked with the stricter of its own kind and the map's, as a token in a map of
     // passwords can hold any value of a password.
-    private void validateMapValue(MappingFieldNode field, SecretNameMatcher.Kind kind) {
+    private void validateMapValue(MappingFieldNode field, SecretNameMatcher.Kind kind, String mapName) {
         if (field instanceof SpecificFieldNode specificField) {
-            SecretNameMatcher.Kind fieldKind = kind(fieldNameText(specificField)).stricter(kind);
-            specificField.valueExpr().ifPresentOrElse(value -> validateExpression(value, fieldKind),
-                    () -> validateShorthandNotation(specificField, fieldKind));
+            String key = fieldNameText(specificField);
+            SecretNameMatcher.Kind fieldKind = kind(key).stricter(kind);
+            String name = memberName(mapName, key);
+            specificField.valueExpr().ifPresentOrElse(value -> validateExpression(value, fieldKind, name),
+                    () -> validateShorthandNotation(specificField, fieldKind, name));
         }
     }
 
-    private void report(Node node, SecretValueResolver.Value value, SecretNameMatcher.Kind kind) {
+    private void report(Node node, SecretValueResolver.Value value, SecretNameMatcher.Kind kind, String name) {
         if (!value.isReported(kind)) {
             return;
         }
         switch (value.origin()) {
-            case HARD_CODED -> reportHardCodedSecret(node);
-            case FIXED_VARIABLE -> reportNonConfigurableSecret(node);
+            case HARD_CODED -> reportHardCodedSecret(node, name);
+            case FIXED_VARIABLE -> reportNonConfigurableSecret(node, name);
             default -> { }
         }
     }
@@ -563,19 +574,55 @@ public class SecretChecker extends NodeVisitor {
         return unwrap(typeSymbol).typeKind() == TypeDescKind.MAP;
     }
 
-    private void reportHardCodedSecret(Node node) {
-        reportIssueOnce(node, HARD_CODED_SECRET.rule());
+    // A value of a map is named as a member of the map, such as passwords["admin"], when the map has a name
+    private static String memberName(String mapName, String key) {
+        String member = displayName(key);
+        return mapName.isBlank() || member.isEmpty() ? key : displayName(mapName) + "[\"" + member + "\"]";
     }
 
-    private void reportNonConfigurableSecret(Node node) {
-        reportIssueOnce(node, NON_CONFIGURABLE_SECRET.rule());
+    private void reportHardCodedSecretInUrl(Node node) {
+        reportIssueOnce(node, HARD_CODED_SECRET.rule(),
+                IssueDetails.builder().message("The URL holds a hard-coded password.").build());
     }
 
-    private void reportIssueOnce(Node node, Rule rule) {
+    // A secret without a name that can be quoted uses the description and hint of its rule
+    private void reportHardCodedSecret(Node node, String secretName) {
+        String name = displayName(secretName);
+        IssueDetails details = name.isBlank() || name.contains("`")
+                ? IssueDetails.builder().build()
+                : IssueDetails.builder()
+                        .message("`" + name + "` is set to a hard-coded secret.")
+                        .hint("Remove the secret from the source: read `" + name
+                                + "` from a configurable variable without a default value, or from a secret store.")
+                        .build();
+        reportIssueOnce(node, HARD_CODED_SECRET.rule(), details);
+    }
+
+    private void reportNonConfigurableSecret(Node node, String secretName) {
+        String name = displayName(secretName);
+        IssueDetails details = name.isBlank() || name.contains("`")
+                ? IssueDetails.builder().build()
+                : IssueDetails.builder()
+                        .message("`" + name + "` is set to a secret that is not configurable.")
+                        .hint("Read `" + name
+                                + "` from a configurable variable without a default value, or from a secret store.")
+                        .build();
+        reportIssueOnce(node, NON_CONFIGURABLE_SECRET.rule(), details);
+    }
+
+    // A map key written as a string literal is named without its quotes
+    private static String displayName(String name) {
+        String trimmed = name.strip();
+        return trimmed.length() >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")
+                ? trimmed.substring(1, trimmed.length() - 1)
+                : trimmed;
+    }
+
+    private void reportIssueOnce(Node node, Rule rule, IssueDetails details) {
         String issueKey = rule.id() + ":" + node.location().textRange().startOffset() + ":"
                 + node.location().textRange().length();
         if (reportedIssueKeys.add(issueKey)) {
-            scannerContext.getReporter().reportIssue(document, node.location(), rule);
+            scannerContext.getReporter().reportIssue(document, node.location(), rule, details);
         }
     }
 }

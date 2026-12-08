@@ -315,7 +315,7 @@
       "severity": "LOW",
       "description": "An operation always evaluates to `true` regardless of its operands' runtime values.",
       "fullDescription": "This operation always evaluates to `true` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`float:Infinity`, or short-circuiting with a literal `true`/`false`). This is usually unintended and indicates dead logic or a mistake in the condition.",
-      "hint": "Correct the condition so that its result depends on its operands, or remove the operation.",
+      "hint": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-7",
       "tags": [
         "trivial"
@@ -367,7 +367,7 @@
       "severity": "LOW",
       "description": "An operation always evaluates to `false` regardless of its operands' runtime values.",
       "fullDescription": "This operation always evaluates to `false` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`int:MIN_VALUE`/`float:Infinity`). This is usually unintended and indicates dead logic or a mistake in the condition.",
-      "hint": "Correct the condition so that its result depends on its operands, or remove the operation.",
+      "hint": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-8",
       "tags": [
         "trivial"
