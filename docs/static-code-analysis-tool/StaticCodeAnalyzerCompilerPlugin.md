@@ -82,6 +82,7 @@ public interface Rule {
    default Severity severity() { return null; }
    default List<String> tags() { return List.of(); }
    default Standards standards() { return null; }
+   default String hint() { return null; }
 }
 ```
 
@@ -97,6 +98,7 @@ The `Rule` interface consists of the following methods:
 - `severity()` - Returns the `Severity` of the rule (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`), or `null`.
 - `tags()` - Returns the tags of the rule.
 - `standards()` - Returns the CWE and OWASP Top 10 coverage of the rule, or `null`.
+- `hint()` - Returns a short instruction on how to fix an issue of the rule, or `null`. Issues of the rule use it unless the analyzer gives an issue a hint of its own.
 
 The `RuleKind` is an enum that represents the type of the rule.
 
@@ -157,6 +159,8 @@ package io.ballerina.scan;
 public interface Reporter {
    void reportIssue(Document reportedDocument, Location location, int ruleId);
    void reportIssue(Document reportedDocument, Location location, Rule rule);
+   default void reportIssue(Document reportedDocument, Location location, int ruleId, IssueDetails details) { ... }
+   default void reportIssue(Document reportedDocument, Location location, Rule rule, IssueDetails details) { ... }
 }
 ```
 
@@ -164,6 +168,18 @@ It consists of the following methods:
 
 - `reportIssue(Document, Location, int)` - allows reporting static analysis issues by accepting the numeric identifier of a rule.
 - `reportIssue(Document, Location, Rule)` - allows reporting static analysis issues by accepting a programmatically created rule.
+- `reportIssue(Document, Location, int, IssueDetails)` and `reportIssue(Document, Location, Rule, IssueDetails)` - report an issue with a message and a hint of its own, built from where the issue is, such as the name of the variable that holds a hard-coded secret.
+
+`IssueDetails` holds the message and hint of one issue. Both are optional: an issue without a message of its own uses the `description` of its rule, and one without a hint of its own uses the `hint` of its rule. A blank message or hint counts as none.
+
+```java
+reporter.reportIssue(document, location, 1, IssueDetails.builder()
+        .message("Variable 'password' holds a hard-coded secret")
+        .hint("Make 'password' a configurable variable")
+        .build());
+```
+
+`IssueDetails` and the `reportIssue` overloads that take it are new in this release of the scan tool. An analyzer that calls them fails with a `NoClassDefFoundError` or `NoSuchMethodError` under an older scan tool, so use them only when the analyzer needs this scan tool version or later. A `Reporter` implemented outside the scan tool, such as one used in the analyzer's own tests, reports an issue without its details unless it overrides both overloads.
 
 The reporters’ `reportIssue` method accepts the numeric identifier of a rule, matches it to the fully qualified identifier of the corresponding in-memory rule, and reports the `Issue` associated with that rule. 
 
@@ -177,6 +193,9 @@ public interface Issue {
     Location location();
     Rule rule();
     Source source();
+    default Map<String, String> partialFingerprints() { return Map.of(); }
+    default String message() { return rule().description(); }
+    default String hint() { return rule().hint(); }
 }
 ```
 
@@ -185,6 +204,9 @@ It consists of the following methods:
 - `location()` - Returns the [Location](https://github.com/ballerina-platform/ballerina-lang/blob/fcab497029f10a9424fa7c26f9592248d57843ee/compiler/ballerina-tools-api/src/main/java/io/ballerina/tools/diagnostics/Location.java) of the issue.
 - `rule()` - Returns the `Rule` associated with the issue.
 - `source()` - Returns the `Source` of the issue.
+- `partialFingerprints()` - Returns the fingerprints that let a platform track the issue across scans.
+- `message()` - Returns the message of the issue: the one the analyzer gave it, or the description of its rule.
+- `hint()` - Returns how to fix the issue: the hint the analyzer gave it, or the hint of its rule, or `null` when neither has one.
 
 The `Source` interface represents the source of the issue.
 
@@ -249,6 +271,7 @@ Create a `rules.json` file in the resources directory with static analysis rules
     "fullDescription": "A token written in source code is exposed to anyone with access to the code.",
     "helpUri": "https://example.com/rules/3",
     "severity": "HIGH",
+    "hint": "Read the token from a configurable variable.",
     "tags": ["security"],
     "standards": {
       "cwe": [798],
@@ -272,6 +295,7 @@ The following fields are optional. They are included in the JSON, SARIF and HTML
 - `name` - Human-readable name of the rule. Defaults to the description.
 - `fullDescription` - Full description of the rule. Defaults to the description.
 - `helpUri` - Link to the documentation of the rule.
+- `hint` - A short instruction on how to fix an issue of the rule, such as `Read the token from a configurable variable.` It is a string, or `null` for no hint; any other value fails the scan with `invalid 'hint' for rule <id> in plugin '<plugin>'`.
 - `severity` - One of `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. A rule without a severity is counted by its kind, `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`, in the quality gate, the SARIF level and the HTML report, and `bal scan --list-rules` shows that severity followed by `(kind)`, such as `HIGH (kind)`.
 - `tags` - Tags of the rule, as an array of strings.
 - `standards` - The CWE identifiers and OWASP Top 10 categories, by year, that the rule covers: `cwe` is a list of CWE numbers, and `owasp` a list of objects, each with a `year` and the `categories` of that edition, from `1` to `10`. A CWE number or year that is not a whole number of 1 or more, a category outside `1` to `10`, or an OWASP entry without a `year` fails the scan with an invalid standards error.

@@ -91,6 +91,7 @@ import static io.ballerina.scan.internal.ScanToolConstants.RULES_FILE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_DESCRIPTION;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_FULL_DESCRIPTION;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_HELP_URI;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_HINT;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_ID;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_KIND;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_NAME;
@@ -521,7 +522,7 @@ public class ProjectAnalyzer {
             getSeverity(pluginName, ruleId(ruleObject),
                     isString(severity) ? severity.getAsString() : severity.toString());
         }
-        for (String field : List.of(RULE_DESCRIPTION, RULE_NAME, RULE_FULL_DESCRIPTION, RULE_HELP_URI)) {
+        for (String field : List.of(RULE_DESCRIPTION, RULE_NAME, RULE_FULL_DESCRIPTION, RULE_HELP_URI, RULE_HINT)) {
             requireFieldType(pluginName, ruleObject, field, ProjectAnalyzer::isString, "a string");
         }
         requireFieldType(pluginName, ruleObject, RULE_TAGS,
