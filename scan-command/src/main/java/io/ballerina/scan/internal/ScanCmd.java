@@ -84,6 +84,7 @@ import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_RULE_PREFIX
 import static io.ballerina.scan.internal.ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.RUNNING_SCANS_LOG;
 import static io.ballerina.scan.internal.ScanToolConstants.SCAN_COMMAND;
+import static io.ballerina.scan.internal.ScanToolConstants.SCAN_DESCRIPTION;
 import static io.ballerina.scan.utils.ScanUtils.convertIssuesToJsonString;
 import static io.ballerina.scan.utils.ScanUtils.convertIssuesToSarifString;
 import static io.ballerina.scan.utils.ScanUtils.joinWith;
@@ -93,7 +94,7 @@ import static io.ballerina.scan.utils.ScanUtils.joinWith;
  *
  * @since 0.1.0
  */
-@CommandLine.Command(name = SCAN_COMMAND, description = "Perform static code analysis for Ballerina packages")
+@CommandLine.Command(name = SCAN_COMMAND, description = SCAN_DESCRIPTION)
 public class ScanCmd implements BLauncherCmd {
     private static final String FAIL_ON_SEVERITY_OPTION = "--fail-on-severity";
     private static final String FAIL_ON_COUNT_OPTION = "--fail-on-count";
@@ -128,7 +129,7 @@ public class ScanCmd implements BLauncherCmd {
 
     private Path projectPath;
 
-    @CommandLine.Option(names = { "--help", "-h", "?" }, hidden = true)
+    @CommandLine.Option(names = { "--help", "-h" }, hidden = true)
     private boolean helpFlag;
 
     @CommandLine.Option(names = "--platform-triggered",
@@ -293,7 +294,7 @@ public class ScanCmd implements BLauncherCmd {
     @Override
     @SuppressWarnings("deprecation")
     public void printUsage(StringBuilder out) {
-        out.append("Tool providing static code analysis support for Ballerina");
+        out.append(SCAN_DESCRIPTION);
     }
 
     @Override
