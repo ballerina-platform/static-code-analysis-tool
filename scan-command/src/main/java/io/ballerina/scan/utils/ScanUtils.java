@@ -631,7 +631,7 @@ public final class ScanUtils {
     }
 
     // Compares digit runs as numbers, so S2 comes before S10; IDs that differ only in leading zeros compare as text
-    private static int compareRuleIds(String first, String second) {
+    static int compareRuleIds(String first, String second) {
         int i = 0;
         int j = 0;
         while (i < first.length() && j < second.length()) {
