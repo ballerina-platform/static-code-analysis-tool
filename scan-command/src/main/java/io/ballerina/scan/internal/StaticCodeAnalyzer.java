@@ -256,10 +256,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
             return;
         }
         switch (rule) {
-            // A comparison of NaN with itself by <= or >= is false, so the result is stated only for other values
+            // NaN <= NaN and NaN >= NaN are false, so no result is stated for a value that can hold NaN
             case OPERATION_ALWAYS_EVALUATES_TO_TRUE -> {
-                if (isOrderingComparison(binaryExprNode) && canBeFloat(lhs)) {
-                    reportIssue(binaryExprNode, rule);
+                if (isOrderingComparison(binaryExprNode) && canHoldFloat(lhs)) {
+                    reportSelfComparison(binaryExprNode, lhs);
                 } else {
                     reportConstantResult(binaryExprNode, rule, Constants.Token.TRUE);
                 }
@@ -275,10 +275,40 @@ class StaticCodeAnalyzer extends NodeVisitor {
         return operator == SyntaxKind.LT_EQUAL_TOKEN || operator == SyntaxKind.GT_EQUAL_TOKEN;
     }
 
-    private boolean canBeFloat(Node expression) {
-        return semanticModel.typeOf(expression)
-                .map(type -> semanticModel.types().FLOAT.subtypeOf(type))
-                .orElse(true);
+    private void reportSelfComparison(Node comparison, Node operand) {
+        Optional<String> comparisonCode = code(comparison);
+        Optional<String> operandCode = code(operand);
+        IssueDetails details = comparisonCode.isPresent() && operandCode.isPresent()
+                ? IssueDetails.builder()
+                        .message("`" + comparisonCode.get() + "` compares `" + operandCode.get() + "` with itself.")
+                        .hint("Compare `" + operandCode.get() + "` with the intended value.")
+                        .build()
+                : IssueDetails.builder()
+                        .message("This comparison compares a value with itself.")
+                        .hint("Compare the value with the intended one.")
+                        .build();
+        reportIssue(comparison, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE, Optional.of(details));
+    }
+
+    // A float, a float constant such as NaN, or a list that can hold one; a type that could not be resolved can
+    private boolean canHoldFloat(Node expression) {
+        return semanticModel.typeOf(expression).map(StaticCodeAnalyzer::canHoldFloat).orElse(true);
+    }
+
+    private static boolean canHoldFloat(TypeSymbol typeSymbol) {
+        TypeSymbol type = SemanticUtils.unwrap(typeSymbol);
+        return switch (type) {
+            case UnionTypeSymbol union -> union.memberTypeDescriptors().stream()
+                    .anyMatch(StaticCodeAnalyzer::canHoldFloat);
+            case ArrayTypeSymbol array -> canHoldFloat(array.memberTypeDescriptor());
+            case TupleTypeSymbol tuple -> tuple.memberTypeDescriptors().stream()
+                    .anyMatch(StaticCodeAnalyzer::canHoldFloat)
+                    || tuple.restTypeDescriptor().map(StaticCodeAnalyzer::canHoldFloat).orElse(false);
+            default -> switch (type.typeKind()) {
+                case FLOAT, ANYDATA, ANY, JSON, READONLY, COMPILATION_ERROR -> true;
+                default -> false;
+            };
+        };
     }
 
     private void checkUsageOfAssignment(Node lhs, Node rhs, CoreRule rule, Node assignmentNode) {
@@ -293,7 +323,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 == SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT
                 ? statement.map(statementText -> IssueDetails.builder()
                         .message("`" + statementText + "` uses `" + targetText + "` on both sides.")
-                        .hint("Use the intended operand in `" + statementText + "`, or remove the statement.")
+                        .hint("Use the intended operand in `" + statementText + "`.")
                         .build())
                 : Optional.of(IssueDetails.builder()
                         .message("`" + targetText + "` is assigned to itself.")
@@ -362,12 +392,27 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 .map(code -> IssueDetails.builder()
                         .message("`" + code + "` always evaluates to `" + result + "`.")
                         .hint("Fix `" + code + "` so that its result depends on its operands, or replace it with `"
-                                + result + "`" + (hasCall(operation) ? ", keeping any call in it that must still run."
+                                + result + "`" + (hasCallThatRuns(operation)
+                                ? ", keeping any call in it that must still run."
                                 : "."))
                         .build()));
     }
 
-    // A call in an operation may have to run even when the operation is replaced by its result
+    // A call in an operation may have to run even when the operation is replaced by its result. The right operand
+    // of `true || f()` and `false && f()` is never evaluated, so its calls do not run.
+    private boolean hasCallThatRuns(Node operation) {
+        if (operation instanceof BinaryExpressionNode binary) {
+            SyntaxKind operator = binary.operator().kind();
+            if (operator == SyntaxKind.LOGICAL_OR_TOKEN
+                    && isEqualToProvidedLiteralIdentifier(binary.lhsExpr(), Constants.Token.TRUE)
+                    || operator == SyntaxKind.LOGICAL_AND_TOKEN
+                    && isEqualToProvidedLiteralIdentifier(binary.lhsExpr(), Constants.Token.FALSE)) {
+                return false;
+            }
+        }
+        return hasCall(operation);
+    }
+
     private static boolean hasCall(Node node) {
         return switch (node.kind()) {
             case FUNCTION_CALL, METHOD_CALL, REMOTE_METHOD_CALL_ACTION, CLIENT_RESOURCE_ACCESS_ACTION,

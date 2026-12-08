@@ -2,7 +2,19 @@ function connect(string user, string password) {
 }
 
 public function main() {
-    map<string> passwords = {admin: "hunter2-Secret-9", "ops": "zx81-Kq-secret"};
+    map<string> passwords = {admin: "hunter2-Secret-9", "ops": "zx81-Kq-secret", 'default: "Rt5-uQ8-secret"};
     map<string> tokens = {"": "q8Lr-27xVn-Kp"};
     connect("admin", "Pa55w0rd-real!");
+    map<string> headers = {};
+    headers["Authorization"] = "Bearer f8Kq2-Lm9xZ-77pQ";
+    map<string>[] credentials = [{password: "hunter2-Secret-9"}];
+}
+
+class Vault {
+    string password = "";
+
+    function init() {
+        self.password // set at startup
+            = "Wq7-Zp3-secret";
+    }
 }

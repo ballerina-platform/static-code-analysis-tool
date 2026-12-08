@@ -79,7 +79,7 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                 {"rule009_self_assignment.bal", 0, 10, "`a` is assigned to itself.",
                         "Remove the assignment, or assign `a` the intended value."},
                 {"rule009_self_assignment.bal", 0, 10, "`a.a -= a.a` uses `a.a` on both sides.",
-                        "Use the intended operand in `a.a -= a.a`, or remove the statement."},
+                        "Use the intended operand in `a.a -= a.a`."},
                 {"rule010_reserved_keyword_self_assignment.bal", 0, 10, "`'default` is assigned to itself.",
                         "Remove the assignment, or assign `'default` the intended value."},
                 {"rule011_unused_class_fields.bal", 0, 11, "Private field `c` is never used.",
@@ -98,15 +98,36 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                         "`password` is set to a secret that is not configurable.",
                         "Read `password` from a configurable variable without a default value, or from a secret "
                                 + "store."},
-                {DETAILS_DOCUMENT, 9, 7, "`isReady(x) || true` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 12, 7, "`isReady(x) || true` always evaluates to `true`.",
                         "Fix `isReady(x) || true` so that its result depends on its operands, or replace it with "
                                 + "`true`, keeping any call in it that must still run."},
-                {DETAILS_DOCUMENT, 11, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
-                {DETAILS_DOCUMENT, 12, 7, "`x >= x` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 14, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
+                {DETAILS_DOCUMENT, 15, 7, "`x >= x` always evaluates to `true`.",
                         "Fix `x >= x` so that its result depends on its operands, or replace it with `true`."},
-                {DETAILS_DOCUMENT, 14, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 17, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
                         "Fix `\"a  b\" == \"a  b\" || true` so that its result depends on its operands, or replace "
                                 + "it with `true`."},
+                {DETAILS_DOCUMENT, 16, 7, "`ratio >= ratio` compares `ratio` with itself.",
+                        "Compare `ratio` with the intended value."},
+                {DETAILS_DOCUMENT, 18, 7, "`true || isReady(x)` always evaluates to `true`.",
+                        "Fix `true || isReady(x)` so that its result depends on its operands, or replace it with "
+                                + "`true`."},
+                {DETAILS_DOCUMENT, 19, 7, "`ratios <= ratios` compares `ratios` with itself.",
+                        "Compare `ratios` with the intended value."},
+                {DETAILS_DOCUMENT, 20, 7, "`NAN >= NAN` compares `NAN` with itself.",
+                        "Compare `NAN` with the intended value."},
+                {SECRET_DOCUMENT, 5, 13, "`passwords[\"default\"]` is set to a hard-coded secret.",
+                        "Remove the secret from the source: read `passwords[\"default\"]` from a configurable "
+                                + "variable without a default value, or from a secret store."},
+                {SECRET_DOCUMENT, 9, 13, "`headers[\"Authorization\"]` is set to a hard-coded secret.",
+                        "Remove the secret from the source: read `headers[\"Authorization\"]` from a configurable "
+                                + "variable without a default value, or from a secret store."},
+                {SECRET_DOCUMENT, 10, 13, "`credentials[0][\"password\"]` is set to a hard-coded secret.",
+                        "Remove the secret from the source: read `credentials[0][\"password\"]` from a configurable "
+                                + "variable without a default value, or from a secret store."},
+                {SECRET_DOCUMENT, 18, 13, "`self.password` is set to a hard-coded secret.",
+                        "Remove the secret from the source: read `self.password` from a configurable variable "
+                                + "without a default value, or from a secret store."},
                 {SECRET_DOCUMENT, 5, 13, "`passwords[\"admin\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `passwords[\"admin\"]` from a configurable variable "
                                 + "without a default value, or from a secret store."},
@@ -132,10 +153,9 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     @DataProvider
     Object[][] ruleDetails() {
         return new Object[][]{
-                {6, 7, "an operation too long to quote"},
-                {7, 7, "an operation with a line comment"},
-                {10, 1, "a rule whose issues are all alike"},
-                {13, 7, "a comparison of a float with itself, which is false for NaN"}
+                {9, 7, "an operation too long to quote"},
+                {10, 7, "an operation over more than one line"},
+                {13, 1, "a rule whose issues are all alike"}
         };
     }
 

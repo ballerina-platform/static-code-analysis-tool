@@ -256,10 +256,10 @@ public class SecretChecker extends NodeVisitor {
 
     @Override
     public void visit(AssignmentStatementNode assignmentStatementNode) {
-        String name = targetName(assignmentStatementNode.varRef());
-        SecretNameMatcher.Kind kind = kind(name);
+        SecretNameMatcher.Kind kind = kind(targetName(assignmentStatementNode.varRef()));
         if (kind.isSecret()) {
-            validateExpression(assignmentStatementNode.expression(), kind, name);
+            validateExpression(assignmentStatementNode.expression(), kind,
+                    targetText(assignmentStatementNode.varRef()));
         }
         super.visit(assignmentStatementNode);
     }
@@ -267,20 +267,28 @@ public class SecretChecker extends NodeVisitor {
     @Override
     public void visit(CompoundAssignmentStatementNode compoundAssignmentStatementNode) {
         if (compoundAssignmentStatementNode.binaryOperator().kind() == SyntaxKind.PLUS_TOKEN) {
-            String name = targetName(compoundAssignmentStatementNode.lhsExpression());
-            SecretNameMatcher.Kind kind = kind(name);
+            SecretNameMatcher.Kind kind = kind(targetName(compoundAssignmentStatementNode.lhsExpression()));
             if (kind.isSecret()) {
-                validateExpression(compoundAssignmentStatementNode.rhsExpression(), kind, name);
+                validateExpression(compoundAssignmentStatementNode.rhsExpression(), kind,
+                        targetText(compoundAssignmentStatementNode.lhsExpression()));
             }
         }
         super.visit(compoundAssignmentStatementNode);
+    }
+
+    // A target is named as it is written, such as headers["Authorization"] or self.password, without comments
+    private static String targetText(Node target) {
+        return StaticCodeAnalyzer.code(target).orElse("");
     }
 
     // The name a value is assigned to, or an empty name, which is not a secret, for any other target
     private static String targetName(Node target) {
         return switch (target) {
             case SimpleNameReferenceNode variable -> variable.name().text();
-            case FieldAccessExpressionNode fieldAccess -> fieldAccess.fieldName().toSourceCode().trim();
+            case FieldAccessExpressionNode fieldAccess ->
+                    fieldAccess.fieldName() instanceof SimpleNameReferenceNode field
+                            ? field.name().text()
+                            : fieldAccess.fieldName().toSourceCode().trim();
             case IndexedExpressionNode memberAccess -> SecretValueResolver.memberKey(memberAccess).orElse("");
             default -> "";
         };
@@ -470,11 +478,13 @@ public class SecretChecker extends NodeVisitor {
         Optional<TypeSymbol> type = semanticModel.typeOf(expressionNode);
         if (expressionNode.kind() == SyntaxKind.LIST_CONSTRUCTOR
                 && !type.map(SecretChecker::isByteArray).orElse(false)) {
-            ((ListConstructorExpressionNode) expressionNode).expressions().forEach(member -> {
+            int index = 0;
+            for (Node member : ((ListConstructorExpressionNode) expressionNode).expressions()) {
                 if (member instanceof ExpressionNode memberExpression) {
-                    validateExpression(memberExpression, kind, name);
+                    validateExpression(memberExpression, kind, name.isBlank() ? "" : name + "[" + index + "]");
                 }
-            });
+                index++;
+            }
             return;
         }
         if (expressionNode.kind() == SyntaxKind.MAPPING_CONSTRUCTOR) {
@@ -511,9 +521,8 @@ public class SecretChecker extends NodeVisitor {
     // passwords can hold any value of a password.
     private void validateMapValue(MappingFieldNode field, SecretNameMatcher.Kind kind, String mapName) {
         if (field instanceof SpecificFieldNode specificField) {
-            String key = fieldNameText(specificField);
-            SecretNameMatcher.Kind fieldKind = kind(key).stricter(kind);
-            String name = memberName(mapName, key);
+            SecretNameMatcher.Kind fieldKind = kind(fieldNameText(specificField)).stricter(kind);
+            String name = memberName(mapName, SemanticUtils.fieldName(specificField));
             specificField.valueExpr().ifPresentOrElse(value -> validateExpression(value, fieldKind, name),
                     () -> validateShorthandNotation(specificField, fieldKind, name));
         }
@@ -574,10 +583,9 @@ public class SecretChecker extends NodeVisitor {
         return unwrap(typeSymbol).typeKind() == TypeDescKind.MAP;
     }
 
-    // A value of a map is named as a member of the map, such as passwords["admin"], when the map has a name
+    // A value of a map is named as a member of the map, such as passwords["admin"], by the key it stands for
     private static String memberName(String mapName, String key) {
-        String member = displayName(key);
-        return mapName.isBlank() || member.isEmpty() ? key : displayName(mapName) + "[\"" + member + "\"]";
+        return mapName.isBlank() || key.isEmpty() ? key : displayName(mapName) + "[\"" + key + "\"]";
     }
 
     private void reportHardCodedSecretInUrl(Node node) {
