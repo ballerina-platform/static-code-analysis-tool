@@ -13,9 +13,9 @@
     "rule": {
       "id": "ballerina:1",
       "numericId": 1,
-      "name": "Avoid checkpanic",
-      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+      "name": "\"checkpanic\" should not be used",
+      "description": "An expression is checked with `checkpanic`, which panics instead of returning the error.",
+      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "severity": "LOW",
       "tags": [
@@ -35,14 +35,30 @@
           }
         ]
       },
-      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+      "remediationEffort": "EASY",
+      "examples": {
+        "noncompliant": [
+          {
+            "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+          }
+        ],
+        "compliant": [
+          {
+            "description": "Check and handle the error explicitly.",
+            "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+          },
+          {
+            "description": "Use `check`, which returns the error or transfers control to an `on fail` block, instead of panicking.",
+            "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+          }
+        ]
+      },
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
     "fileName": "bal_project_with_analyzer_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\bal-project-with-analyzer-configurations\\main.bal",
-    "message": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+    "message": "`checkpanic` panics if `getResult()` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "abe3e131a18957620e2937b42b1d2079:1"
     }
@@ -61,9 +77,9 @@
     "rule": {
       "id": "ballerina:1",
       "numericId": 1,
-      "name": "Avoid checkpanic",
-      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+      "name": "\"checkpanic\" should not be used",
+      "description": "An expression is checked with `checkpanic`, which panics instead of returning the error.",
+      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "severity": "LOW",
       "tags": [
@@ -83,14 +99,30 @@
           }
         ]
       },
-      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+      "remediationEffort": "EASY",
+      "examples": {
+        "noncompliant": [
+          {
+            "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+          }
+        ],
+        "compliant": [
+          {
+            "description": "Check and handle the error explicitly.",
+            "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+          },
+          {
+            "description": "Use `check`, which returns the error or transfers control to an `on fail` block, instead of panicking.",
+            "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+          }
+        ]
+      },
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
     "fileName": "bal_project_with_include_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\bal-project-with-include-rule-configurations\\main.bal",
-    "message": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+    "message": "`checkpanic` panics if `getResult()` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "c5a7e703bc4e166eeabeadfdf9836d1c:1"
     }

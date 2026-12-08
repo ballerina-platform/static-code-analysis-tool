@@ -125,7 +125,7 @@ public class RuleImplTest {
     @Test(description = "test which standards of an analyzer's rules.json entry are accepted",
             dataProvider = "standards")
     void testStandardsValidation(String standards, boolean valid) {
-        Assert.assertEquals(ProjectAnalyzer.isValidStandards(JsonParser.parseString(standards)), valid, standards);
+        Assert.assertEquals(RulesFile.isValidStandards(JsonParser.parseString(standards)), valid, standards);
     }
 
     @Test(description = "test that an analyzer rule with invalid standards fails with the standards error")
@@ -133,13 +133,13 @@ public class RuleImplTest {
         JsonObject ruleObject = JsonParser.parseString("{\"id\": 7, \"kind\": \"BUG\", \"description\": \"rule 7\","
                 + "\"standards\": {\"owasp\": [{\"categories\": [3]}]}}").getAsJsonObject();
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> ProjectAnalyzer.requireValidStandards("exampleOrg/exampleName", ruleObject));
+                () -> RulesFile.requireValidStandards("exampleOrg/exampleName", ruleObject));
         Assert.assertEquals(exception.getMessage(), "invalid standards for rule 7 in plugin 'exampleOrg/exampleName'. "
                 + "Expected CWE numbers and OWASP years that are whole numbers of 1 or more, and OWASP categories "
                 + "from 1 to 10, but found: {\"owasp\":[{\"categories\":[3]}]}");
 
         ruleObject.remove("standards");
-        ProjectAnalyzer.requireValidStandards("exampleOrg/exampleName", ruleObject);
+        RulesFile.requireValidStandards("exampleOrg/exampleName", ruleObject);
     }
 
     @DataProvider
@@ -176,7 +176,7 @@ public class RuleImplTest {
             dataProvider = "invalidRules")
     void testInvalidRuleFields(String fields, String expectedMessage) {
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString(fields)));
+                () -> RulesFile.requireValidRule(PLUGIN, JsonParser.parseString(fields)));
         Assert.assertEquals(exception.getMessage(), expectedMessage, fields);
     }
 
@@ -217,11 +217,11 @@ public class RuleImplTest {
     @Test(description = "test that an analyzer rule may leave out or null its optional fields")
     void testValidRuleFields() {
         String required = "\"id\": 7, \"kind\": \"BUG\", \"description\": \"rule 7\"";
-        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + "}"));
-        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + ", \"name\": null, "
+        RulesFile.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + "}"));
+        RulesFile.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + ", \"name\": null, "
                 + "\"fullDescription\": null, \"helpUri\": null, \"severity\": null, \"tags\": null, "
                 + "\"standards\": null}"));
-        ProjectAnalyzer.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + ", \"name\": \"Rule\", "
+        RulesFile.requireValidRule(PLUGIN, JsonParser.parseString("{" + required + ", \"name\": \"Rule\", "
                 + "\"fullDescription\": \"Details\", \"helpUri\": \"https://example.com\", \"severity\": \"HIGH\", "
                 + "\"tags\": [\"security\"], \"standards\": {\"cwe\": [798]}}"));
     }
@@ -230,9 +230,9 @@ public class RuleImplTest {
             dataProvider = "invalidRuleFiles")
     void testInvalidRuleFile(String content, String found) {
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> ProjectAnalyzer.getRuleJsonArray(PLUGIN, content));
+                () -> RulesFile.getRuleJsonArray(PLUGIN, content));
         Assert.assertEquals(exception.getMessage(), "invalid json format for 'rules.json' in plugin '" + PLUGIN
-                + "'. expected an array, but found: " + found);
+                + "'. expected an array of rules, or an object with a 'rules' array, but found: " + found);
     }
 
     @DataProvider
@@ -247,7 +247,7 @@ public class RuleImplTest {
             dataProvider = "unparsableRuleFiles")
     void testUnparsableRuleFile(String content, String reason) {
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> ProjectAnalyzer.getRuleJsonArray(PLUGIN, content));
+                () -> RulesFile.getRuleJsonArray(PLUGIN, content));
         Assert.assertEquals(exception.getMessage(), "invalid json in 'rules.json' of plugin '" + PLUGIN + "': "
                 + reason);
     }
@@ -265,15 +265,15 @@ public class RuleImplTest {
 
     @Test(description = "test that a rules.json is read leniently, as Gson does")
     void testLenientRuleFile() throws IOException {
-        String content = ProjectAnalyzer.readRuleFile(new ByteArrayInputStream(("""
+        String content = RulesFile.read(new ByteArrayInputStream(("""
                 [
                   // rule 1
                   {'id': 1, kind: BUG, "description": "first
                   line"}
                 ]""").getBytes(StandardCharsets.UTF_8)));
-        JsonArray rules = ProjectAnalyzer.getRuleJsonArray(PLUGIN, content);
+        JsonArray rules = RulesFile.getRuleJsonArray(PLUGIN, content);
         Assert.assertEquals(rules.size(), 1);
-        JsonObject rule = ProjectAnalyzer.requireValidRule(PLUGIN, rules.get(0));
+        JsonObject rule = RulesFile.requireValidRule(PLUGIN, rules.get(0));
         Assert.assertEquals(rule.get("kind").getAsString(), "BUG");
         Assert.assertEquals(rule.get("description").getAsString(), "first\n  line");
     }

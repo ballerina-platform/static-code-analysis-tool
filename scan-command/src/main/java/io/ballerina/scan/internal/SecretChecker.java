@@ -590,29 +590,15 @@ public class SecretChecker extends NodeVisitor {
                 IssueDetails.builder().message("The URL holds a hard-coded password.").build());
     }
 
-    // A secret without a name that can be quoted uses the description and hint of its rule
+    // A secret without a name that can be quoted uses the defaults of the templates of its rule
     private void reportHardCodedSecret(Node node, String secretName) {
-        String name = displayName(secretName);
-        IssueDetails details = name.isBlank() || name.contains("`")
-                ? IssueDetails.builder().build()
-                : IssueDetails.builder()
-                        .message("`" + name + "` is set to a hard-coded secret.")
-                        .hint("Remove the secret from the source: read `" + name
-                                + "` from a configurable variable without a default value, or from a secret store.")
-                        .build();
-        reportIssueOnce(node, HARD_CODED_SECRET.rule(), details);
+        reportIssueOnce(node, HARD_CODED_SECRET.rule(),
+                IssueDetails.builder().argument("secret", displayName(secretName)).build());
     }
 
     private void reportNonConfigurableSecret(Node node, String secretName) {
-        String name = displayName(secretName);
-        IssueDetails details = name.isBlank() || name.contains("`")
-                ? IssueDetails.builder().build()
-                : IssueDetails.builder()
-                        .message("`" + name + "` is set to a secret that is not configurable.")
-                        .hint("Read `" + name
-                                + "` from a configurable variable without a default value, or from a secret store.")
-                        .build();
-        reportIssueOnce(node, NON_CONFIGURABLE_SECRET.rule(), details);
+        reportIssueOnce(node, NON_CONFIGURABLE_SECRET.rule(),
+                IssueDetails.builder().argument("secret", displayName(secretName)).build());
     }
 
     // A map key written as a string literal is named without its quotes

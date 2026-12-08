@@ -126,7 +126,11 @@ import static io.ballerina.scan.utils.Constants.RULE_NAME_COLUMN;
 import static io.ballerina.scan.utils.Constants.RULE_PRIORITY_LIST;
 import static io.ballerina.scan.utils.Constants.RULE_SEVERITY_COLUMN;
 import static io.ballerina.scan.utils.Constants.RULES_TABLE;
+import static io.ballerina.scan.utils.Constants.SARIF_PROBLEM_SEVERITY;
+import static io.ballerina.scan.utils.Constants.SARIF_REMEDIATION_EFFORT;
 import static io.ballerina.scan.utils.Constants.SARIF_SCHEMA;
+import static io.ballerina.scan.utils.Constants.SARIF_SECURITY_SEVERITY;
+import static io.ballerina.scan.utils.Constants.SARIF_SECURITY_TAG;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_NAME;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_ORGANIZATION;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_VERSION;
@@ -381,6 +385,9 @@ public final class ScanUtils {
             issueAsJson.add("location", toLocationJson(issueImpl, root));
             issuesAsJson.get(i).getAsJsonObject().entrySet()
                     .forEach(field -> issueAsJson.add(field.getKey(), field.getValue()));
+            // The message of an issue is followed by its hint, as in SARIF, instead of a hint field of its own
+            issueAsJson.remove(SCAN_REPORT_ISSUE_HINT);
+            issueAsJson.addProperty(SCAN_REPORT_ISSUE_MESSAGE, IssueImpl.text(issueImpl));
             issuesAsJson.set(i, issueAsJson);
             String snippetText = SnippetExtractor.extract(issueImpl.filePath(), issueImpl.location().textRange(),
                     fileContentCache);
@@ -527,13 +534,8 @@ public final class ScanUtils {
             result.addProperty("level", resolveSarifLevel(rule));
 
             JsonObject message = new JsonObject();
-            message.addProperty("text", issueImpl.message());
+            message.addProperty("text", IssueImpl.text(issueImpl));
             result.add("message", message);
-            if (issueImpl.hint() != null) {
-                JsonObject resultProperties = new JsonObject();
-                resultProperties.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
-                result.add("properties", resultProperties);
-            }
 
             // Create locations array
             JsonArray locations = new JsonArray();
@@ -700,21 +702,22 @@ public final class ScanUtils {
         }
 
         JsonObject shortDescription = new JsonObject();
-        shortDescription.addProperty("text", rule.description());
+        shortDescription.addProperty("text", rule.name());
         obj.add("shortDescription", shortDescription);
 
-        // details() falls back to description(), so only emit it when it's actually distinct.
-        if (rule.details() != null && !rule.details().equals(rule.description())) {
+        // The text fields are plain text with inline code in backticks, which is also valid Markdown
+        String fullDescriptionText = RuleHelp.fullDescription(rule);
+        if (!fullDescriptionText.equals(rule.name())) {
             JsonObject fullDescription = new JsonObject();
-            fullDescription.addProperty("text", rule.details());
+            fullDescription.addProperty("text", fullDescriptionText);
+            fullDescription.addProperty("markdown", fullDescriptionText);
             obj.add("fullDescription", fullDescription);
         }
 
-        if (rule.hint() != null) {
-            JsonObject help = new JsonObject();
-            help.addProperty("text", rule.hint());
-            obj.add("help", help);
-        }
+        JsonObject help = new JsonObject();
+        help.addProperty("text", RuleHelp.text(rule));
+        help.addProperty("markdown", RuleHelp.markdown(rule));
+        obj.add("help", help);
 
         JsonObject defaultConfiguration = new JsonObject();
         defaultConfiguration.addProperty("level", resolveSarifLevel(rule));
@@ -722,6 +725,12 @@ public final class ScanUtils {
 
         JsonObject properties = new JsonObject();
         properties.addProperty("ruleKind", rule.kind().toString());
+        properties.addProperty(SARIF_REMEDIATION_EFFORT, rule.remediationEffort().name());
+        if (rule.kind() == RuleKind.VULNERABILITY) {
+            properties.addProperty(SARIF_SECURITY_SEVERITY, securitySeverity(effectiveSeverity(rule)));
+        } else {
+            properties.addProperty(SARIF_PROBLEM_SEVERITY, problemSeverity(effectiveSeverity(rule)));
+        }
         List<String> sarifTags = buildSarifTags(rule);
         if (!sarifTags.isEmpty()) {
             JsonArray tags = new JsonArray();
@@ -731,6 +740,25 @@ public final class ScanUtils {
         obj.add("properties", properties);
 
         return obj;
+    }
+
+    // GitHub code scanning ranks security alerts by this score: 9.0 and above is critical, 7.0 high, 4.0 medium
+    private static String securitySeverity(Severity severity) {
+        return switch (severity) {
+            case BLOCKER -> "9.5";
+            case HIGH -> "8.0";
+            case MEDIUM -> "5.5";
+            case LOW -> "3.0";
+            case INFO -> "0.1";
+        };
+    }
+
+    private static String problemSeverity(Severity severity) {
+        return switch (severity) {
+            case BLOCKER, HIGH -> "error";
+            case MEDIUM -> "warning";
+            case LOW, INFO -> "recommendation";
+        };
     }
 
     /**
@@ -803,6 +831,10 @@ public final class ScanUtils {
         List<String> sarifTags = new ArrayList<>();
         if (rule.tags() != null) {
             sarifTags.addAll(rule.tags());
+        }
+        // GitHub code scanning gives a security-severity only to the alerts of rules tagged security
+        if (rule.kind() == RuleKind.VULNERABILITY && !sarifTags.contains(SARIF_SECURITY_TAG)) {
+            sarifTags.add(0, SARIF_SECURITY_TAG);
         }
         Standards standards = rule.standards();
         if (standards != null) {
@@ -1181,10 +1213,7 @@ public final class ScanUtils {
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, rule.kind().toString());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, effectiveSeverity(rule).name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_TYPE, issueImpl.source().toString());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issueImpl.message());
-        if (issueImpl.hint() != null) {
-            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
-        }
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, IssueImpl.text(issueImpl));
         // details() falls back to description(), so only emit it when it's actually distinct.
         if (rule.details() != null && !rule.details().equals(rule.description())) {
             scanReportIssue.addProperty(SCAN_REPORT_ISSUE_DETAILS, rule.details());

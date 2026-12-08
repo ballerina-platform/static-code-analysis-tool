@@ -1,15 +1,23 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "2.0",
   "rules": [
     {
       "key": "ballerina:1",
       "id": 1,
       "kind": "CODE_SMELL",
-      "name": "Avoid checkpanic",
       "severity": "LOW",
-      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "fullDescription": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+      "name": "\"checkpanic\" should not be used",
+      "description": "An expression is checked with `checkpanic`, which panics instead of returning the error.",
+      "fullDescription": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program.",
+      "message": {
+        "template": "`checkpanic` panics if `{0}` returns an error.",
+        "parameters": [
+          "expression"
+        ],
+        "default": "`checkpanic` panics if the checked expression returns an error."
+      },
       "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+      "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "tags": [
         "error-handling"
@@ -32,20 +40,20 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+              "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Check and handle the error explicitly.",
-              "language": "ballerina",
-              "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+              "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n",
+              "language": "ballerina"
             },
             {
-              "description": "Make use of the `check` keyword, which immediately returns the error or transfers control to an `on-fail` block, in\ncontrast to `checkpanic` and panicking if an expression or action evaluates to an error.",
-              "language": "ballerina",
-              "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
+              "description": "Use `check`, which returns the error or transfers control to an `on fail` block, instead of panicking.",
+              "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -58,12 +66,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "\"checkpanic\" should not be used",
-          "cleanCodeAttribute": "COMPLETE",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "COMPLETE"
         }
       }
     },
@@ -71,11 +74,29 @@
       "key": "ballerina:2",
       "id": 2,
       "kind": "CODE_SMELL",
-      "name": "Unused function parameter",
       "severity": "LOW",
+      "name": "Unused function parameters should be removed",
       "description": "A function parameter is declared but never used within the function body.",
-      "fullDescription": "A function parameter that is declared but never referenced in the function body adds noise, misleads readers about the function's behavior, and may indicate incomplete implementation or a leftover from refactoring. A parameter is not reported when the signature is fixed elsewhere: by an external function, by an object type included with `*T`, by the type of a service declaration or object constructor, or by the function type expected where an anonymous function is used, such as the type of the parameter it is passed to, of the variable, field or default value it initializes, of a type cast, or of the list or mapping it is written in.",
-      "hint": "Remove the parameter, or use it in the function body.",
+      "fullDescription": "A parameter that the function body never references adds noise and misleads readers about what the function depends on. It often indicates an incomplete implementation or a leftover from refactoring.",
+      "exceptions": [
+        "A parameter is not reported when the signature is fixed elsewhere: by an external function, by an object type included with `*T`, or by the type of a service declaration or object constructor.",
+        "A parameter of an anonymous function is not reported when a function type is expected there, such as the type of a parameter, variable, field, default value, type cast, list or mapping."
+      ],
+      "message": {
+        "template": "Parameter `{0}` is never used.",
+        "parameters": [
+          "parameter"
+        ],
+        "default": "This function parameter is never used."
+      },
+      "hint": {
+        "template": "Remove the unused parameter `{0}`, or use it.",
+        "parameters": [
+          "parameter"
+        ],
+        "default": "Remove the parameter, or use it in the function body."
+      },
+      "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-2",
       "tags": [
         "unused"
@@ -89,15 +110,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "import ballerina/io;\n\nfunction name(int a, int b) { // Noncompliant: \"b\" is never used\n   io:println(a);\n}\n\npublic function main() {\n   name(1, 2);\n}\n"
+              "code": "import ballerina/io;\n\nfunction name(int a, int b) { // Noncompliant: \"b\" is never used\n   io:println(a);\n}\n\npublic function main() {\n   name(1, 2);\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
-              "description": "Remove unused function parameters to improve code clarity and maintainability. If the parameter is intended for future\nuse or completeness, consider documenting it or refactoring the function to use it.",
-              "language": "ballerina",
-              "code": "import ballerina/io;\n\nfunction name(int a) {\n   io:println(a);\n}\n\npublic function main() {\n   name(1);\n}\n"
+              "description": "Remove unused function parameters to improve code clarity and maintainability. If the parameter is intended for future use or completeness, consider documenting it or refactoring the function to use it.",
+              "code": "import ballerina/io;\n\nfunction name(int a) {\n   io:println(a);\n}\n\npublic function main() {\n   name(1);\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -110,12 +131,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Unused function parameters should be removed",
-          "cleanCodeAttribute": "CLEAR",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "CLEAR"
         }
       }
     },
@@ -123,11 +139,29 @@
       "key": "ballerina:3",
       "id": 3,
       "kind": "CODE_SMELL",
-      "name": "Non isolated public function",
       "severity": "LOW",
-      "description": "A public function is not marked `isolated`, so it cannot be safely called from concurrently executing code.",
-      "fullDescription": "A public function that is not marked `isolated` cannot be safely invoked from concurrently executing isolated code or workers without the compiler being able to prove the absence of data races, limiting how the function can be reused in concurrent contexts. Constructs in test sources are not reported, as they are not part of the public API of the package.",
-      "hint": "Mark the function `isolated`, and access mutable module-level state only in `lock` statements.",
+      "name": "Public functions should be \"isolated\"",
+      "description": "A public function is not marked `isolated`.",
+      "fullDescription": "A public function that is not `isolated` cannot be called from isolated code or from concurrently running workers, because the compiler cannot prove that it is free of data races. This limits how callers can reuse it in concurrent code.",
+      "exceptions": [
+        "A `main` function is not reported, as it is the program's entry point, not an API that other code calls.",
+        "Constructs in test sources are not reported, as they are not part of the public API of the package."
+      ],
+      "message": {
+        "template": "Public function `{0}` is not `isolated`.",
+        "parameters": [
+          "function"
+        ],
+        "default": "This public function is not marked `isolated`."
+      },
+      "hint": {
+        "template": "Mark function `{0}` as `isolated`, and fix the calls and mutable state accesses that the compiler then reports.",
+        "parameters": [
+          "function"
+        ],
+        "default": "Mark the function `isolated`, and access mutable module-level state only in `lock` statements."
+      },
+      "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-3",
       "tags": [
         "concurrency"
@@ -136,15 +170,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public function helperFunction() { // Noncompliant\n   // isolated code\n}\n"
+              "code": "public function helperFunction() { // Noncompliant\n   // isolated code\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Mark public functions as isolated to ensure the function can be called concurrently.",
-              "language": "ballerina",
-              "code": "public isolated function helperFunction() {\n   // isolated code\n}\n"
+              "code": "public isolated function helperFunction() {\n   // isolated code\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -157,12 +191,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Public functions should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "CONVENTIONAL"
         }
       }
     },
@@ -170,11 +199,28 @@
       "key": "ballerina:4",
       "id": 4,
       "kind": "CODE_SMELL",
-      "name": "Non isolated public method",
       "severity": "LOW",
-      "description": "A public method is not marked `isolated`, so it cannot be safely called from concurrently executing code.",
-      "fullDescription": "A public object method that is not marked `isolated` cannot be safely invoked from concurrently executing isolated code or workers without the compiler being able to prove the absence of data races, limiting how the method can be reused in concurrent contexts. Constructs in test sources are not reported, as they are not part of the public API of the package.",
-      "hint": "Mark the method `isolated`, and access mutable state only in `lock` statements.",
+      "name": "Public methods should be \"isolated\"",
+      "description": "A public method is not marked `isolated`.",
+      "fullDescription": "A public method that is not `isolated` cannot be called from isolated code or from concurrently running workers, because the compiler cannot prove that it is free of data races. This limits how callers can reuse it in concurrent code.",
+      "exceptions": [
+        "Constructs in test sources are not reported, as they are not part of the public API of the package."
+      ],
+      "message": {
+        "template": "Public method `{0}` is not `isolated`.",
+        "parameters": [
+          "method"
+        ],
+        "default": "This public method is not marked `isolated`."
+      },
+      "hint": {
+        "template": "Mark method `{0}` as `isolated`, and fix the calls and mutable state accesses that the compiler then reports.",
+        "parameters": [
+          "method"
+        ],
+        "default": "Mark the method `isolated`, and access mutable state only in `lock` statements."
+      },
+      "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-4",
       "tags": [
         "concurrency"
@@ -183,15 +229,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "class EvenNumber {\n    int i = 1;\n\n    public function generate() returns int { // Noncompliant\n        return self.i * 2;\n    }\n}\n"
+              "code": "class EvenNumber {\n    int i = 1;\n\n    public function generate() returns int { // Noncompliant\n        return self.i * 2;\n    }\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Mark public methods as isolated to ensure the method can be called concurrently.",
-              "language": "ballerina",
-              "code": "class EvenNumber {\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n"
+              "code": "class EvenNumber {\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -204,12 +250,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Public methods should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "CONVENTIONAL"
         }
       }
     },
@@ -217,11 +258,29 @@
       "key": "ballerina:5",
       "id": 5,
       "kind": "CODE_SMELL",
-      "name": "Non isolated public class",
       "severity": "LOW",
-      "description": "A public class is not marked isolated, so its instances cannot be safely shared across concurrently executing code.",
-      "fullDescription": "A public class that is not marked `isolated` limits how safely its instances can be shared and accessed across concurrently executing isolated code or workers. A `readonly` class is not reported, as its instances are immutable and can be shared without a lock. A public `service class` is reported, unlike a `service object` type for `ballerina:6`: it holds the state that the requests of a listener share, and the listener calls its methods concurrently only when it is `isolated`. Constructs in test sources are not reported, as they are not part of the public API of the package.",
-      "hint": "Mark the class `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class.",
+      "name": "Public classes should be \"isolated\"",
+      "description": "A public class is not marked `isolated`.",
+      "fullDescription": "Instances of a public class that is not `isolated` cannot be shared safely with isolated code or concurrently running workers. A listener also calls the methods of a `service class` concurrently only when the class is `isolated`.",
+      "exceptions": [
+        "A `readonly` class is not reported, as its instances are immutable and can be shared without a lock.",
+        "Constructs in test sources are not reported, as they are not part of the public API of the package."
+      ],
+      "message": {
+        "template": "Public class `{0}` is not `isolated`.",
+        "parameters": [
+          "class"
+        ],
+        "default": "This public class is not marked `isolated`."
+      },
+      "hint": {
+        "template": "Mark class `{0}` as `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class.",
+        "parameters": [
+          "class"
+        ],
+        "default": "Mark the class `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class."
+      },
+      "remediationEffort": "MAJOR",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-5",
       "tags": [
         "concurrency"
@@ -230,15 +289,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public class EvenNumber { // Noncompliant\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n"
+              "code": "public class EvenNumber { // Noncompliant\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Mark public classes as isolated to ensure the class can be used in a concurrent environment.",
-              "language": "ballerina",
-              "code": "public isolated class EvenNumber {\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n"
+              "code": "public isolated class EvenNumber {\n    int i = 1;\n\n    public isolated function generate() returns int {\n        lock {\n            return self.i * 2;\n        }\n    }\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -251,12 +310,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Public classes should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "CONVENTIONAL"
         }
       }
     },
@@ -264,11 +318,29 @@
       "key": "ballerina:6",
       "id": 6,
       "kind": "CODE_SMELL",
-      "name": "Non isolated public object",
       "severity": "LOW",
-      "description": "A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code.",
-      "fullDescription": "A public object constructor/type that is not marked `isolated` limits how safely its instances can be shared and accessed across concurrently executing isolated code or workers. A public `service object` type is not reported: it is the contract a listener accepts, user code does not share its values, and marking it `isolated` would require every service that implements it to be isolated. Constructs in test sources are not reported, as they are not part of the public API of the package.",
-      "hint": "Mark the object `isolated` and access its mutable fields only in `lock` statements.",
+      "name": "Public objects should be \"isolated\"",
+      "description": "A public object type is not marked `isolated`.",
+      "fullDescription": "Values of a public object type that is not `isolated` cannot be shared safely with isolated code or concurrently running workers.",
+      "exceptions": [
+        "A public `service object` type is not reported: it is the contract a listener accepts, and marking it `isolated` would require every service that implements it to be isolated.",
+        "Constructs in test sources are not reported, as they are not part of the public API of the package."
+      ],
+      "message": {
+        "template": "Public object type `{0}` is not `isolated`.",
+        "parameters": [
+          "object"
+        ],
+        "default": "This public object type is not marked `isolated`."
+      },
+      "hint": {
+        "template": "Mark object type `{0}` as `isolated`, and access its mutable fields only in `lock` statements.",
+        "parameters": [
+          "object"
+        ],
+        "default": "Mark the object `isolated` and access its mutable fields only in `lock` statements."
+      },
+      "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-6",
       "tags": [
         "concurrency"
@@ -277,15 +349,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public type Hashable object { // Noncompliant\n    function hash() returns int;\n};\n"
+              "code": "public type Hashable object { // Noncompliant\n    function hash() returns int;\n};\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Mark public objects as isolated to ensure the object can be used in a concurrent environment.",
-              "language": "ballerina",
-              "code": "public type Hashable isolated object {\n    function hash() returns int;\n};\n"
+              "code": "public type Hashable isolated object {\n    function hash() returns int;\n};\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -298,12 +370,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Public objects should be \"isolated\"",
-          "cleanCodeAttribute": "CONVENTIONAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "CONVENTIONAL"
         }
       }
     },
@@ -311,11 +378,27 @@
       "key": "ballerina:7",
       "id": 7,
       "kind": "CODE_SMELL",
-      "name": "This operation always evaluates to true",
       "severity": "LOW",
-      "description": "An operation always evaluates to `true` regardless of its operands' runtime values.",
-      "fullDescription": "This operation always evaluates to `true` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`float:Infinity`, or short-circuiting with a literal `true`/`false`). This is usually unintended and indicates dead logic or a mistake in the condition.",
-      "hint": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run.",
+      "name": "Conditions should not always evaluate to \"true\"",
+      "description": "An operation evaluates to `true` regardless of the runtime values of its operands.",
+      "fullDescription": "Based on the operator and a constant operand, such as a comparison against `int:MAX_VALUE` or `float:Infinity`, or short-circuiting with a literal `true` or `false`, the result never changes. This is usually unintended and points to dead logic or a mistake in the condition.",
+      "message": {
+        "template": "`{0}` always evaluates to `{1}`.",
+        "parameters": [
+          "operation",
+          "result"
+        ],
+        "default": "This operation always evaluates to `true`."
+      },
+      "hint": {
+        "template": "Fix `{0}` so that its result depends on its operands, or replace it with `{1}`.",
+        "parameters": [
+          "operation",
+          "result"
+        ],
+        "default": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run."
+      },
+      "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-7",
       "tags": [
         "trivial"
@@ -329,15 +412,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= int:MAX_VALUE; // Noncompliant\n}\n"
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= int:MAX_VALUE; // Noncompliant\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Compare against a value that can change the result, or remove the condition.",
-              "language": "ballerina",
-              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= 10;\n}\n"
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a <= 10;\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -350,12 +433,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Conditions should not always evaluate to \"true\"",
-          "cleanCodeAttribute": "LOGICAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "LOGICAL"
         }
       }
     },
@@ -363,11 +441,27 @@
       "key": "ballerina:8",
       "id": 8,
       "kind": "CODE_SMELL",
-      "name": "This operation always evaluates to false",
       "severity": "LOW",
-      "description": "An operation always evaluates to `false` regardless of its operands' runtime values.",
-      "fullDescription": "This operation always evaluates to `false` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`int:MIN_VALUE`/`float:Infinity`). This is usually unintended and indicates dead logic or a mistake in the condition.",
-      "hint": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run.",
+      "name": "Conditions should not always evaluate to \"false\"",
+      "description": "An operation evaluates to `false` regardless of the runtime values of its operands.",
+      "fullDescription": "Based on the operator and a constant operand, such as a comparison against `int:MAX_VALUE`, `int:MIN_VALUE` or `float:Infinity`, the result never changes. This is usually unintended and points to dead logic or a mistake in the condition.",
+      "message": {
+        "template": "`{0}` always evaluates to `{1}`.",
+        "parameters": [
+          "operation",
+          "result"
+        ],
+        "default": "This operation always evaluates to `false`."
+      },
+      "hint": {
+        "template": "Fix `{0}` so that its result depends on its operands, or replace it with `{1}`.",
+        "parameters": [
+          "operation",
+          "result"
+        ],
+        "default": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run."
+      },
+      "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-8",
       "tags": [
         "trivial"
@@ -381,15 +475,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public function main() {\n   int a = 1;\n   boolean b = a < int:MIN_VALUE; // Noncompliant\n}\n"
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a < int:MIN_VALUE; // Noncompliant\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Compare against a value that can change the result, or remove the condition.",
-              "language": "ballerina",
-              "code": "public function main() {\n   int a = 1;\n   boolean b = a < 0;\n}\n"
+              "code": "public function main() {\n   int a = 1;\n   boolean b = a < 0;\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -402,12 +496,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Conditions should not always evaluate to \"false\"",
-          "cleanCodeAttribute": "LOGICAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "LOGICAL"
         }
       }
     },
@@ -415,11 +504,27 @@
       "key": "ballerina:9",
       "id": 9,
       "kind": "CODE_SMELL",
-      "name": "This operation always evaluates to the same value",
       "severity": "LOW",
-      "description": "An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant.",
-      "fullDescription": "This operation always evaluates to the same value regardless of one of its operands: either to the other operand (e.g. `a || false`, `a && true`) or to a constant (e.g. `x % 1`, which is always `0`). The operation is redundant and makes the code harder to read.",
-      "hint": "Replace the operation with the value it always evaluates to.",
+      "name": "Operations should not always evaluate to the same value",
+      "description": "An operation always evaluates to one of its operands or to a constant.",
+      "fullDescription": "The operation has no effect: it either returns the other operand, as in `a || false` or `a && true`, or a constant, as in `x % 1`, which is always `0`. It makes the code harder to read and may hide a mistake.",
+      "message": {
+        "template": "`{0}` always evaluates to `{1}`.",
+        "parameters": [
+          "operation",
+          "operand"
+        ],
+        "default": "This operation always evaluates to the same value."
+      },
+      "hint": {
+        "template": "Replace `{0}` with `{1}`.",
+        "parameters": [
+          "operation",
+          "operand"
+        ],
+        "default": "Replace the operation with the value it always evaluates to."
+      },
+      "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-9",
       "tags": [
         "trivial"
@@ -433,15 +538,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public function main() {\n   int x = 10;\n   int a = x % 1; // Noncompliant: always evaluates to zero\n}\n"
+              "code": "public function main() {\n   int x = 10;\n   int a = x % 1; // Noncompliant: always evaluates to zero\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Use an operand that makes the result depend on the input.",
-              "language": "ballerina",
-              "code": "public function main() {\n   int x = 10;\n   int a = x % 3;\n}\n"
+              "code": "public function main() {\n   int x = 10;\n   int a = x % 3;\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -454,12 +559,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Operations should not always evaluate to the same value",
-          "cleanCodeAttribute": "LOGICAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "LOGICAL"
         }
       }
     },
@@ -467,11 +567,25 @@
       "key": "ballerina:10",
       "id": 10,
       "kind": "CODE_SMELL",
-      "name": "This variable is assigned to itself",
       "severity": "LOW",
-      "description": "A variable is assigned to itself, which has no effect and usually signals a mistake.",
-      "fullDescription": "Assigning a variable to itself has no effect and is usually a mistake, such as a typo where a different variable or field was intended on one side of the assignment.",
-      "hint": "Remove the assignment, or assign the value to the variable or field that was intended.",
+      "name": "Variables should not be assigned to themselves",
+      "description": "A variable or field is assigned to itself.",
+      "fullDescription": "Assigning a variable to itself has no effect. It is usually a typo, where a different variable or field was intended on one side of the assignment.",
+      "message": {
+        "template": "`{0}` is assigned to itself.",
+        "parameters": [
+          "target"
+        ],
+        "default": "This variable or field is assigned to itself."
+      },
+      "hint": {
+        "template": "Remove the assignment, or assign `{0}` the intended value.",
+        "parameters": [
+          "target"
+        ],
+        "default": "Remove the assignment, or assign the value to the variable or field that was intended."
+      },
+      "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-10",
       "tags": [
         "trivial"
@@ -485,15 +599,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "public function main() {\n   int x = 5;\n   x = x; // Noncompliant\n}\n"
+              "code": "public function main() {\n   int x = 5;\n   x = x; // Noncompliant\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Assign the intended value, or remove the assignment.",
-              "language": "ballerina",
-              "code": "public function main() {\n   int x = 5;\n   int y = 10;\n   x = y;\n}\n"
+              "code": "public function main() {\n   int x = 5;\n   int y = 10;\n   x = y;\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -506,12 +620,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Variables should not be assigned to themselves",
-          "cleanCodeAttribute": "LOGICAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "LOGICAL"
         }
       }
     },
@@ -519,11 +628,25 @@
       "key": "ballerina:11",
       "id": 11,
       "kind": "CODE_SMELL",
-      "name": "Unused class private fields",
       "severity": "LOW",
+      "name": "Unused private class fields should be removed",
       "description": "A private class field is declared but never used.",
-      "fullDescription": "A private class field that is never read or written outside of its own declaration serves no purpose and should be removed, as it adds maintenance overhead without contributing to the class's behavior.",
-      "hint": "Remove the field, or use it in the class.",
+      "fullDescription": "A private field that is never read or written outside its own declaration does not contribute to the behavior of the class, and adds maintenance overhead.",
+      "message": {
+        "template": "Private field `{0}` is never used.",
+        "parameters": [
+          "field"
+        ],
+        "default": "This private field is never used."
+      },
+      "hint": {
+        "template": "Remove the unused field `{0}`, or use it in the class.",
+        "parameters": [
+          "field"
+        ],
+        "default": "Remove the field, or use it in the class."
+      },
+      "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-11",
       "tags": [
         "unused"
@@ -537,15 +660,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "class A {\n  private int[] a = [];\n  private int[] b = []; // Noncompliant: \"b\" is never used\n\n  function foo() {\n    self.a = [2];\n  }\n}\n\npublic function main() {\n  A a = new A();\n}\n"
+              "code": "class A {\n  private int[] a = [];\n  private int[] b = []; // Noncompliant: \"b\" is never used\n\n  function foo() {\n    self.a = [2];\n  }\n}\n\npublic function main() {\n  A a = new A();\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
-              "description": "Remove the unused private fields/methods. If the field/method is intended for future use or completeness, consider\ndocumenting, refactoring the class to use it, or introducing it when ready to implement the rest.",
-              "language": "ballerina",
-              "code": "class A {\n  private int[] a = [];\n\n  function foo() {\n      self.a = [2];\n  }\n}\n\npublic function main() {\n  A a = new A();\n}\n"
+              "description": "Remove the unused private fields/methods. If the field/method is intended for future use or completeness, consider documenting, refactoring the class to use it, or introducing it when ready to implement the rest.",
+              "code": "class A {\n  private int[] a = [];\n\n  function foo() {\n      self.a = [2];\n  }\n}\n\npublic function main() {\n  A a = new A();\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -558,12 +681,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Unused private class fields should be removed",
-          "cleanCodeAttribute": "CLEAR",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "CLEAR"
         }
       }
     },
@@ -571,11 +689,25 @@
       "key": "ballerina:12",
       "id": 12,
       "kind": "CODE_SMELL",
-      "name": "Invalid range expression",
       "severity": "LOW",
-      "description": "A range expression's bounds never produce any elements, making it dead code.",
-      "fullDescription": "A range expression whose lower bound is greater than its upper bound, or for the exclusive `..<` operator, greater than or equal to it, never produces any elements, so any loop or operation over it is dead code.",
-      "hint": "Correct the bounds so that the range produces elements, or remove the range expression.",
+      "name": "Range expressions should not be empty",
+      "description": "A range expression's bounds produce no elements.",
+      "fullDescription": "A range whose lower bound is greater than its upper bound, or for the exclusive `..<` operator greater than or equal to it, never produces any elements. Any loop or operation over it is dead code, which usually means the bounds are swapped.",
+      "message": {
+        "template": "`{0}` produces no elements.",
+        "parameters": [
+          "range"
+        ],
+        "default": "This range expression produces no elements."
+      },
+      "hint": {
+        "template": "Correct the bounds of `{0}`, or remove the range.",
+        "parameters": [
+          "range"
+        ],
+        "default": "Correct the bounds so that the range produces elements, or remove the range expression."
+      },
+      "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-12",
       "tags": [
         "pitfall"
@@ -589,15 +721,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "import ballerina/io;\n\npublic function main() {\n   foreach int i in 9...0 { // Noncompliant\n       io:println(i);\n   }\n}\n"
+              "code": "import ballerina/io;\n\npublic function main() {\n   foreach int i in 9...0 { // Noncompliant\n       io:println(i);\n   }\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
-              "description": "Ensure the range expression counter moves in the correct direction according to the desired iteration. Use the correct\nrange or adjust the range expression logic to achieve the intended behavior.",
-              "language": "ballerina",
-              "code": "import ballerina/io;\n\npublic function main() {\n   foreach int i in 0...9 {\n       io:println(i);\n   }\n}\n"
+              "description": "Ensure the range expression counter moves in the correct direction according to the desired iteration. Use the correct range or adjust the range expression logic to achieve the intended behavior.",
+              "code": "import ballerina/io;\n\npublic function main() {\n   foreach int i in 0...9 {\n       io:println(i);\n   }\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -610,12 +742,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Range expressions should move in the intended direction",
-          "cleanCodeAttribute": "LOGICAL",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "LOGICAL"
         }
       }
     },
@@ -623,11 +750,30 @@
       "key": "ballerina:13",
       "id": 13,
       "kind": "VULNERABILITY",
-      "name": "Hard-coded secrets are security-sensitive",
       "severity": "HIGH",
-      "description": "A secret such as a password, API key, or token is written in source code as a literal or a constant.",
-      "fullDescription": "Writing secrets such as passwords, API keys, or tokens in source code, as a literal, a constant, an expression built only from them, including a `trim`, `toLowerAscii`, `toUpperAscii`, `toBytes`, `toBase64` or `toBase16` lang library conversion of one, or the default value of a configurable variable, exposes them to anyone with access to the codebase or its version history, and makes rotating a compromised secret require a code change and redeploy. A password, passphrase, passcode, `passwd` or `pwd` is reported for any value that is not a placeholder, since a person chooses it, as is a value in a map of passwords, and a secret whose name puts one right before another secret word, such as `passwordToken`, but not one in which other words come between them, such as `passwordResetToken`, or in which the password follows a preposition, such as `tokenForPasswordReset`. Other secrets, such as API keys, tokens, credentials and client secrets, are generated, so they are reported only for a value that looks generated: at least 8 characters, not made of words only, not a run of consecutive characters such as \"12345678\", and with at least 2.5 bits of entropy per character, about six distinct characters in eight. A run of more than 15 letters in one case, as in a base32 key, is not taken as a word, so it is checked for randomness: \"correcthorsebatterystaple\" is reported for an API key. A value such as \"true\", \"Basic \", \"No Proxy\" or \"my-secret-key\" is not reported for them. A placeholder is not reported for any secret: an empty value, one character or one repeated character, such as \"*\" or \"xxxxxxxx\", a template or variable reference, such as \"${DB_PASSWORD}\", \"{{password}}\" or \"<password>\", a value such as \"your-password-here\", or a dummy value such as \"changeme\" or \"redacted\". A password that contains a ${...} or {{...}} reference is not reported either, as its value is given elsewhere, while the rest of a key or token around such a reference is still checked.",
-      "hint": "Remove the secret from the source: read it from a configurable variable without a default value, or from a secret store.",
+      "name": "Secrets should not be hard-coded",
+      "description": "A secret such as a password, API key or token is written in the source as a literal or a constant.",
+      "fullDescription": "A secret in source code, whether a literal, a constant, an expression built only from them, a lang library conversion of one (`trim`, `toLowerAscii`, `toUpperAscii`, `toBytes`, `toBase64`, `toBase16`), or the default value of a configurable variable, is exposed to anyone with access to the code or its history. Rotating a compromised secret then requires a code change and a redeploy.",
+      "exceptions": [
+        "Values computed at run time are not reported, except a lang library conversion of a fixed value, such as `fixedValue.trim()`.",
+        "A password is reported unless it is a placeholder; other secrets, such as API keys and tokens, only when the value looks generated (at least 8 characters, not just words, and random enough).",
+        "Placeholders such as empty values, `${...}` or `{{...}}` references, \"changeme\" or \"xxxxxxxx\" are never reported."
+      ],
+      "message": {
+        "template": "`{0}` is set to a hard-coded secret.",
+        "parameters": [
+          "secret"
+        ],
+        "default": "This value is a hard-coded secret."
+      },
+      "hint": {
+        "template": "Remove the secret from the source: read `{0}` from a configurable variable without a default value, or from a secret store.",
+        "parameters": [
+          "secret"
+        ],
+        "default": "Remove the secret from the source: read it from a configurable variable without a default value, or from a secret store."
+      },
+      "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-13",
       "tags": [
         "security",
@@ -652,15 +798,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "const string API_KEY = \"a1b2c3d4\"; // Noncompliant\n\npublic function main() {\n    string password = \"mySecurePassword123\"; // Noncompliant\n    string serviceUrl = \"https://admin:admin123@api.example.com\"; // Noncompliant\n}\n"
+              "code": "const string API_KEY = \"a1b2c3d4\"; // Noncompliant\n\npublic function main() {\n    string password = \"mySecurePassword123\"; // Noncompliant\n    string serviceUrl = \"https://admin:admin123@api.example.com\"; // Noncompliant\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Read secrets from configurable variables so their values are supplied at deployment rather than stored in the source.",
-              "language": "ballerina",
-              "code": "configurable string password = ?;\nconfigurable string serviceUrl = ?;\n\npublic function main() {\n    connect(serviceUrl, password);\n}\n"
+              "code": "configurable string password = ?;\nconfigurable string serviceUrl = ?;\n\npublic function main() {\n    connect(serviceUrl, password);\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -673,12 +819,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Secrets should not be hard-coded",
-          "cleanCodeAttribute": "TRUSTWORTHY",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "TRUSTWORTHY"
         }
       }
     },
@@ -686,11 +827,30 @@
       "key": "ballerina:14",
       "id": 14,
       "kind": "VULNERABILITY",
-      "name": "Non configurable secrets are security-sensitive",
       "severity": "MEDIUM",
+      "name": "Secrets should be read from configurable variables",
       "description": "A secret is taken from a non-configurable variable that holds a fixed value.",
-      "fullDescription": "A secret taken from a non-configurable variable that holds a fixed value, such as a variable initialized with a literal and never assigned again, forces the same secret to be reused across environments and prevents it from being rotated or overridden without modifying and redeploying the code. Values computed at run time, such as the result of a function call, are not reported, except a `trim`, `toLowerAscii`, `toUpperAscii`, `toBytes`, `toBase64` or `toBase16` lang library conversion of a fixed value, such as `fixedValue.trim()` or `fixedValue.toBytes()`, which is reported as that value. A password, passphrase, passcode, `passwd` or `pwd` is reported for any value that is not a placeholder, since a person chooses it, as is a value in a map of passwords, and a secret whose name puts one right before another secret word, such as `passwordToken`, but not one in which other words come between them, such as `passwordResetToken`, or in which the password follows a preposition, such as `tokenForPasswordReset`. Other secrets, such as API keys, tokens, credentials and client secrets, are generated, so they are reported only for a value that looks generated: at least 8 characters, not made of words only, not a run of consecutive characters such as \"12345678\", and with at least 2.5 bits of entropy per character, about six distinct characters in eight. A run of more than 15 letters in one case, as in a base32 key, is not taken as a word, so it is checked for randomness: \"correcthorsebatterystaple\" is reported for an API key. A value such as \"true\", \"Basic \", \"No Proxy\" or \"my-secret-key\" is not reported for them. A placeholder is not reported for any secret: an empty value, one character or one repeated character, such as \"*\" or \"xxxxxxxx\", a template or variable reference, such as \"${DB_PASSWORD}\", \"{{password}}\" or \"<password>\", a value such as \"your-password-here\", or a dummy value such as \"changeme\" or \"redacted\". A password that contains a ${...} or {{...}} reference is not reported either, as its value is given elsewhere, while the rest of a key or token around such a reference is still checked.",
-      "hint": "Read the secret from a configurable variable without a default value, or from a secret store.",
+      "fullDescription": "A secret held in a non-configurable variable with a fixed value, such as a variable initialized with a literal and never assigned again, is reused in every environment. It cannot be rotated or overridden without changing and redeploying the code.",
+      "exceptions": [
+        "A configurable variable is not reported, and neither is a value computed at run time, except a lang library conversion of a fixed value, such as `fixedValue.trim()`.",
+        "A password is reported unless it is a placeholder; other secrets, such as API keys and tokens, only when the value looks generated.",
+        "Placeholders such as empty values, `${...}` or `{{...}}` references, \"changeme\" or \"xxxxxxxx\" are never reported."
+      ],
+      "message": {
+        "template": "`{0}` is set to a secret that is not configurable.",
+        "parameters": [
+          "secret"
+        ],
+        "default": "This secret is read from a variable that is not configurable."
+      },
+      "hint": {
+        "template": "Read `{0}` from a configurable variable without a default value, or from a secret store.",
+        "parameters": [
+          "secret"
+        ],
+        "default": "Read the secret from a configurable variable without a default value, or from a secret store."
+      },
+      "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-14",
       "tags": [
         "security",
@@ -714,15 +874,15 @@
         {
           "noncompliant": [
             {
-              "language": "ballerina",
-              "code": "string defaultValue = \"password\";\n\npublic type Credential record {\n    string username;\n    string password;\n};\n\npublic function main() {\n    string password = defaultValue; // Noncompliant\n    Credential credential = {username: \"admin\", password: defaultValue}; // Noncompliant\n}\n"
+              "code": "string defaultValue = \"password\";\n\npublic type Credential record {\n    string username;\n    string password;\n};\n\npublic function main() {\n    string password = defaultValue; // Noncompliant\n    Credential credential = {username: \"admin\", password: defaultValue}; // Noncompliant\n}\n",
+              "language": "ballerina"
             }
           ],
           "compliant": [
             {
               "description": "Declare the secret as a configurable variable and reference it wherever the secret is needed.",
-              "language": "ballerina",
-              "code": "configurable string password = ?;\n\npublic type Credential record {\n    string username;\n    string password;\n};\n\npublic function main() {\n    Credential credential = {username: \"admin\", password};\n}\n"
+              "code": "configurable string password = ?;\n\npublic type Credential record {\n    string username;\n    string password;\n};\n\npublic function main() {\n    Credential credential = {username: \"admin\", password};\n}\n",
+              "language": "ballerina"
             }
           ]
         }
@@ -735,12 +895,7 @@
       },
       "extensions": {
         "sonar": {
-          "title": "Secrets should be read from configurable variables",
-          "cleanCodeAttribute": "TRUSTWORTHY",
-          "remediation": {
-            "func": "Constant/Issue",
-            "constantCost": "5min"
-          }
+          "cleanCodeAttribute": "TRUSTWORTHY"
         }
       }
     },
@@ -1148,7 +1303,7 @@
           ],
           "compliant": [
             {
-              "description": "For every resource in an application, it\u2019s crucial to explicitly define the type of the HTTP resource, ensuring that\nsafe resources are exclusively used for read-only operations.",
+              "description": "For every resource in an application, it’s crucial to explicitly define the type of the HTTP resource, ensuring that\nsafe resources are exclusively used for read-only operations.",
               "language": "ballerina",
               "code": "import ballerina/http;\n\nlistener http:Listener endpoint = new (8080);\n\nservice / on endpoint {\n    resource function delete deleteRequest(http:Request clientRequest, string username) returns string {\n        // state of the application will be changed here\n        return \"User deleted\";\n    }\n}\n"
             }
