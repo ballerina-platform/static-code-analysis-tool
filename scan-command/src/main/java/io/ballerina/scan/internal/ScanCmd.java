@@ -19,6 +19,8 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.cli.BLauncherCmd;
+import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.directory.BuildProject;
@@ -519,7 +521,7 @@ public class ScanCmd implements BLauncherCmd {
             }
             PackageRules rules = loadRules(packageScan);
             rules.analyzer().runExternalAnalyzers(rules.externalAnalyzers());
-            failOnCompilationErrors(rules.analyzer());
+            failOnCompilationErrors(project, rules.analyzer());
             section(Section.RULES);
             ScanUtils.printRulesToConsole(allRules, outputStream);
             return;
@@ -937,7 +939,7 @@ public class ScanCmd implements BLauncherCmd {
         Project project = packageScan.project();
         ProjectAnalyzer projectAnalyzer = rules.analyzer();
         List<Issue> externalIssues = projectAnalyzer.runExternalAnalyzers(rules.externalAnalyzers());
-        failOnCompilationErrors(projectAnalyzer);
+        failOnCompilationErrors(project, projectAnalyzer);
 
         List<Issue> foundIssues = projectAnalyzer.analyze(rules.coreRules());
         foundIssues.addAll(externalIssues);
@@ -1042,9 +1044,17 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Fails the scan when the package does not compile, as its issues would not be reliable.
+     * Fails the scan when the package does not compile, as its issues would not be reliable. Dependencies that cannot
+     * be resolved are reported on their own, without the errors they cause in the code that uses them.
      */
-    private static void failOnCompilationErrors(ProjectAnalyzer projectAnalyzer) {
+    private static void failOnCompilationErrors(Project project, ProjectAnalyzer projectAnalyzer) {
+        List<Diagnostic> dependencyErrors = projectAnalyzer.getDependencyErrors();
+        if (!dependencyErrors.isEmpty()) {
+            Package currentPackage = project.currentPackage();
+            throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.UNRESOLVED_DEPENDENCIES,
+                            currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value()),
+                    dependencyErrors.stream().map(ScanCmd::formatDiagnostic).toList());
+        }
         List<Diagnostic> compilationErrors = projectAnalyzer.getCompilationErrors();
         if (compilationErrors.isEmpty()) {
             return;
@@ -1149,8 +1159,9 @@ public class ScanCmd implements BLauncherCmd {
             if (!Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
                 throw invalidTarget();
             }
-            // The loader would load an enclosing package for a package inside a modules or generated directory
-            return loadProject(() -> BuildProject.load(target));
+            // The loader would load an enclosing package for a package inside a modules or generated directory. The
+            // scan never updates Dependencies.toml, so it keeps the locked versions instead of looking for newer ones
+            return loadProject(() -> BuildProject.load(target, BuildOptions.builder().setSticky(true).build()));
         }
         if (isInBala(target)) {
             throw invalidTarget();
