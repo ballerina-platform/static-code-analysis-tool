@@ -47,43 +47,52 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     Object[][] issueDetails() {
         return new Object[][]{
                 {"rule002_unused_func_parameters.bal", 0, 2, "Parameter `c` is never used.",
-                        hint(CoreRule.UNUSED_FUNCTION_PARAMETER)},
+                        "Remove the unused parameter `c`, or use it."},
                 {"rule003_and_004_rules_non_isolated_public_functions_or_methods.bal", 0, 3,
                         "Public function `a` is not `isolated`.",
-                        hint(CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT)},
+                        "Mark function `a` as `isolated`, and fix the calls and mutable state accesses that the "
+                                + "compiler then reports."},
                 {"rule003_and_004_rules_non_isolated_public_functions_or_methods.bal", 0, 4,
-                        "Public method `c` is not `isolated`.", hint(CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT)},
+                        "Public method `c` is not `isolated`.",
+                        "Mark method `c` as `isolated`, and fix the calls and mutable state accesses that the "
+                                + "compiler then reports."},
                 {"rule005_and_006_rule_non_isolated_public_classes_or_objects.bal", 0, 5,
-                        "Public class `B` is not `isolated`.", hint(CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT)},
+                        "Public class `B` is not `isolated`.",
+                        "Mark class `B` as `isolated` and access its mutable fields only in `lock` statements, or "
+                                + "make it a `readonly` class."},
                 {"rule005_and_006_rule_non_isolated_public_classes_or_objects.bal", 0, 6,
                         "Public object type `F` is not `isolated`.",
-                        hint(CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT)},
+                        "Mark object type `F` as `isolated`, and access its mutable fields only in `lock` statements."},
                 {"rule_007_always_true.bal", 36, 7, "`b || true` always evaluates to `true`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE)},
+                        "Fix `b || true` so that its result depends on its operands, or replace it with `true`."},
                 {"rule_007_always_true.bal", 37, 7, "`x | -1` always evaluates to `-1`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE)},
+                        "Fix `x | -1` so that its result depends on its operands, or replace it with `-1`."},
                 {"rule_008_always_false.bal", 0, 8, "`x > int:MAX_VALUE` always evaluates to `false`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE)},
+                        "Fix `x > int:MAX_VALUE` so that its result depends on its operands, or replace it with "
+                                + "`false`."},
                 {"rule_008_always_false.bal", 0, 8, "`x & 0` always evaluates to `0`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE)},
+                        "Fix `x & 0` so that its result depends on its operands, or replace it with `0`."},
                 {"rule_009_evaluates_same_value.bal", 0, 9, "`b && true` always evaluates to `b`.",
                         "Replace `b && true` with `b`."},
                 {"rule_009_evaluates_same_value.bal", 0, 9, "`a.a & a.a` always evaluates to `a.a`.",
                         "Replace `a.a & a.a` with `a.a`."},
-                {"rule009_self_assignment.bal", 0, 10, "`a` is assigned to itself.", hint(CoreRule.SELF_ASSIGNMENT)},
+                {"rule009_self_assignment.bal", 0, 10, "`a` is assigned to itself.",
+                        "Remove the assignment, or assign `a` the intended value."},
                 {"rule009_self_assignment.bal", 0, 10, "`a.a -= a.a` uses `a.a` on both sides.",
-                        hint(CoreRule.SELF_ASSIGNMENT)},
+                        "Use the intended operand in `a.a -= a.a`, or remove the statement."},
                 {"rule011_unused_class_fields.bal", 0, 11, "Private field `c` is never used.",
-                        hint(CoreRule.UNUSED_PRIVATE_CLASS_FIELD)},
+                        "Remove the unused field `c`, or use it in the class."},
                 {"rule012_invalid_range_expression.bal", 0, 12, "`10 ... 3` produces no elements.",
-                        hint(CoreRule.INVALID_RANGE_EXPRESSION)},
+                        "Correct the bounds of `10 ... 3`, or remove the range."},
                 {DETAILS_DOCUMENT, 9, 7, "`isReady(x) || true` always evaluates to `true`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE)},
+                        "Fix `isReady(x) || true` so that its result depends on its operands, or replace it with "
+                                + "`true`, keeping any call in it that must still run."},
                 {DETAILS_DOCUMENT, 11, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
                 {DETAILS_DOCUMENT, 12, 7, "`x >= x` always evaluates to `true`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE)},
+                        "Fix `x >= x` so that its result depends on its operands, or replace it with `true`."},
                 {DETAILS_DOCUMENT, 14, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
-                        hint(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE)}
+                        "Fix `\"a  b\" == \"a  b\" || true` so that its result depends on its operands, or replace "
+                                + "it with `true`."}
         };
     }
 
@@ -154,9 +163,5 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                 .filter(issue -> issue.rule().numericId() == numericId)
                 .filter(issue -> line == 0 || issue.location().lineRange().startLine().line() + 1 == line)
                 .toList();
-    }
-
-    private static String hint(CoreRule coreRule) {
-        return coreRule.rule().hint();
     }
 }
