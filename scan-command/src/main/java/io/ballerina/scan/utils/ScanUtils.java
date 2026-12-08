@@ -1123,9 +1123,7 @@ public final class ScanUtils {
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_RULE_ID, rule.id());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_NAME, rule.name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, rule.kind().toString());
-        if (rule.severity() != null) {
-            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, rule.severity().toString());
-        }
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, effectiveSeverity(rule).name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_TYPE, issueImpl.source().toString());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, rule.description());
         // details() falls back to description(), so only emit it when it's actually distinct.

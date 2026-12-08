@@ -51,6 +51,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -353,7 +354,8 @@ public class ScanCmdTest extends BaseTest {
         assertTextRange(externalIssue);
     }
 
-    @Test(description = "test html analysis report omits rule metadata fields the rule does not define")
+    @Test(description = "test html analysis report omits the rule metadata fields the rule does not define, "
+            + "and gives a rule without a severity the one of its kind")
     void testScanReportWithMinimalRuleMetadata() throws IOException {
         Rule coreRule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG);
         Rule externalRule = RuleFactory.createRule(101, "rule 101", RuleKind.BUG, "exampleOrg",
@@ -368,17 +370,36 @@ public class ScanCmdTest extends BaseTest {
         List<String> expectedIssueTypes = List.of("BUILT_IN", "EXTERNAL");
         for (int i = 0; i < reportIssues.size(); i++) {
             JsonObject issue = reportIssues.get(i).getAsJsonObject();
-            // No severity, help URI, tags or standards, and details/name fall back to the description, so
-            // only the always-present fields may appear.
+            // No help URI, tags or standards, and details/name fall back to the description, so only the
+            // always-present fields may appear.
             Assert.assertEquals(issue.keySet(),
-                    Set.of("ruleID", "name", "ruleKind", "issueType", "message", "textRange"));
+                    Set.of("ruleID", "name", "ruleKind", "severity", "issueType", "message", "textRange"));
             Assert.assertEquals(issue.get("ruleID").getAsString(), expectedRuleIds.get(i));
             Assert.assertEquals(issue.get("issueType").getAsString(), expectedIssueTypes.get(i));
             Assert.assertEquals(issue.get("name").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("message").getAsString(), "rule 101");
             Assert.assertEquals(issue.get("ruleKind").getAsString(), "BUG");
+            Assert.assertEquals(issue.get("severity").getAsString(), "HIGH");
             assertTextRange(issue);
         }
+    }
+
+    @Test(description = "test html analysis report gives each rule kind its severity and keeps a declared one")
+    void testScanReportSeverityOfRuleKinds() throws IOException {
+        Rule vulnerability = RuleFactory.createRule(1, "rule 1", RuleKind.VULNERABILITY, "exampleOrg", "exampleName");
+        Rule codeSmell = RuleFactory.createRule(2, "rule 2", RuleKind.CODE_SMELL, "exampleOrg", "exampleName");
+        Rule declared = RuleFactory.createCoreRule(RuleImpl.builder().numericId(3).description("rule 3")
+                .ruleKind(RuleKind.BUG).severity(Severity.INFO));
+
+        JsonArray reportIssues = generateSingleFileReportIssues(List.of(
+                new IssueImpl(REPORT_ISSUE_LOCATION, vulnerability, Source.EXTERNAL, "main.bal", mainBalPath()),
+                new IssueImpl(REPORT_ISSUE_LOCATION, codeSmell, Source.EXTERNAL, "main.bal", mainBalPath()),
+                new IssueImpl(REPORT_ISSUE_LOCATION, declared, Source.BUILT_IN, "main.bal", mainBalPath())));
+        Map<String, String> severities = new HashMap<>();
+        reportIssues.forEach(issue -> severities.put(issue.getAsJsonObject().get("ruleID").getAsString(),
+                issue.getAsJsonObject().get("severity").getAsString()));
+        Assert.assertEquals(severities, Map.of("exampleOrg/exampleName:1", "MEDIUM", "exampleOrg/exampleName:2",
+                "LOW", "ballerina:3", "INFO"));
     }
 
     @Test(description = "test html analysis report leaves out details that just repeat the description")
