@@ -84,24 +84,37 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                         "Remove the unused field `c`, or use it in the class."},
                 {"rule012_invalid_range_expression.bal", 0, 12, "`10 ... 3` produces no elements.",
                         "Correct the bounds of `10 ... 3`, or remove the range."},
-                {DETAILS_DOCUMENT, 12, 7, "`isReady(x) || true` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 13, 7, "`isReady(x) || true` always evaluates to `true`.",
                         "Fix `isReady(x) || true` so that its result depends on its operands, or replace it with "
                                 + "`true`, keeping any call in it that must still run."},
-                {DETAILS_DOCUMENT, 14, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
-                {DETAILS_DOCUMENT, 15, 7, "`x >= x` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 15, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
+                {DETAILS_DOCUMENT, 16, 7, "`x >= x` always evaluates to `true`.",
                         "Fix `x >= x` so that its result depends on its operands, or replace it with `true`."},
-                {DETAILS_DOCUMENT, 17, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 18, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
                         "Fix `\"a  b\" == \"a  b\" || true` so that its result depends on its operands, or replace "
                                 + "it with `true`."},
-                {DETAILS_DOCUMENT, 16, 7, "`ratio >= ratio` compares `ratio` with itself.",
+                {DETAILS_DOCUMENT, 17, 7, "`ratio >= ratio` compares `ratio` with itself.",
                         "Compare `ratio` with the intended value."},
-                {DETAILS_DOCUMENT, 18, 7, "`true || isReady(x)` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 19, 7, "`true || isReady(x)` always evaluates to `true`.",
                         "Fix `true || isReady(x)` so that its result depends on its operands, or replace it with "
                                 + "`true`."},
-                {DETAILS_DOCUMENT, 19, 7, "`ratios <= ratios` compares `ratios` with itself.",
+                {DETAILS_DOCUMENT, 20, 7, "`ratios <= ratios` compares `ratios` with itself.",
                         "Compare `ratios` with the intended value."},
-                {DETAILS_DOCUMENT, 20, 7, "`NAN >= NAN` compares `NAN` with itself.",
-                        "Compare `NAN` with the intended value."}
+                {DETAILS_DOCUMENT, 21, 7, "`NAN >= NAN` compares `NAN` with itself.",
+                        "Compare `NAN` with the intended value."},
+                {DETAILS_DOCUMENT, 22, 7, "`maybeRatio >= maybeRatio` compares `maybeRatio` with itself.",
+                        "Compare `maybeRatio` with the intended value."},
+                {DETAILS_DOCUMENT, 23, 7, "`pair <= pair` compares `pair` with itself.",
+                        "Compare `pair` with the intended value."},
+                {DETAILS_DOCUMENT, 24, 7, "`series >= series` compares `series` with itself.",
+                        "Compare `series` with the intended value."},
+                {DETAILS_DOCUMENT, 25, 7, "`count >= count` always evaluates to `true`.",
+                        "Fix `count >= count` so that its result depends on its operands, or replace it with `true`."},
+                {DETAILS_DOCUMENT, 26, 7, "This comparison compares a value with itself.",
+                        "Compare the value with the intended one."},
+                {DETAILS_DOCUMENT, 28, 8, "`false && isReady(x)` always evaluates to `false`.",
+                        "Fix `false && isReady(x)` so that its result depends on its operands, or replace it with "
+                                + "`false`."}
         };
     }
 
@@ -118,9 +131,9 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     @DataProvider
     Object[][] ruleDetails() {
         return new Object[][]{
-                {9, 7, "an operation too long to quote"},
-                {10, 7, "an operation over more than one line"},
-                {13, 1, "a rule whose issues are all alike"}
+                {10, 7, "an operation too long to quote"},
+                {11, 7, "an operation over more than one line"},
+                {14, 1, "a rule whose issues are all alike"}
         };
     }
 
@@ -137,6 +150,16 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
         SyntaxTree syntaxTree = SyntaxTree.from(TextDocuments.from(source));
         BinaryExpressionNode binaryExpression = findBinaryExpression(syntaxTree.rootNode()).orElseThrow();
         Assert.assertEquals(StaticCodeAnalyzer.code(binaryExpression), Optional.of("x == x"));
+    }
+
+    @Test(description = "test code that is empty or written over more than one line is not quoted")
+    void testCodeNotQuoted() {
+        SyntaxTree missingOperand = SyntaxTree.from(TextDocuments.from("function f() { boolean b = x == ; }"));
+        BinaryExpressionNode comparison = findBinaryExpression(missingOperand.rootNode()).orElseThrow();
+        Assert.assertEquals(StaticCodeAnalyzer.code(comparison.rhsExpr()), Optional.empty());
+        SyntaxTree twoLines = SyntaxTree.from(TextDocuments.from("function f() { boolean b = x\r\n == x; }"));
+        Assert.assertEquals(StaticCodeAnalyzer.code(findBinaryExpression(twoLines.rootNode()).orElseThrow()),
+                Optional.empty());
     }
 
     private static Optional<BinaryExpressionNode> findBinaryExpression(Node node) {
