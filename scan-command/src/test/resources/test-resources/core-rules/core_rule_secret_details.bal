@@ -1,3 +1,5 @@
+string defaultValue = "jLS3nJKT8ahu3p";
+
 function connect(string user, string password) {
 }
 
@@ -8,6 +10,7 @@ public function main() {
     map<string> headers = {};
     headers["Authorization"] = "Bearer f8Kq2-Lm9xZ-77pQ";
     map<string>[] credentials = [{password: "hunter2-Secret-9"}];
+    map<string> secrets = {"": defaultValue};
 }
 
 class Vault {

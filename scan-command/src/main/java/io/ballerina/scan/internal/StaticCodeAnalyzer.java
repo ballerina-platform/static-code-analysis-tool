@@ -115,6 +115,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -138,6 +139,7 @@ import static io.ballerina.scan.utils.ScanCodeAnalyzerUtils.isSameSimpleExpressi
 class StaticCodeAnalyzer extends NodeVisitor {
     // Longer code is left out of a message, which then uses the description of its rule
     private static final int MAX_QUOTED_CODE_LENGTH = 60;
+    private static final Pattern TRAILING_SEMICOLON = Pattern.compile("\\s*;$");
 
     private final Document document;
     private final SyntaxTree syntaxTree;
@@ -251,7 +253,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
         this.visitSyntaxNode(compoundAssignmentStatementNode);
     }
 
-    private void checkUsageOfSameOperandInBinaryExpr(Node lhs, Node rhs, CoreRule rule, Node binaryExprNode) {
+    private void checkUsageOfSameOperandInBinaryExpr(Node lhs, Node rhs, CoreRule rule,
+                                                     BinaryExpressionNode binaryExprNode) {
         if (!isSameSimpleExpression(lhs, rhs)) {
             return;
         }
@@ -316,9 +319,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
             return;
         }
         Optional<String> target = code(lhs);
-        Optional<String> statement = code(assignmentNode).map(code -> code.endsWith(";")
-                ? code.substring(0, code.length() - 1).stripTrailing()
-                : code);
+        Optional<String> statement = code(assignmentNode)
+                .map(code -> TRAILING_SEMICOLON.matcher(code).replaceFirst(""));
         reportIssue(assignmentNode, rule, target.flatMap(targetText -> assignmentNode.kind()
                 == SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT
                 ? statement.map(statementText -> IssueDetails.builder()
@@ -387,7 +389,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 : binaryExpressionNode.rhsExpr();
     }
 
-    private void reportConstantResult(Node operation, CoreRule rule, String result) {
+    private void reportConstantResult(BinaryExpressionNode operation, CoreRule rule, String result) {
         reportIssue(operation, rule, code(operation)
                 .map(code -> IssueDetails.builder()
                         .message("`" + code + "` always evaluates to `" + result + "`.")
@@ -400,17 +402,13 @@ class StaticCodeAnalyzer extends NodeVisitor {
 
     // A call in an operation may have to run even when the operation is replaced by its result. The right operand
     // of `true || f()` and `false && f()` is never evaluated, so its calls do not run.
-    private boolean hasCallThatRuns(Node operation) {
-        if (operation instanceof BinaryExpressionNode binary) {
-            SyntaxKind operator = binary.operator().kind();
-            if (operator == SyntaxKind.LOGICAL_OR_TOKEN
-                    && isEqualToProvidedLiteralIdentifier(binary.lhsExpr(), Constants.Token.TRUE)
-                    || operator == SyntaxKind.LOGICAL_AND_TOKEN
-                    && isEqualToProvidedLiteralIdentifier(binary.lhsExpr(), Constants.Token.FALSE)) {
-                return false;
-            }
-        }
-        return hasCall(operation);
+    private boolean hasCallThatRuns(BinaryExpressionNode operation) {
+        SyntaxKind operator = operation.operator().kind();
+        boolean skipsRightOperand = operator == SyntaxKind.LOGICAL_OR_TOKEN
+                && isEqualToProvidedLiteralIdentifier(operation.lhsExpr(), Constants.Token.TRUE)
+                || operator == SyntaxKind.LOGICAL_AND_TOKEN
+                && isEqualToProvidedLiteralIdentifier(operation.lhsExpr(), Constants.Token.FALSE);
+        return hasCall(skipsRightOperand ? operation.lhsExpr() : operation);
     }
 
     private static boolean hasCall(Node node) {
@@ -1154,14 +1152,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
         });
     }
 
-    private static String parameterName(Node parameter) {
-        Optional<Token> name = switch (parameter) {
-            case RequiredParameterNode requiredParameter -> requiredParameter.paramName();
-            case DefaultableParameterNode defaultableParameter -> defaultableParameter.paramName();
-            case RestParameterNode restParameter -> restParameter.paramName();
-            default -> Optional.empty();
-        };
-        return name.map(Token::text).orElse("");
+    private String parameterName(Node parameter) {
+        return semanticModel.symbol(parameter).flatMap(Symbol::getName).orElse("");
     }
 
     private static Optional<IssueDetails> unusedParameterMessage(String name) {
@@ -1185,11 +1177,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
     static Optional<String> code(Node node) {
         String source = node.toSourceCode();
         int start = node.textRange().startOffset() - node.textRangeWithMinutiae().startOffset();
-        int end = start + node.textRange().length();
-        if (start < 0 || end > source.length()) {
-            return Optional.empty();
-        }
-        String code = source.substring(start, end);
+        String code = source.substring(start, start + node.textRange().length());
         return code.isEmpty() || code.length() > MAX_QUOTED_CODE_LENGTH || code.contains("`")
                 || code.contains("\n") || code.contains("\r")
                 ? Optional.empty()

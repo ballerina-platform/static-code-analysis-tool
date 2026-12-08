@@ -98,43 +98,56 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                         "`password` is set to a secret that is not configurable.",
                         "Read `password` from a configurable variable without a default value, or from a secret "
                                 + "store."},
-                {DETAILS_DOCUMENT, 12, 7, "`isReady(x) || true` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 13, 7, "`isReady(x) || true` always evaluates to `true`.",
                         "Fix `isReady(x) || true` so that its result depends on its operands, or replace it with "
                                 + "`true`, keeping any call in it that must still run."},
-                {DETAILS_DOCUMENT, 14, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
-                {DETAILS_DOCUMENT, 15, 7, "`x >= x` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 15, 9, "`0 | x` always evaluates to `x`.", "Replace `0 | x` with `x`."},
+                {DETAILS_DOCUMENT, 16, 7, "`x >= x` always evaluates to `true`.",
                         "Fix `x >= x` so that its result depends on its operands, or replace it with `true`."},
-                {DETAILS_DOCUMENT, 17, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 18, 7, "`\"a  b\" == \"a  b\" || true` always evaluates to `true`.",
                         "Fix `\"a  b\" == \"a  b\" || true` so that its result depends on its operands, or replace "
                                 + "it with `true`."},
-                {DETAILS_DOCUMENT, 16, 7, "`ratio >= ratio` compares `ratio` with itself.",
+                {DETAILS_DOCUMENT, 17, 7, "`ratio >= ratio` compares `ratio` with itself.",
                         "Compare `ratio` with the intended value."},
-                {DETAILS_DOCUMENT, 18, 7, "`true || isReady(x)` always evaluates to `true`.",
+                {DETAILS_DOCUMENT, 19, 7, "`true || isReady(x)` always evaluates to `true`.",
                         "Fix `true || isReady(x)` so that its result depends on its operands, or replace it with "
                                 + "`true`."},
-                {DETAILS_DOCUMENT, 19, 7, "`ratios <= ratios` compares `ratios` with itself.",
+                {DETAILS_DOCUMENT, 20, 7, "`ratios <= ratios` compares `ratios` with itself.",
                         "Compare `ratios` with the intended value."},
-                {DETAILS_DOCUMENT, 20, 7, "`NAN >= NAN` compares `NAN` with itself.",
+                {DETAILS_DOCUMENT, 21, 7, "`NAN >= NAN` compares `NAN` with itself.",
                         "Compare `NAN` with the intended value."},
-                {SECRET_DOCUMENT, 5, 13, "`passwords[\"default\"]` is set to a hard-coded secret.",
+                {DETAILS_DOCUMENT, 22, 7, "`maybeRatio >= maybeRatio` compares `maybeRatio` with itself.",
+                        "Compare `maybeRatio` with the intended value."},
+                {DETAILS_DOCUMENT, 23, 7, "`pair <= pair` compares `pair` with itself.",
+                        "Compare `pair` with the intended value."},
+                {DETAILS_DOCUMENT, 24, 7, "`series >= series` compares `series` with itself.",
+                        "Compare `series` with the intended value."},
+                {DETAILS_DOCUMENT, 25, 7, "`count >= count` always evaluates to `true`.",
+                        "Fix `count >= count` so that its result depends on its operands, or replace it with `true`."},
+                {DETAILS_DOCUMENT, 26, 7, "This comparison compares a value with itself.",
+                        "Compare the value with the intended one."},
+                {DETAILS_DOCUMENT, 28, 8, "`false && isReady(x)` always evaluates to `false`.",
+                        "Fix `false && isReady(x)` so that its result depends on its operands, or replace it with "
+                                + "`false`."},
+                {SECRET_DOCUMENT, 7, 13, "`passwords[\"default\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `passwords[\"default\"]` from a configurable "
                                 + "variable without a default value, or from a secret store."},
-                {SECRET_DOCUMENT, 9, 13, "`headers[\"Authorization\"]` is set to a hard-coded secret.",
+                {SECRET_DOCUMENT, 11, 13, "`headers[\"Authorization\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `headers[\"Authorization\"]` from a configurable "
                                 + "variable without a default value, or from a secret store."},
-                {SECRET_DOCUMENT, 10, 13, "`credentials[0][\"password\"]` is set to a hard-coded secret.",
+                {SECRET_DOCUMENT, 12, 13, "`credentials[0][\"password\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `credentials[0][\"password\"]` from a configurable "
                                 + "variable without a default value, or from a secret store."},
-                {SECRET_DOCUMENT, 18, 13, "`self.password` is set to a hard-coded secret.",
+                {SECRET_DOCUMENT, 21, 13, "`self.password` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `self.password` from a configurable variable "
                                 + "without a default value, or from a secret store."},
-                {SECRET_DOCUMENT, 5, 13, "`passwords[\"admin\"]` is set to a hard-coded secret.",
+                {SECRET_DOCUMENT, 7, 13, "`passwords[\"admin\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `passwords[\"admin\"]` from a configurable variable "
                                 + "without a default value, or from a secret store."},
-                {SECRET_DOCUMENT, 5, 13, "`passwords[\"ops\"]` is set to a hard-coded secret.",
+                {SECRET_DOCUMENT, 7, 13, "`passwords[\"ops\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `passwords[\"ops\"]` from a configurable variable "
                                 + "without a default value, or from a secret store."},
-                {SECRET_DOCUMENT, 7, 13, "`password` is set to a hard-coded secret.",
+                {SECRET_DOCUMENT, 9, 13, "`password` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `password` from a configurable variable without a "
                                 + "default value, or from a secret store."}
         };
@@ -153,9 +166,9 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     @DataProvider
     Object[][] ruleDetails() {
         return new Object[][]{
-                {9, 7, "an operation too long to quote"},
-                {10, 7, "an operation over more than one line"},
-                {13, 1, "a rule whose issues are all alike"}
+                {10, 7, "an operation too long to quote"},
+                {11, 7, "an operation over more than one line"},
+                {14, 1, "a rule whose issues are all alike"}
         };
     }
 
@@ -167,7 +180,8 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
 
     @Test(description = "test a secret in a map entry with an empty key uses the description and hint of its rule")
     void testSecretWithoutName() {
-        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 6), "a map entry with an empty key");
+        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 8), "a hard-coded secret in a map entry with an empty key");
+        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 14, 13), "a fixed secret in a map entry with an empty key");
     }
 
     @Test(description = "test code is quoted from its own text range, also after an invalid token")
@@ -176,6 +190,16 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
         SyntaxTree syntaxTree = SyntaxTree.from(TextDocuments.from(source));
         BinaryExpressionNode binaryExpression = findBinaryExpression(syntaxTree.rootNode()).orElseThrow();
         Assert.assertEquals(StaticCodeAnalyzer.code(binaryExpression), Optional.of("x == x"));
+    }
+
+    @Test(description = "test code that is empty or written over more than one line is not quoted")
+    void testCodeNotQuoted() {
+        SyntaxTree missingOperand = SyntaxTree.from(TextDocuments.from("function f() { boolean b = x == ; }"));
+        BinaryExpressionNode comparison = findBinaryExpression(missingOperand.rootNode()).orElseThrow();
+        Assert.assertEquals(StaticCodeAnalyzer.code(comparison.rhsExpr()), Optional.empty());
+        SyntaxTree twoLines = SyntaxTree.from(TextDocuments.from("function f() { boolean b = x\r\n == x; }"));
+        Assert.assertEquals(StaticCodeAnalyzer.code(findBinaryExpression(twoLines.rootNode()).orElseThrow()),
+                Optional.empty());
     }
 
     private static Optional<BinaryExpressionNode> findBinaryExpression(Node node) {

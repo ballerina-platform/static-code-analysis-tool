@@ -285,10 +285,7 @@ public class SecretChecker extends NodeVisitor {
     private static String targetName(Node target) {
         return switch (target) {
             case SimpleNameReferenceNode variable -> variable.name().text();
-            case FieldAccessExpressionNode fieldAccess ->
-                    fieldAccess.fieldName() instanceof SimpleNameReferenceNode field
-                            ? field.name().text()
-                            : fieldAccess.fieldName().toSourceCode().trim();
+            case FieldAccessExpressionNode fieldAccess -> StaticCodeAnalyzer.code(fieldAccess.fieldName()).orElse("");
             case IndexedExpressionNode memberAccess -> SecretValueResolver.memberKey(memberAccess).orElse("");
             default -> "";
         };
