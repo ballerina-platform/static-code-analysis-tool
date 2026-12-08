@@ -43,6 +43,7 @@ under the License.
             <class name="io.ballerina.scan.internal.Rule010Test"/>
             <class name="io.ballerina.scan.internal.Rule011Test"/>
             <class name="io.ballerina.scan.internal.Rule012Test"/>
+            <class name="io.ballerina.scan.internal.CoreRuleIssueDetailsTest"/>
             <class name="io.ballerina.scan.internal.ProjectAnalyzerTest"/>
             <class name="io.ballerina.scan.internal.SuppressionTest"/>
             <class name="io.ballerina.scan.internal.QualityGateTest"/>
