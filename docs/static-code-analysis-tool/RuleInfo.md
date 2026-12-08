@@ -8,7 +8,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 
 ```json
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
   "rules": [
     {
       "key": "ballerina/http:1",
@@ -18,6 +18,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
       "severity": "MEDIUM",
       "description": "One line, as in rules.json.",
       "fullDescription": "Why this is an issue, as in rules.json.",
+      "hint": "How to fix an issue of the rule, as in rules.json.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-1",
       "tags": ["http", "csrf"],
       "standards": {"cwe": [352, 749], "owasp": [{"year": 2025, "categories": [1]}]},
@@ -44,6 +45,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 | `severity` | Yes | `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`, as in `rules.json`. |
 | `description` | Yes | As in `rules.json`. |
 | `fullDescription` | No | As in `rules.json`. Explains why the rule reports an issue. |
+| `hint` | No | As in `rules.json`. A short instruction on how to fix an issue of the rule. Added in schema version `1.1`. |
 | `helpUri` | No | As in `rules.json`. |
 | `tags` | No | As in `rules.json`, without tags for the security standards, which readers derive from `standards`. |
 | `standards` | No | As in `rules.json`: CWE numbers, and OWASP Top 10 categories by year. |

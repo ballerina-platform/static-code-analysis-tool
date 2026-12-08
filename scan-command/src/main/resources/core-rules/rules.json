@@ -7,6 +7,7 @@
     "severity": "LOW",
     "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
     "fullDescription": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "tags": [
       "error-handling"
     ],
@@ -33,6 +34,7 @@
     "severity": "LOW",
     "description": "A function parameter is declared but never used within the function body.",
     "fullDescription": "A function parameter that is declared but never referenced in the function body adds noise, misleads readers about the function's behavior, and may indicate incomplete implementation or a leftover from refactoring. A parameter is not reported when the signature is fixed elsewhere: by an external function, by an object type included with `*T`, by the type of a service declaration or object constructor, or by the function type expected where an anonymous function is used, such as the type of the parameter it is passed to, of the variable, field or default value it initializes, of a type cast, or of the list or mapping it is written in.",
+    "hint": "Remove the parameter, or use it in the function body.",
     "tags": [
       "unused"
     ],
@@ -50,6 +52,7 @@
     "severity": "LOW",
     "description": "A public function is not marked `isolated`, so it cannot be safely called from concurrently executing code.",
     "fullDescription": "A public function that is not marked `isolated` cannot be safely invoked from concurrently executing isolated code or workers without the compiler being able to prove the absence of data races, limiting how the function can be reused in concurrent contexts. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+    "hint": "Mark the function `isolated`, and access mutable module-level state only in `lock` statements.",
     "tags": [
       "concurrency"
     ]
@@ -62,6 +65,7 @@
     "severity": "LOW",
     "description": "A public method is not marked `isolated`, so it cannot be safely called from concurrently executing code.",
     "fullDescription": "A public object method that is not marked `isolated` cannot be safely invoked from concurrently executing isolated code or workers without the compiler being able to prove the absence of data races, limiting how the method can be reused in concurrent contexts. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+    "hint": "Mark the method `isolated`, and access mutable state only in `lock` statements.",
     "tags": [
       "concurrency"
     ]
@@ -74,6 +78,7 @@
     "severity": "LOW",
     "description": "A public class is not marked isolated, so its instances cannot be safely shared across concurrently executing code.",
     "fullDescription": "A public class that is not marked `isolated` limits how safely its instances can be shared and accessed across concurrently executing isolated code or workers. A `readonly` class is not reported, as its instances are immutable and can be shared without a lock. A public `service class` is reported, unlike a `service object` type for `ballerina:6`: it holds the state that the requests of a listener share, and the listener calls its methods concurrently only when it is `isolated`. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+    "hint": "Mark the class `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class.",
     "tags": [
       "concurrency"
     ]
@@ -86,6 +91,7 @@
     "severity": "LOW",
     "description": "A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code.",
     "fullDescription": "A public object constructor/type that is not marked `isolated` limits how safely its instances can be shared and accessed across concurrently executing isolated code or workers. A public `service object` type is not reported: it is the contract a listener accepts, user code does not share its values, and marking it `isolated` would require every service that implements it to be isolated. Constructs in test sources are not reported, as they are not part of the public API of the package.",
+    "hint": "Mark the object `isolated` and access its mutable fields only in `lock` statements.",
     "tags": [
       "concurrency"
     ]
@@ -98,6 +104,7 @@
     "severity": "LOW",
     "description": "An operation always evaluates to `true` regardless of its operands' runtime values.",
     "fullDescription": "This operation always evaluates to `true` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`float:Infinity`, or short-circuiting with a literal `true`/`false`). This is usually unintended and indicates dead logic or a mistake in the condition.",
+    "hint": "Correct the condition so that its result depends on its operands, or remove the operation.",
     "tags": [
       "trivial"
     ],
@@ -115,6 +122,7 @@
     "severity": "LOW",
     "description": "An operation always evaluates to `false` regardless of its operands' runtime values.",
     "fullDescription": "This operation always evaluates to `false` regardless of the runtime value of its operands, based on the semantics of the operator and a constant operand (e.g. comparisons against `int:MAX_VALUE`/`int:MIN_VALUE`/`float:Infinity`). This is usually unintended and indicates dead logic or a mistake in the condition.",
+    "hint": "Correct the condition so that its result depends on its operands, or remove the operation.",
     "tags": [
       "trivial"
     ],
@@ -132,6 +140,7 @@
     "severity": "LOW",
     "description": "An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant.",
     "fullDescription": "This operation always evaluates to the same value regardless of one of its operands: either to the other operand (e.g. `a || false`, `a && true`) or to a constant (e.g. `x % 1`, which is always `0`). The operation is redundant and makes the code harder to read.",
+    "hint": "Replace the operation with the value it always evaluates to.",
     "tags": [
       "trivial"
     ],
@@ -149,6 +158,7 @@
     "severity": "LOW",
     "description": "A variable is assigned to itself, which has no effect and usually signals a mistake.",
     "fullDescription": "Assigning a variable to itself has no effect and is usually a mistake, such as a typo where a different variable or field was intended on one side of the assignment.",
+    "hint": "Remove the assignment, or assign the value to the variable or field that was intended.",
     "tags": [
       "trivial"
     ],
@@ -166,6 +176,7 @@
     "severity": "LOW",
     "description": "A private class field is declared but never used.",
     "fullDescription": "A private class field that is never read or written outside of its own declaration serves no purpose and should be removed, as it adds maintenance overhead without contributing to the class's behavior.",
+    "hint": "Remove the field, or use it in the class.",
     "tags": [
       "unused"
     ],
@@ -183,6 +194,7 @@
     "severity": "LOW",
     "description": "A range expression's bounds never produce any elements, making it dead code.",
     "fullDescription": "A range expression whose lower bound is greater than its upper bound, or for the exclusive `..<` operator, greater than or equal to it, never produces any elements, so any loop or operation over it is dead code.",
+    "hint": "Correct the bounds so that the range produces elements, or remove the range expression.",
     "tags": [
       "pitfall"
     ],

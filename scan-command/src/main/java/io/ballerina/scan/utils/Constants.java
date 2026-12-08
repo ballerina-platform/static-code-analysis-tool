@@ -63,6 +63,7 @@ public class Constants {
     static final String SCAN_REPORT_ISSUE_OWASP_CATEGORIES = "categories";
     static final String SCAN_REPORT_ISSUE_TYPE = "issueType";
     static final String SCAN_REPORT_ISSUE_MESSAGE = "message";
+    static final String SCAN_REPORT_ISSUE_HINT = "hint";
     static final String SCAN_REPORT_ISSUE_TEXT_RANGE = "textRange";
     static final String SCAN_REPORT_ISSUE_SUPPRESSION = "suppression";
     static final String SCAN_REPORT_ISSUE_FINGERPRINT = "fingerprint";
