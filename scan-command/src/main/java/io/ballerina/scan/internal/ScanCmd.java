@@ -1758,38 +1758,41 @@ public class ScanCmd implements BLauncherCmd {
      */
     protected Project getProject() {
         Project project = loadProject();
-        ScanUtils.requireLockedDependencies(project);
         // Listing the rules does not need the generated modules, so it does not write them
-        if (!listRules && runBuildTools(project)) {
-            // Loaded again, so that the generated modules and the dependencies they import are read
-            project = loadProject();
-            // The generated code can import dependencies that Dependencies.toml does not lock, and a package whose
-            // modules are all generated was empty before, so its lock file was not required
+        List<BuildProject> withTools = listRules ? List.of() : packagesWithBuildTools(project);
+        if (withTools.isEmpty()) {
             ScanUtils.requireLockedDependencies(project);
+            return project;
         }
+        // Generated code that an earlier build left can import dependencies the tools no longer do, so the lock file
+        // is compared with the dependencies only after the tools ran; a missing one fails before they write anything
+        ScanUtils.requireDependenciesToml(project);
+        runBuildTools(withTools, project.kind() == ProjectKind.WORKSPACE_PROJECT);
+        // Loaded again, so that the generated modules and the dependencies they import are read
+        project = loadProject();
+        // A package whose modules are all generated was empty before, so its lock file was not required
+        ScanUtils.requireLockedDependencies(project);
         return project;
     }
 
-    /**
-     * Runs the build tools of each package, the {@code [[tool]]} entries of its Ballerina.toml, as {@code bal build}
-     * does, so that the modules they generate exist on a clean checkout.
-     *
-     * @return whether any package has build tools
-     */
-    private boolean runBuildTools(Project project) {
+    private static List<BuildProject> packagesWithBuildTools(Project project) {
         List<BuildProject> packages = switch (project) {
             case BuildProject buildProject -> List.of(buildProject);
             case WorkspaceProject workspaceProject -> List.copyOf(workspaceProject.projects());
             default -> List.of();
         };
-        List<BuildProject> withTools = packages.stream()
+        return packages.stream()
                 .filter(buildProject -> !buildProject.currentPackage().manifest().tools().isEmpty())
                 .toList();
-        if (withTools.isEmpty()) {
-            return false;
-        }
+    }
+
+    /**
+     * Runs the build tools of each package, the {@code [[tool]]} entries of its Ballerina.toml, as {@code bal build}
+     * does, so that the modules they generate exist on a clean checkout. Resolving the tools can look them up in
+     * Ballerina Central and pull them, as {@code bal build} does.
+     */
+    private void runBuildTools(List<BuildProject> withTools, boolean workspace) {
         section(Section.BUILD_TOOLS);
-        boolean workspace = project.kind() == ProjectKind.WORKSPACE_PROJECT;
         // The task starts with a blank line of its own, which the layout adds where needed
         PrintStream toolStream = new PrintStream(new LeadingLineFeedFilter(errorStream), true,
                 errorStream.charset());
@@ -1814,7 +1817,6 @@ public class ScanCmd implements BLauncherCmd {
             Thread.currentThread().setContextClassLoader(contextClassLoader);
             toolStream.flush();
         }
-        return true;
     }
 
     /**
@@ -1852,6 +1854,16 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
+     * Returns the build options the scan loads projects with. Tests add offline resolution, so that the build tools
+     * are not looked up in Ballerina Central.
+     */
+    BuildOptions buildOptions() {
+        // The scan never updates Dependencies.toml, so it uses the locked versions instead of looking for newer ones
+        // in Central after every source change.
+        return BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).build();
+    }
+
+    /**
      * Loads the package, workspace or file to scan. The project loader decides what the target is; only a directory
      * with a Ballerina.toml or a source file is loaded, so that other paths are rejected without loading anything.
      */
@@ -1864,10 +1876,7 @@ public class ScanCmd implements BLauncherCmd {
         }
         ProjectLoadResult loadResult;
         try {
-            // The scan never updates Dependencies.toml, so it uses the locked versions instead of looking for
-            // newer ones in Central after every source change.
-            BuildOptions buildOptions = BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).build();
-            loadResult = ProjectLoader.load(projectPath, buildOptions);
+            loadResult = ProjectLoader.load(projectPath, buildOptions());
         } catch (RuntimeException ex) {
             Optional<Path> packageRoot = sourceFile ? enclosingPackageRoot(target, List.of()) : Optional.empty();
             if (packageRoot.isPresent()) {

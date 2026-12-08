@@ -37,6 +37,9 @@ final class ScanFailure extends RuntimeException {
     static final List<String> USAGE_HINT = List.of(
             "Usage: bal scan [OPTIONS] [<workspace>|<package>|<source-file>]",
             "Try 'bal scan --help' for more information.");
+    // Shown instead of the class name of a launcher exception without messages, such as from a tool that failed
+    // without one
+    private static final String NO_MESSAGE = "no error message was given";
 
     private final ExitCode exitCode;
     private final List<String> details;
@@ -81,7 +84,8 @@ final class ScanFailure extends RuntimeException {
     }
 
     /**
-     * Returns the message of an exception, or its class name when it has none.
+     * Returns the message of an exception, or its class name when it has none. A launcher exception without messages
+     * is described as having none.
      */
     static String describe(Throwable exception) {
         // A launcher exception, such as for dependencies that are not locked, carries its message in a list
@@ -91,9 +95,7 @@ final class ScanFailure extends RuntimeException {
                     .map(message -> message.replaceFirst("^error: ", ""))
                     .filter(message -> !message.isBlank() && !message.equals("null"))
                     .collect(Collectors.joining(System.lineSeparator()));
-            if (!messages.isEmpty()) {
-                return messages;
-            }
+            return messages.isEmpty() ? NO_MESSAGE : messages;
         }
         String message = exception.getMessage();
         return message != null && !message.isBlank() ? message : exception.getClass().getName();

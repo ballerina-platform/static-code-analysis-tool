@@ -272,21 +272,8 @@ public final class ScanUtils {
      * @param project the project to scan
      */
     public static void requireLockedDependencies(Project project) {
-        Collection<BuildProject> packages = switch (project) {
-            case BuildProject buildProject -> List.of(buildProject);
-            case WorkspaceProject workspaceProject -> workspaceProject.projects();
-            default -> List.of();
-        };
-        for (BuildProject buildProject : packages) {
-            Package currentPackage = buildProject.currentPackage();
-            // An empty package has no dependencies to lock, and is reported as empty instead
-            if (!ProjectUtils.isProjectEmpty(buildProject) && currentPackage.dependenciesToml().isEmpty()) {
-                String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
-                throw LauncherUtils.createLauncherException(
-                        DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
-            }
-        }
-        for (BuildProject buildProject : packages) {
+        requireDependenciesToml(project);
+        for (BuildProject buildProject : packagesOf(project)) {
             if (ProjectUtils.isProjectEmpty(buildProject)) {
                 continue;
             }
@@ -298,6 +285,32 @@ public final class ScanUtils {
                         DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName, joinWith(changes, "and")));
             }
         }
+    }
+
+    /**
+     * Fails unless each package of the project that has sources has a {@code Dependencies.toml}, without comparing
+     * it with the dependencies the package uses.
+     *
+     * @param project the project to scan
+     */
+    public static void requireDependenciesToml(Project project) {
+        for (BuildProject buildProject : packagesOf(project)) {
+            Package currentPackage = buildProject.currentPackage();
+            // An empty package has no dependencies to lock, and is reported as empty instead
+            if (!ProjectUtils.isProjectEmpty(buildProject) && currentPackage.dependenciesToml().isEmpty()) {
+                String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
+                throw LauncherUtils.createLauncherException(
+                        DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
+            }
+        }
+    }
+
+    private static Collection<BuildProject> packagesOf(Project project) {
+        return switch (project) {
+            case BuildProject buildProject -> List.of(buildProject);
+            case WorkspaceProject workspaceProject -> workspaceProject.projects();
+            default -> List.of();
+        };
     }
 
     /**
