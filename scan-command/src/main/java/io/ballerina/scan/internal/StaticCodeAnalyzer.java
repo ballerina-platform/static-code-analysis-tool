@@ -75,6 +75,7 @@ import io.ballerina.compiler.syntax.tree.NamedArgumentNode;
 import io.ballerina.compiler.syntax.tree.Node;
 import io.ballerina.compiler.syntax.tree.NodeList;
 import io.ballerina.compiler.syntax.tree.NodeVisitor;
+import io.ballerina.compiler.syntax.tree.NonTerminalNode;
 import io.ballerina.compiler.syntax.tree.ObjectConstructorExpressionNode;
 import io.ballerina.compiler.syntax.tree.ObjectFieldNode;
 import io.ballerina.compiler.syntax.tree.ParenthesizedArgList;
@@ -209,7 +210,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 : lhsValue.get() > rhsValue.get();
         if (isEmpty) {
             reportIssue(rangeExpression, CoreRule.INVALID_RANGE_EXPRESSION, code(rangeExpression)
-                    .map(code -> IssueDetails.builder().message("`" + code + "` produces no elements.").build()));
+                    .map(code -> IssueDetails.builder()
+                            .message("`" + code + "` produces no elements.")
+                            .hint("Correct the bounds of `" + code + "`, or remove the range.")
+                            .build()));
         }
     }
     
@@ -222,7 +226,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     // A private field is used only in its own class or object constructor, so in this document
                     if (semanticModel.references(symbol, document, false).isEmpty()) {
                         reportIssue(withoutMetadata(objectFieldNode), CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
-                                namedMessage("Private field `%s` is never used.",
+                                namedDetails("Private field `%s` is never used.",
+                                        "Remove the unused field `%s`, or use it in the class.",
                                         objectFieldNode.fieldName().text()));
                     }
                 }
@@ -286,9 +291,14 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 : code);
         reportIssue(assignmentNode, rule, target.flatMap(targetText -> assignmentNode.kind()
                 == SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT
-                ? statement.map(statementText -> "`" + statementText + "` uses `" + targetText + "` on both sides.")
-                : Optional.of("`" + targetText + "` is assigned to itself."))
-                .map(message -> IssueDetails.builder().message(message).build()));
+                ? statement.map(statementText -> IssueDetails.builder()
+                        .message("`" + statementText + "` uses `" + targetText + "` on both sides.")
+                        .hint("Use the intended operand in `" + statementText + "`, or remove the statement.")
+                        .build())
+                : Optional.of(IssueDetails.builder()
+                        .message("`" + targetText + "` is assigned to itself.")
+                        .hint("Remove the assignment, or assign `" + targetText + "` the intended value.")
+                        .build())));
     }
 
     private void reportIssuesWithTrivialOperations(BinaryExpressionNode binaryExpressionNode) {
@@ -351,7 +361,28 @@ class StaticCodeAnalyzer extends NodeVisitor {
         reportIssue(operation, rule, code(operation)
                 .map(code -> IssueDetails.builder()
                         .message("`" + code + "` always evaluates to `" + result + "`.")
+                        .hint("Fix `" + code + "` so that its result depends on its operands, or replace it with `"
+                                + result + "`" + (hasCall(operation) ? ", keeping any call in it that must still run."
+                                : "."))
                         .build()));
+    }
+
+    // A call in an operation may have to run even when the operation is replaced by its result
+    private static boolean hasCall(Node node) {
+        return switch (node.kind()) {
+            case FUNCTION_CALL, METHOD_CALL, REMOTE_METHOD_CALL_ACTION, CLIENT_RESOURCE_ACCESS_ACTION,
+                 IMPLICIT_NEW_EXPRESSION, EXPLICIT_NEW_EXPRESSION -> true;
+            default -> {
+                if (node instanceof NonTerminalNode nonTerminalNode) {
+                    for (Node child : nonTerminalNode.children()) {
+                        if (hasCall(child)) {
+                            yield true;
+                        }
+                    }
+                }
+                yield false;
+            }
+        };
     }
 
     private void reportOperandResult(Node operation, Node operand) {
@@ -966,7 +997,9 @@ class StaticCodeAnalyzer extends NodeVisitor {
                             && !hasQualifier(qualifiers, ISOLATED_KEYWORD)
                             && !hasQualifier(qualifiers, SERVICE_KEYWORD)) {
                         reportIssue(visibilityQualifier.get(), CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT,
-                                namedMessage("Public object type `%s` is not `isolated`.",
+                                namedDetails("Public object type `%s` is not `isolated`.",
+                                        "Mark object type `%s` as `isolated`, and access its mutable fields only in "
+                                                + "`lock` statements.",
                                         typeDefinitionNode.typeName().text()));
                     }
                 }
@@ -984,7 +1017,9 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     Token visibilityQualifier = classDefinitionNode.visibilityQualifier().orElseThrow(
                             () -> new IllegalStateException("Expected visibility qualifier to be present"));
                     reportIssue(visibilityQualifier, CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT,
-                            namedMessage("Public class `%s` is not `isolated`.",
+                            namedDetails("Public class `%s` is not `isolated`.",
+                                    "Mark class `%s` as `isolated` and access its mutable fields only in `lock` "
+                                            + "statements, or make it a `readonly` class.",
                                     classDefinitionNode.className().text()));
                 }
             }
@@ -1012,7 +1047,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
             Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                     () -> new IllegalStateException("Expected public token to be present"));
             reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT,
-                    namedMessage("Public method `%s` is not `isolated`.", member.functionName().text()));
+                    namedDetails("Public method `%s` is not `isolated`.",
+                            "Mark method `%s` as `isolated`, and fix the calls and mutable state accesses that "
+                                    + "the compiler then reports.",
+                            member.functionName().text()));
         }
     }
 
@@ -1024,7 +1062,9 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                             () -> new IllegalStateException("Expected public token to be present"));
                     reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT,
-                            namedMessage("Public function `%s` is not `isolated`.",
+                            namedDetails("Public function `%s` is not `isolated`.",
+                                    "Mark function `%s` as `isolated`, and fix the calls and mutable state "
+                                            + "accesses that the compiler then reports.",
                                     functionDefinitionNode.functionName().text()));
                 }
             }
@@ -1080,13 +1120,17 @@ class StaticCodeAnalyzer extends NodeVisitor {
     }
 
     private static Optional<IssueDetails> unusedParameterMessage(String name) {
-        return namedMessage("Parameter `%s` is never used.", name);
+        return namedDetails("Parameter `%s` is never used.", "Remove the unused parameter `%s`, or use it.", name);
     }
 
-    private static Optional<IssueDetails> namedMessage(String format, String name) {
-        return name.isBlank() || name.contains("`")
+    private static Optional<IssueDetails> namedDetails(String messageFormat, String hintFormat, String name) {
+        String trimmedName = name.strip();
+        return trimmedName.isEmpty() || trimmedName.contains("`")
                 ? Optional.empty()
-                : Optional.of(IssueDetails.builder().message(String.format(format, name.strip())).build());
+                : Optional.of(IssueDetails.builder()
+                        .message(String.format(messageFormat, trimmedName))
+                        .hint(String.format(hintFormat, trimmedName))
+                        .build());
     }
 
     /**
