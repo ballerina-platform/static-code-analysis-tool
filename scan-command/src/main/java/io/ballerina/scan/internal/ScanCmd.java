@@ -416,7 +416,8 @@ public class ScanCmd implements BLauncherCmd {
 
     /**
      * Runs the build tools of the package, the {@code [[tool]]} entries of its Ballerina.toml, as {@code bal build}
-     * does, so that the modules they generate exist on a clean checkout.
+     * does, so that the modules they generate exist on a clean checkout. Resolving the tools can look them up in
+     * Ballerina Central and pull them, as {@code bal build} does.
      */
     private void runBuildTools(BuildProject buildProject) {
         section(Section.BUILD_TOOLS);
@@ -1207,13 +1208,14 @@ public class ScanCmd implements BLauncherCmd {
         // Listing the rules does not need the generated modules, so it does not write them
         if (!listRules && project instanceof BuildProject buildProject
                 && !buildProject.currentPackage().manifest().tools().isEmpty()) {
-            // A package whose lock file is missing or out of date is reported before the tools write anything
+            // Generated code that an earlier build left can import dependencies the tools no longer do, so run
+            // compares the lock file with the dependencies only after the tools ran; a missing one fails before
+            // they write anything
             if (!ProjectUtils.isProjectEmpty(project)) {
-                ScanUtils.requireLockedDependencies(project);
+                ScanUtils.requireDependenciesToml(project);
             }
             runBuildTools(buildProject);
-            // Loaded again, so that the generated modules are read; run checks Dependencies.toml again for the
-            // dependencies the generated code imports
+            // Loaded again, so that the generated modules and the dependencies they import are read
             project = loadTarget();
         }
         return project;
@@ -1232,9 +1234,8 @@ public class ScanCmd implements BLauncherCmd {
             if (!Files.isRegularFile(target.resolve(ProjectConstants.BALLERINA_TOML))) {
                 throw invalidTarget();
             }
-            // The loader would load an enclosing package for a package inside a modules or generated directory. The
-            // scan never updates Dependencies.toml, so it keeps the locked versions instead of looking for newer ones
-            return loadProject(() -> BuildProject.load(target, BuildOptions.builder().setSticky(true).build()));
+            // The loader would load an enclosing package for a package inside a modules or generated directory
+            return loadProject(() -> BuildProject.load(target, buildOptions()));
         }
         if (isInBala(target)) {
             throw invalidTarget();
@@ -1254,6 +1255,15 @@ public class ScanCmd implements BLauncherCmd {
             case BUILD_PROJECT -> throw fileInPackage(project.sourceRoot());
             default -> throw invalidTarget();
         };
+    }
+
+    /**
+     * Returns the build options the scan loads packages with. Tests add offline resolution, so that the build tools
+     * are not looked up in Ballerina Central.
+     */
+    BuildOptions buildOptions() {
+        // The scan never updates Dependencies.toml, so it keeps the locked versions instead of looking for newer ones
+        return BuildOptions.builder().setSticky(true).build();
     }
 
     private Project loadProject(Supplier<Project> loader) {
