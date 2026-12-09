@@ -90,6 +90,7 @@ public enum DiagnosticCode {
     INVALID_JSON_FORMAT_RULE_STANDARDS("STATIC_ANALYSIS_ERROR_069", "invalid.json.format.rule.standards"),
     INVALID_JSON_FORMAT_RULE_FIELD("STATIC_ANALYSIS_ERROR_071", "invalid.json.format.rule.field"),
     INVALID_JSON_RULES_FILE("STATIC_ANALYSIS_ERROR_072", "invalid.json.rules.file"),
+    INVALID_JSON_FORMAT_RULE_MESSAGE("STATIC_ANALYSIS_ERROR_073", "invalid.json.format.rule.message"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
     UNKNOWN_RULE_PROVIDER("STATIC_ANALYSIS_WARNING_006", "unknown.rule.provider"),
