@@ -394,13 +394,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
         IssueDetails.Builder details = IssueDetails.builder()
                 .argument("operation", operationCode.orElse(null))
                 .argument("result", result);
-        // The default of the hint template already says to keep the calls
-        RuleText hint = rule.rule().hintText();
-        if (operationCode.isPresent() && hint != null && hasCallThatRuns(operation)) {
-            String filledHint = hint.format(Map.of("operation", operationCode.get(), "result", result));
-            details.hint(filledHint.endsWith(".")
-                    ? filledHint.substring(0, filledHint.length() - 1) + KEEP_CALLS
-                    : filledHint);
+        // The default of the hint template already says to keep the calls. Every core rule hint ends with a period
+        if (operationCode.isPresent() && hasCallThatRuns(operation)) {
+            String filledHint = rule.rule().hintText()
+                    .format(Map.of("operation", operationCode.get(), "result", result));
+            details.hint(filledHint.substring(0, filledHint.length() - 1) + KEEP_CALLS);
         }
         reportIssue(operation, rule, details.build());
     }
