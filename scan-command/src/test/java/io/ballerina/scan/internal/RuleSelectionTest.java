@@ -41,6 +41,11 @@ public class RuleSelectionTest {
         selection = new RuleSelection(List.of("ballerina:*"), List.of());
         Assert.assertTrue(selection.selects("ballerina:1"));
         Assert.assertFalse(selection.selects("ballerina/io:1"));
+
+        selection = new RuleSelection(List.of("ballerina:2", "exampleOrg/examplePlugin:*"), List.of());
+        Assert.assertTrue(selection.selects("ballerina:2"));
+        Assert.assertFalse(selection.selects("ballerina:1"));
+        Assert.assertTrue(selection.selects("exampleOrg/examplePlugin:3"));
     }
 
     @Test(description = "test an entry is known when it names at least one rule")

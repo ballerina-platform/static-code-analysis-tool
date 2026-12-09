@@ -49,10 +49,7 @@ record RuleSelection(Set<String> include, Set<String> exclude) {
      * @return true if the entry names the rule
      */
     static boolean matches(String entry, String ruleId) {
-        if (entry.endsWith(ALL_RULES_OF_PROVIDER)) {
-            return ruleId.startsWith(entry.substring(0, entry.length() - 1));
-        }
-        return entry.equals(ruleId);
+        return entry.equals(ruleId) || entry.equals(allRulesOfProvider(ruleId));
     }
 
     /**
@@ -69,7 +66,23 @@ record RuleSelection(Set<String> include, Set<String> exclude) {
     }
 
     private static boolean matchesAny(Set<String> entries, String ruleId) {
-        return entries.stream().anyMatch(entry -> matches(entry, ruleId));
+        if (entries.contains(ruleId)) {
+            return true;
+        }
+        String providerEntry = allRulesOfProvider(ruleId);
+        return providerEntry != null && entries.contains(providerEntry);
+    }
+
+    /**
+     * Returns the entry that names every rule of the provider of a rule, such as {@code exampleOrg/examplePlugin:*}
+     * for {@code exampleOrg/examplePlugin:1}.
+     *
+     * @param ruleId the ID of the rule
+     * @return the entry, or null if the rule ID has no provider
+     */
+    static String allRulesOfProvider(String ruleId) {
+        int separator = ruleId.lastIndexOf(':');
+        return separator < 0 ? null : ruleId.substring(0, separator) + ALL_RULES_OF_PROVIDER;
     }
 
     boolean isPartial() {
