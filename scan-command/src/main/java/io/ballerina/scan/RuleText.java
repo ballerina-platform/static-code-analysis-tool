@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * {@code RuleText} is the {@link Rule#message()} or the {@link Rule#hintText()} of a rule, which each issue of the rule
@@ -46,6 +47,7 @@ public final class RuleText {
      * The longest value that fills a template.
      */
     public static final int MAX_VALUE_LENGTH = 60;
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\d+}");
 
     private final String text;
     private final String template;
@@ -81,9 +83,9 @@ public final class RuleText {
      * @param parameters  the names of the parameters, which say what value the analyzer gives for each placeholder
      * @param defaultText the text of an issue whose values cannot fill the template, without placeholders
      * @return the template
-     * @throws IllegalArgumentException if the template or the default is blank, a parameter name is blank or
-     *                                  repeated, a brace is not part of a placeholder or an escape, a placeholder has
-     *                                  no parameter, or a parameter has no placeholder
+     * @throws IllegalArgumentException if the template or the default is blank, the default has a placeholder, a
+     *                                  parameter name is blank or repeated, a brace is not part of a placeholder or
+     *                                  an escape, a placeholder has no parameter, or a parameter has no placeholder
      */
     public static RuleText template(String template, List<String> parameters, String defaultText) {
         if (template == null || template.isBlank()) {
@@ -91,6 +93,10 @@ public final class RuleText {
         }
         if (defaultText == null || defaultText.isBlank()) {
             throw new IllegalArgumentException("the template has no default");
+        }
+        if (PLACEHOLDER.matcher(defaultText).find()) {
+            throw new IllegalArgumentException("the default has a placeholder, but it is used when the values "
+                    + "cannot fill the template");
         }
         List<String> names = List.copyOf(Objects.requireNonNull(parameters, "parameters"));
         Set<String> seen = new HashSet<>();

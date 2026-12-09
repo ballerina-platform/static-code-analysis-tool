@@ -23,11 +23,13 @@ import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleExamples;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * {@code RuleHelp} builds the help of a rule from its separate fields: why it is an issue, the exceptions, how to fix
- * it, and the code examples. The text fields of a rule are plain text in which inline code is in backticks, which is
- * also valid Markdown, so only the structure differs between the two forms.
+ * it, and the code examples. The text fields of a rule are plain text in which inline code is in backticks. The
+ * Markdown form keeps the code spans and escapes the other characters that Markdown or HTML would interpret, as the
+ * rules of analyzers are written as plain text.
  *
  * @since 0.15.0
  */
@@ -37,7 +39,13 @@ final class RuleHelp {
     static final String HOW_TO_FIX_HEADING = "How to fix it";
     static final String NONCOMPLIANT_HEADING = "Noncompliant code example";
     static final String COMPLIANT_HEADING = "Compliant solution";
-    private static final String CODE_FENCE = "```";
+    private static final int MIN_FENCE_LENGTH = 3;
+    // Characters that start emphasis, links, HTML, strikethrough or table cells anywhere in a line
+    private static final String MARKDOWN_SPECIAL = "\\*_[]<>~!|";
+    // Characters that start a heading, a list item or a setext underline at the start of a line
+    private static final String LINE_START_SPECIAL = "#-+=";
+    private static final Pattern ENTITY =
+            Pattern.compile("&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]*);");
     private static final String LANGUAGE = "ballerina";
 
     private RuleHelp() {
@@ -75,16 +83,26 @@ final class RuleHelp {
         return build(rule, false);
     }
 
+    /**
+     * Returns the full description of a rule in Markdown.
+     *
+     * @param rule the rule
+     * @return the full description in Markdown
+     */
+    static String fullDescriptionMarkdown(Rule rule) {
+        return escape(fullDescription(rule));
+    }
+
     private static String build(Rule rule, boolean markdown) {
         StringBuilder help = new StringBuilder();
         heading(help, markdown, 2, WHY_HEADING);
-        paragraph(help, rule.details() != null ? rule.details() : rule.description());
+        paragraph(help, markdown, rule.details() != null ? rule.details() : rule.description());
 
         List<String> exceptions = rule.exceptions();
         if (exceptions != null && !exceptions.isEmpty()) {
             heading(help, markdown, 2, EXCEPTIONS_HEADING);
             for (String exception : exceptions) {
-                help.append("- ").append(exception).append('\n');
+                help.append("- ").append(markdown ? escape(exception) : exception).append('\n');
             }
             help.append('\n');
         }
@@ -94,7 +112,7 @@ final class RuleHelp {
         if (rule.hint() != null || hasExamples) {
             heading(help, markdown, 2, HOW_TO_FIX_HEADING);
             if (rule.hint() != null) {
-                paragraph(help, rule.hint());
+                paragraph(help, markdown, rule.hint());
             }
             if (hasExamples) {
                 examples(help, markdown, NONCOMPLIANT_HEADING, examples.noncompliant());
@@ -111,11 +129,13 @@ final class RuleHelp {
         heading(help, markdown, 3, heading);
         for (CodeExample example : examples) {
             if (example.description() != null) {
-                paragraph(help, example.description());
+                paragraph(help, markdown, example.description());
             }
             String code = example.code().stripTrailing();
             if (markdown) {
-                help.append(CODE_FENCE).append(LANGUAGE).append('\n').append(code).append('\n').append(CODE_FENCE);
+                // A fence ends at a run of at least as many backticks, so it must be longer than any run in the code
+                String fence = "`".repeat(Math.max(MIN_FENCE_LENGTH, longestBacktickRun(code) + 1));
+                help.append(fence).append(LANGUAGE).append('\n').append(code).append('\n').append(fence);
             } else {
                 help.append(code);
             }
@@ -130,7 +150,104 @@ final class RuleHelp {
         help.append(heading).append("\n\n");
     }
 
-    private static void paragraph(StringBuilder help, String text) {
-        help.append(text).append("\n\n");
+    private static void paragraph(StringBuilder help, boolean markdown, String text) {
+        help.append(markdown ? escape(text) : text).append("\n\n");
+    }
+
+    /**
+     * Returns plain text as Markdown that reads the same: its code spans are kept, and the characters that start
+     * emphasis, links, HTML, entities, strikethrough or tables are escaped, as are a backtick that opens no code span
+     * and a heading, list or setext marker at the start of a line. Leading spaces are kept, so a line indented by four
+     * spaces still reads as code.
+     *
+     * @param text the plain text, with inline code in backticks
+     * @return the text in Markdown
+     */
+    static String escape(String text) {
+        StringBuilder markdown = new StringBuilder();
+        boolean lineStart = true;
+        int index = 0;
+        while (index < text.length()) {
+            char character = text.charAt(index);
+            if (character == '`') {
+                int run = backtickRun(text, index);
+                int close = closingRun(text, index + run, run);
+                if (close >= 0) {
+                    markdown.append(text, index, close + run);
+                    index = close + run;
+                } else {
+                    markdown.append("\\`".repeat(run));
+                    index += run;
+                }
+                lineStart = false;
+                continue;
+            }
+            if (lineStart && Character.isDigit(character)) {
+                // An ordered list item starts with digits followed by '.' or ')'
+                int end = index;
+                while (end < text.length() && Character.isDigit(text.charAt(end))) {
+                    end++;
+                }
+                markdown.append(text, index, end);
+                if (end < text.length() && (text.charAt(end) == '.' || text.charAt(end) == ')')) {
+                    markdown.append('\\');
+                }
+                index = end;
+                lineStart = false;
+                continue;
+            }
+            // Escaping an '&' that starts no entity would cut an autolink such as one with a query
+            boolean isEntity = character == '&' && ENTITY.matcher(text).region(index, text.length()).lookingAt();
+            if (MARKDOWN_SPECIAL.indexOf(character) >= 0 || isEntity
+                    || lineStart && LINE_START_SPECIAL.indexOf(character) >= 0) {
+                markdown.append('\\');
+            }
+            markdown.append(character);
+            lineStart = character == '\n' || lineStart && character == ' ';
+            index++;
+        }
+        return markdown.toString();
+    }
+
+    private static int backtickRun(String text, int start) {
+        int end = start;
+        while (end < text.length() && text.charAt(end) == '`') {
+            end++;
+        }
+        return end - start;
+    }
+
+    // Returns the start of the next run of exactly the given number of backticks in the same paragraph, or -1
+    private static int closingRun(String text, int from, int run) {
+        int paragraphEnd = text.indexOf("\n\n", from);
+        int end = paragraphEnd < 0 ? text.length() : paragraphEnd;
+        int index = from;
+        while (index < end) {
+            if (text.charAt(index) != '`') {
+                index++;
+                continue;
+            }
+            int length = backtickRun(text, index);
+            if (length == run) {
+                return index;
+            }
+            index += length;
+        }
+        return -1;
+    }
+
+    private static int longestBacktickRun(String code) {
+        int longest = 0;
+        int index = 0;
+        while (index < code.length()) {
+            if (code.charAt(index) == '`') {
+                int run = backtickRun(code, index);
+                longest = Math.max(longest, run);
+                index += run;
+            } else {
+                index++;
+            }
+        }
+        return longest;
     }
 }

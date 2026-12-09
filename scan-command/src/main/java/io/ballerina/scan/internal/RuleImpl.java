@@ -53,7 +53,8 @@ public class RuleImpl implements Rule {
     private final List<String> exceptions;
     private final transient RuleText message;
     private final RemediationEffort remediationEffort;
-    private final RuleExamples examples;
+    // Every issue of the JSON output holds its rule, so the code examples would repeat for each issue
+    private final transient RuleExamples examples;
     private final RuleKind ruleKind;
 
     private RuleImpl(Builder builder) {
@@ -177,7 +178,7 @@ public class RuleImpl implements Rule {
 
     @Override
     public RemediationEffort remediationEffort() {
-        return remediationEffort != null ? remediationEffort : RemediationEffort.TRIVIAL;
+        return remediationEffort;
     }
 
     @Override
@@ -257,7 +258,7 @@ public class RuleImpl implements Rule {
         private RuleText hint;
         private List<String> exceptions;
         private RuleText message;
-        private RemediationEffort remediationEffort;
+        private RemediationEffort remediationEffort = RemediationEffort.TRIVIAL;
         private RuleExamples examples;
 
         Builder id(String id) {
@@ -330,7 +331,7 @@ public class RuleImpl implements Rule {
         }
 
         Builder remediationEffort(RemediationEffort remediationEffort) {
-            this.remediationEffort = remediationEffort;
+            this.remediationEffort = remediationEffort != null ? remediationEffort : RemediationEffort.TRIVIAL;
             return this;
         }
 

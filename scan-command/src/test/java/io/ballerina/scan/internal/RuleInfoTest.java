@@ -54,6 +54,7 @@ public class RuleInfoTest {
     private static final Set<String> SEVERITIES = Set.of("BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO");
     private static final List<String> VERSION_FIELDS = List.of("distribution", "scanTool", "library");
     private static final List<String> STAGES = List.of("added", "deprecated", "removed");
+    private static final List<String> TEXTS = List.of("message", "hint");
 
     private JsonObject ruleInfo;
     private final Map<String, JsonObject> rules = new HashMap<>();
@@ -67,9 +68,9 @@ public class RuleInfoTest {
         }
     }
 
-    @Test(description = "rule-info.json uses schema version 2 and lists rules")
+    @Test(description = "rule-info.json uses schema version 1 and lists rules")
     void testSchemaVersion() {
-        Assert.assertTrue(ruleInfo.get("schemaVersion").getAsString().matches("2\\.\\d+"),
+        Assert.assertTrue(ruleInfo.get("schemaVersion").getAsString().matches("1\\.\\d+"),
                 ruleInfo.get("schemaVersion").toString());
         Assert.assertFalse(rules.isEmpty());
     }
@@ -87,6 +88,10 @@ public class RuleInfoTest {
                     key + ": severity " + rule.get("severity"));
             Assert.assertFalse(string(rule, "name").isBlank(), key + ": name");
             Assert.assertFalse(string(rule, "description").isBlank(), key + ": description");
+            for (String text : TEXTS) {
+                Assert.assertTrue(!rule.has(text) || rule.get(text).isJsonNull() || rule.get(text).isJsonPrimitive(),
+                        key + ": " + text + " is not a plain text");
+            }
             assertLifecycle(key, matcher.group(1).contains("/"), rule.getAsJsonObject("lifecycle"));
             JsonObject extensions = rule.getAsJsonObject("extensions");
             if (extensions != null && extensions.has("sonar") && extensions.getAsJsonObject("sonar").has("title")) {
@@ -114,13 +119,18 @@ public class RuleInfoTest {
     }
 
     /**
-     * Returns the rule-info.json entry of a rules.json entry: its fields under its key, with its examples as one
-     * example group whose code blocks are in Ballerina.
+     * Returns the rule-info.json entry of a rules.json entry: its fields under its key, with the default of a message
+     * or hint template as its text, and its examples as one example group whose code blocks are in Ballerina.
      */
     static JsonObject toRuleInfo(JsonObject rule) {
         JsonObject entry = new JsonObject();
         entry.addProperty("key", "ballerina:" + rule.get("id").getAsInt());
         for (Map.Entry<String, JsonElement> field : rule.entrySet()) {
+            if (TEXTS.contains(field.getKey()) && field.getValue().isJsonObject()) {
+                // Only the scan tool fills in templates, so rule-info.json gives the text without values
+                entry.add(field.getKey(), field.getValue().getAsJsonObject().get("default").deepCopy());
+                continue;
+            }
             if (!field.getKey().equals("examples")) {
                 entry.add(field.getKey(), field.getValue().deepCopy());
                 continue;

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "2.0",
+  "schemaVersion": "1.2",
   "rules": [
     {
       "key": "ballerina:1",
@@ -9,13 +9,7 @@
       "name": "\"checkpanic\" should not be used",
       "description": "An expression is checked with `checkpanic`, which panics instead of returning the error.",
       "fullDescription": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program.",
-      "message": {
-        "template": "`checkpanic` panics if `{0}` returns an error.",
-        "parameters": [
-          "expression"
-        ],
-        "default": "`checkpanic` panics if the checked expression returns an error."
-      },
+      "message": "`checkpanic` panics if the checked expression returns an error.",
       "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
@@ -82,20 +76,8 @@
         "A parameter is not reported when the signature is fixed elsewhere: by an external function, by an object type included with `*T`, or by the type of a service declaration or object constructor.",
         "A parameter of an anonymous function is not reported when a function type is expected there, such as the type of a parameter, variable, field, default value, type cast, list or mapping."
       ],
-      "message": {
-        "template": "Parameter `{0}` is never used.",
-        "parameters": [
-          "parameter"
-        ],
-        "default": "This function parameter is never used."
-      },
-      "hint": {
-        "template": "Remove the unused parameter `{0}`, or use it.",
-        "parameters": [
-          "parameter"
-        ],
-        "default": "Remove the parameter, or use it in the function body."
-      },
+      "message": "This function parameter is never used.",
+      "hint": "Remove the parameter, or use it in the function body.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-2",
       "tags": [
@@ -147,20 +129,8 @@
         "A `main` function is not reported, as it is the program's entry point, not an API that other code calls.",
         "Constructs in test sources are not reported, as they are not part of the public API of the package."
       ],
-      "message": {
-        "template": "Public function `{0}` is not `isolated`.",
-        "parameters": [
-          "function"
-        ],
-        "default": "This public function is not marked `isolated`."
-      },
-      "hint": {
-        "template": "Mark function `{0}` as `isolated`, and fix the calls and mutable state accesses that the compiler then reports.",
-        "parameters": [
-          "function"
-        ],
-        "default": "Mark the function `isolated`, and access mutable module-level state only in `lock` statements."
-      },
+      "message": "This public function is not marked `isolated`.",
+      "hint": "Mark the function `isolated`, and access mutable module-level state only in `lock` statements.",
       "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-3",
       "tags": [
@@ -206,20 +176,8 @@
       "exceptions": [
         "Constructs in test sources are not reported, as they are not part of the public API of the package."
       ],
-      "message": {
-        "template": "Public method `{0}` is not `isolated`.",
-        "parameters": [
-          "method"
-        ],
-        "default": "This public method is not marked `isolated`."
-      },
-      "hint": {
-        "template": "Mark method `{0}` as `isolated`, and fix the calls and mutable state accesses that the compiler then reports.",
-        "parameters": [
-          "method"
-        ],
-        "default": "Mark the method `isolated`, and access mutable state only in `lock` statements."
-      },
+      "message": "This public method is not marked `isolated`.",
+      "hint": "Mark the method `isolated`, and access mutable state only in `lock` statements.",
       "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-4",
       "tags": [
@@ -266,20 +224,8 @@
         "A `readonly` class is not reported, as its instances are immutable and can be shared without a lock.",
         "Constructs in test sources are not reported, as they are not part of the public API of the package."
       ],
-      "message": {
-        "template": "Public class `{0}` is not `isolated`.",
-        "parameters": [
-          "class"
-        ],
-        "default": "This public class is not marked `isolated`."
-      },
-      "hint": {
-        "template": "Mark class `{0}` as `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class.",
-        "parameters": [
-          "class"
-        ],
-        "default": "Mark the class `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class."
-      },
+      "message": "This public class is not marked `isolated`.",
+      "hint": "Mark the class `isolated` and access its mutable fields only in `lock` statements, or make it a `readonly` class.",
       "remediationEffort": "MAJOR",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-5",
       "tags": [
@@ -326,20 +272,8 @@
         "A public `service object` type is not reported: it is the contract a listener accepts, and marking it `isolated` would require every service that implements it to be isolated.",
         "Constructs in test sources are not reported, as they are not part of the public API of the package."
       ],
-      "message": {
-        "template": "Public object type `{0}` is not `isolated`.",
-        "parameters": [
-          "object"
-        ],
-        "default": "This public object type is not marked `isolated`."
-      },
-      "hint": {
-        "template": "Mark object type `{0}` as `isolated`, and access its mutable fields only in `lock` statements.",
-        "parameters": [
-          "object"
-        ],
-        "default": "Mark the object `isolated` and access its mutable fields only in `lock` statements."
-      },
+      "message": "This public object type is not marked `isolated`.",
+      "hint": "Mark the object `isolated` and access its mutable fields only in `lock` statements.",
       "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-6",
       "tags": [
@@ -382,22 +316,8 @@
       "name": "Conditions should not always evaluate to \"true\"",
       "description": "An operation evaluates to `true` regardless of the runtime values of its operands.",
       "fullDescription": "Based on the operator and a constant operand, such as a comparison against `int:MAX_VALUE` or `float:Infinity`, or short-circuiting with a literal `true` or `false`, the result never changes. This is usually unintended and points to dead logic or a mistake in the condition.",
-      "message": {
-        "template": "`{0}` always evaluates to `{1}`.",
-        "parameters": [
-          "operation",
-          "result"
-        ],
-        "default": "This operation always evaluates to `true`."
-      },
-      "hint": {
-        "template": "Fix `{0}` so that its result depends on its operands, or replace it with `{1}`.",
-        "parameters": [
-          "operation",
-          "result"
-        ],
-        "default": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run."
-      },
+      "message": "This operation always evaluates to the same value.",
+      "hint": "Correct the operation so that its result depends on its operands, or replace it with its result, keeping any call in its operands that must still run.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-7",
       "tags": [
@@ -445,22 +365,8 @@
       "name": "Conditions should not always evaluate to \"false\"",
       "description": "An operation evaluates to `false` regardless of the runtime values of its operands.",
       "fullDescription": "Based on the operator and a constant operand, such as a comparison against `int:MAX_VALUE`, `int:MIN_VALUE` or `float:Infinity`, the result never changes. This is usually unintended and points to dead logic or a mistake in the condition.",
-      "message": {
-        "template": "`{0}` always evaluates to `{1}`.",
-        "parameters": [
-          "operation",
-          "result"
-        ],
-        "default": "This operation always evaluates to `false`."
-      },
-      "hint": {
-        "template": "Fix `{0}` so that its result depends on its operands, or replace it with `{1}`.",
-        "parameters": [
-          "operation",
-          "result"
-        ],
-        "default": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run."
-      },
+      "message": "This operation always evaluates to the same value.",
+      "hint": "Correct the operation so that its result depends on its operands, or replace it with its result, keeping any call in its operands that must still run.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-8",
       "tags": [
@@ -506,24 +412,10 @@
       "kind": "CODE_SMELL",
       "severity": "LOW",
       "name": "Operations should not always evaluate to the same value",
-      "description": "An operation always evaluates to one of its operands or to a constant.",
-      "fullDescription": "The operation has no effect: it either returns the other operand, as in `a || false` or `a && true`, or a constant, as in `x % 1`, which is always `0`. It makes the code harder to read and may hide a mistake.",
-      "message": {
-        "template": "`{0}` always evaluates to `{1}`.",
-        "parameters": [
-          "operation",
-          "operand"
-        ],
-        "default": "This operation always evaluates to the same value."
-      },
-      "hint": {
-        "template": "Replace `{0}` with `{1}`.",
-        "parameters": [
-          "operation",
-          "operand"
-        ],
-        "default": "Replace the operation with the value it always evaluates to."
-      },
+      "description": "An operation always evaluates to one of its operands.",
+      "fullDescription": "The operation has no effect: it always returns one of its operands, as in `a || false`, `a && true`, `a & -1` or `a | 0`, or uses the same operand on both sides, as in `a || a`. It makes the code harder to read and may hide a mistake.",
+      "message": "This operation always evaluates to one of its operands.",
+      "hint": "Replace the operation with the operand it always evaluates to.",
       "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-9",
       "tags": [
@@ -538,14 +430,14 @@
         {
           "noncompliant": [
             {
-              "code": "public function main() {\n   int x = 10;\n   int a = x % 1; // Noncompliant: always evaluates to zero\n}\n",
+              "code": "public function main() {\n   boolean a = true;\n   boolean b = a || false; // Noncompliant: always evaluates to `a`\n}\n",
               "language": "ballerina"
             }
           ],
           "compliant": [
             {
-              "description": "Use an operand that makes the result depend on the input.",
-              "code": "public function main() {\n   int x = 10;\n   int a = x % 3;\n}\n",
+              "description": "Use the operand, or the operand that was intended.",
+              "code": "public function main() {\n   boolean a = true;\n   boolean b = a;\n}\n",
               "language": "ballerina"
             }
           ]
@@ -571,20 +463,8 @@
       "name": "Variables should not be assigned to themselves",
       "description": "A variable or field is assigned to itself.",
       "fullDescription": "Assigning a variable to itself has no effect. It is usually a typo, where a different variable or field was intended on one side of the assignment.",
-      "message": {
-        "template": "`{0}` is assigned to itself.",
-        "parameters": [
-          "target"
-        ],
-        "default": "This variable or field is assigned to itself."
-      },
-      "hint": {
-        "template": "Remove the assignment, or assign `{0}` the intended value.",
-        "parameters": [
-          "target"
-        ],
-        "default": "Remove the assignment, or assign the value to the variable or field that was intended."
-      },
+      "message": "This variable or field is assigned to itself.",
+      "hint": "Remove the assignment, or assign the value to the variable or field that was intended.",
       "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-10",
       "tags": [
@@ -632,20 +512,8 @@
       "name": "Unused private class fields should be removed",
       "description": "A private class field is declared but never used.",
       "fullDescription": "A private field that is never read or written outside its own declaration does not contribute to the behavior of the class, and adds maintenance overhead.",
-      "message": {
-        "template": "Private field `{0}` is never used.",
-        "parameters": [
-          "field"
-        ],
-        "default": "This private field is never used."
-      },
-      "hint": {
-        "template": "Remove the unused field `{0}`, or use it in the class.",
-        "parameters": [
-          "field"
-        ],
-        "default": "Remove the field, or use it in the class."
-      },
+      "message": "This private field is never used.",
+      "hint": "Remove the field, or use it in the class.",
       "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-11",
       "tags": [
@@ -693,20 +561,8 @@
       "name": "Range expressions should not be empty",
       "description": "A range expression's bounds produce no elements.",
       "fullDescription": "A range whose lower bound is greater than its upper bound, or for the exclusive `..<` operator greater than or equal to it, never produces any elements. Any loop or operation over it is dead code, which usually means the bounds are swapped.",
-      "message": {
-        "template": "`{0}` produces no elements.",
-        "parameters": [
-          "range"
-        ],
-        "default": "This range expression produces no elements."
-      },
-      "hint": {
-        "template": "Correct the bounds of `{0}`, or remove the range.",
-        "parameters": [
-          "range"
-        ],
-        "default": "Correct the bounds so that the range produces elements, or remove the range expression."
-      },
+      "message": "This range expression produces no elements.",
+      "hint": "Correct the bounds so that the range produces elements, or remove the range expression.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-12",
       "tags": [
@@ -759,20 +615,8 @@
         "A password is reported unless it is a placeholder; other secrets, such as API keys and tokens, only when the value looks generated (at least 8 characters, not just words, and random enough).",
         "Placeholders such as empty values, `${...}` or `{{...}}` references, \"changeme\" or \"xxxxxxxx\" are never reported."
       ],
-      "message": {
-        "template": "`{0}` is set to a hard-coded secret.",
-        "parameters": [
-          "secret"
-        ],
-        "default": "This value is a hard-coded secret."
-      },
-      "hint": {
-        "template": "Remove the secret from the source: read `{0}` from a configurable variable without a default value, or from a secret store.",
-        "parameters": [
-          "secret"
-        ],
-        "default": "Remove the secret from the source: read it from a configurable variable without a default value, or from a secret store."
-      },
+      "message": "This value is a hard-coded secret.",
+      "hint": "Remove the secret from the source: read it from a configurable variable without a default value, or from a secret store.",
       "remediationEffort": "MEDIUM",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-13",
       "tags": [
@@ -836,20 +680,8 @@
         "A password is reported unless it is a placeholder; other secrets, such as API keys and tokens, only when the value looks generated.",
         "Placeholders such as empty values, `${...}` or `{{...}}` references, \"changeme\" or \"xxxxxxxx\" are never reported."
       ],
-      "message": {
-        "template": "`{0}` is set to a secret that is not configurable.",
-        "parameters": [
-          "secret"
-        ],
-        "default": "This secret is read from a variable that is not configurable."
-      },
-      "hint": {
-        "template": "Read `{0}` from a configurable variable without a default value, or from a secret store.",
-        "parameters": [
-          "secret"
-        ],
-        "default": "Read the secret from a configurable variable without a default value, or from a secret store."
-      },
+      "message": "This secret is read from a variable that is not configurable.",
+      "hint": "Read the secret from a configurable variable without a default value, or from a secret store.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-14",
       "tags": [

@@ -45,6 +45,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -83,8 +84,9 @@ import static io.ballerina.scan.internal.ScanToolConstants.RULES_FILE_SCHEMA_VER
 
 /**
  * {@code RulesFile} reads the {@code rules.json} file of the core rules and of each analyzer. The file is an object,
- * {@code {"schemaVersion": "2.0", "rules": [...]}}, or, as before schema version 2, a bare array of rules. A rule whose
- * {@code lifecycle} has {@code removed} is kept in the file but not loaded.
+ * {@code {"schemaVersion": "2.0", "rules": [...]}}, or, as before schema version 2, a bare array of rules. In the
+ * object form, a rule whose {@code lifecycle} has {@code removed} is kept in the file but not loaded. A bare array is
+ * read as before: a field that schema version 2 adds is used when it has its type and ignored otherwise.
  *
  * @since 0.15.0
  */
@@ -119,15 +121,40 @@ final class RulesFile {
         boolean isVersion2 = file.isJsonObject() && file.getAsJsonObject().has(RULES_FILE_SCHEMA_VERSION);
         List<RuleImpl.Builder> rules = new ArrayList<>();
         for (JsonElement rule : rulesArray(pluginName, file)) {
-            JsonObject ruleObject = requireValidRule(pluginName, rule);
+            JsonObject ruleObject = requireValidRule(pluginName, isVersion2 ? rule : withoutInvalidNewFields(rule));
             if (isVersion2) {
                 requireVersion2Fields(pluginName, ruleObject);
             }
-            if (!isRemoved(ruleObject)) {
+            if (!isVersion2 || !isRemoved(ruleObject)) {
                 rules.add(GSON.fromJson(ruleObject, CoreRuleDefinition.class).toRuleBuilder());
             }
         }
         return rules;
+    }
+
+    /**
+     * Returns a rule of a bare array without the fields that schema version 2 adds when they do not have their type.
+     * A bare array was read without them before, so a released analyzer that used one of these keys in another shape
+     * still loads.
+     */
+    private static JsonElement withoutInvalidNewFields(JsonElement rule) {
+        if (!rule.isJsonObject()) {
+            return rule;
+        }
+        JsonObject ruleObject = rule.getAsJsonObject().deepCopy();
+        Map<String, Predicate<JsonElement>> newFields = Map.of(
+                RULE_EXCEPTIONS, RulesFile::isStringList,
+                RULE_REMEDIATION_EFFORT, RulesFile::isRemediationEffort,
+                RULE_EXAMPLES, RulesFile::isExamples,
+                RULE_LIFECYCLE, RulesFile::isLifecycle,
+                RULE_MESSAGE, RulesFile::isValidText);
+        newFields.forEach((field, hasType) -> {
+            JsonElement value = ruleObject.get(field);
+            if (isPresent(value) && !hasType.test(value)) {
+                ruleObject.remove(field);
+            }
+        });
+        return ruleObject;
     }
 
     // The lines stay apart, so that a // comment ends at its line
@@ -246,6 +273,11 @@ final class RulesFile {
                 throw missingField(pluginName, ruleObject, field, "a string");
             }
         }
+        JsonElement name = ruleObject.get(RULE_NAME);
+        if (name.getAsString().isBlank()) {
+            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_FIELD,
+                    pluginName, ruleId(ruleObject), RULE_NAME, "a string that is not blank", GSON.toJson(name)));
+        }
         JsonElement lifecycle = ruleObject.get(RULE_LIFECYCLE);
         if (!isPresent(lifecycle) || !isPresent(lifecycle.getAsJsonObject().get(RULE_LIFECYCLE_ADDED))) {
             throw isPresent(lifecycle)
@@ -285,11 +317,7 @@ final class RulesFile {
 
     // The message and the hint of a rule have the same shape
     private static void requireValidText(String pluginName, JsonObject ruleObject, String field) {
-        requireFieldType(pluginName, ruleObject, field, text -> isString(text) || text.isJsonObject()
-                && isString(text.getAsJsonObject().get(RULE_MESSAGE_TEMPLATE))
-                && text.getAsJsonObject().get(RULE_MESSAGE_PARAMETERS) != null
-                && isStringList(text.getAsJsonObject().get(RULE_MESSAGE_PARAMETERS))
-                && isString(text.getAsJsonObject().get(RULE_MESSAGE_DEFAULT)), TEXT);
+        requireFieldType(pluginName, ruleObject, field, RulesFile::isText, TEXT);
         try {
             toRuleText(ruleObject.get(field));
         } catch (IllegalArgumentException ex) {
@@ -317,6 +345,26 @@ final class RulesFile {
         template.getAsJsonArray(RULE_MESSAGE_PARAMETERS).forEach(parameter -> parameters.add(parameter.getAsString()));
         return RuleText.template(template.get(RULE_MESSAGE_TEMPLATE).getAsString(), parameters,
                 template.get(RULE_MESSAGE_DEFAULT).getAsString());
+    }
+
+    private static boolean isText(JsonElement text) {
+        return isString(text) || text.isJsonObject()
+                && isString(text.getAsJsonObject().get(RULE_MESSAGE_TEMPLATE))
+                && text.getAsJsonObject().get(RULE_MESSAGE_PARAMETERS) != null
+                && isStringList(text.getAsJsonObject().get(RULE_MESSAGE_PARAMETERS))
+                && isString(text.getAsJsonObject().get(RULE_MESSAGE_DEFAULT));
+    }
+
+    private static boolean isValidText(JsonElement text) {
+        if (!isText(text)) {
+            return false;
+        }
+        try {
+            toRuleText(text);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     // Called once the entry has a whole number id

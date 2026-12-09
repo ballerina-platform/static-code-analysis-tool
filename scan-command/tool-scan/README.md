@@ -150,10 +150,6 @@ Running `bal scan` reports each finding as a JSON issue with its location and fu
         ]
       },
       "remediationEffort": "EASY",
-      "examples": {
-        "noncompliant": [ ... ],
-        "compliant": [ ... ]
-      },
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
@@ -341,10 +337,10 @@ The language-level rules below are defined within this tool.
 | `ballerina:3` | [Public functions should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-3) | Code Smell | Low | A public function is not marked `isolated`. |
 | `ballerina:4` | [Public methods should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-4) | Code Smell | Low | A public method is not marked `isolated`. |
 | `ballerina:5` | [Public classes should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-5) | Code Smell | Low | A public class is not marked `isolated`. |
-| `ballerina:6` | [Public objects should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object type or object constructor is not marked `isolated`. |
+| `ballerina:6` | [Public objects should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object type is not marked `isolated`. |
 | `ballerina:7` | [Conditions should not always evaluate to "true"](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation evaluates to `true` regardless of the runtime values of its operands. |
 | `ballerina:8` | [Conditions should not always evaluate to "false"](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation evaluates to `false` regardless of the runtime values of its operands. |
-| `ballerina:9` | [Operations should not always evaluate to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to one of its operands or to a constant. |
+| `ballerina:9` | [Operations should not always evaluate to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to one of its operands. |
 | `ballerina:10` | [Variables should not be assigned to themselves](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable or field is assigned to itself. |
 | `ballerina:11` | [Unused private class fields should be removed](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
 | `ballerina:12` | [Range expressions should not be empty](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds produce no elements. |

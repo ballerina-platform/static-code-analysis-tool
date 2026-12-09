@@ -194,7 +194,7 @@ reporter.reportIssue(document, location, 1, IssueDetails.builder()
 Each issue has a message, which says what is wrong where the issue is, and a hint, which says how to fix it. The message and the hint of a rule, `Rule.message()` and `Rule.hintText()`, are each a `RuleText`, which is fixed or a template:
 
 - A fixed text, `RuleText.fixed(...)`, is used as it is for every issue of the rule. Braces in it are never placeholders, so Ballerina code such as `{}` is safe.
-- A template, `RuleText.template(template, parameters, default)`, has a placeholder `{0}` to `{n-1}` for each of its `n` parameters, where `{i}` stands for the i-th name in its own `parameters`, and `{{` and `}}` for literal braces. Every placeholder must have a parameter, and every parameter a placeholder. Its `default` is the text of an issue whose values cannot fill it.
+- A template, `RuleText.template(template, parameters, default)`, has a placeholder `{0}` to `{n-1}` for each of its `n` parameters, where `{i}` stands for the i-th name in its own `parameters`, and `{{` and `}}` for literal braces. Every placeholder must have a parameter, and every parameter a placeholder. Its `default` is the text of an issue whose values cannot fill it, so it has no placeholder.
 
 The analyzer passes the value of each parameter by name with `IssueDetails.Builder.argument(name, value)`, and the scan tool fills each template with the values its `parameters` name. Values that no template names are ignored, so the message and the hint can use different parameters. A template is filled in only when each of its parameters has a value that can be quoted: one that is not blank, has at most 60 characters, is on one line and holds no backtick. Otherwise it gives its `default`. A single quote is an ordinary character, unlike in `java.text.MessageFormat`.
 
@@ -338,7 +338,7 @@ Each static code analysis rule requires three fields:
   - VULNERABILITY
 - `description` - What the rule detects: one sentence, of at most 200 characters, that describes the code rather than the risk.
 
-In a file of schema version 2, each rule also requires a `name`, a `severity` and a `lifecycle` with its `added` stage; a bare array of rules, as before schema version 2, can leave them out.
+In a file of schema version 2, each rule also requires a `name`, a `severity` and a `lifecycle` with its `added` stage; a bare array of rules, as before schema version 2, can leave them out. A bare array is read as before: the scan tool uses a field that schema version 2 adds, such as `message` or `remediationEffort`, when it has its type and ignores it otherwise, and it loads a rule with `lifecycle.removed`.
 
 The following fields are optional. `bal scan --list-rules` prints only the rule ID, kind, severity and name, and the reports carry the rest, as listed in [Where each field goes](#where-each-field-goes):
 
@@ -346,14 +346,14 @@ The following fields are optional. `bal scan --list-rules` prints only the rule 
 - `fullDescription` - Why the issue is a problem, in one to three short paragraphs. Fix advice belongs in `hint`, and what is not reported in `exceptions`. The description and the full description together should stay within 1,024 characters, which GitHub code scanning shows.
 - `exceptions` - What the rule does not report, and why, as an array of strings with one exception each: one sentence of at most 200 characters per exception, and at most 600 for all of them.
 - `message` - What is wrong at the spot of an issue, in one sentence of at most 150 characters that describes the finding and does not instruct, since the hint follows it, with code and values in backticks: a string, the same for every issue, or an object with a `template`, its `parameters` and a `default` without placeholders, as described in [Messages and hints](#messages-and-hints). An issue of a rule without a message uses the description.
-- `hint` - How to fix an issue of the rule, in one or two imperative sentences of at most 250 characters, such as `Read the token from a configurable variable.`: a string, `null` for no hint, or an object with a `template`, its `parameters` and a `default`, which is the fixed hint. A `message` or `hint` that is neither a string, `null` nor such an object fails the scan with `invalid '<field>' for rule <id> in plugin '<plugin>'`, and so does a template whose placeholders do not match its parameters, with the reason.
+- `hint` - How to fix an issue of the rule, in one or two imperative sentences of at most 250 characters, such as `Read the token from a configurable variable.`: a string, `null` for no hint, or an object with a `template`, its `parameters` and a `default`, which is the fixed hint, without placeholders. A `message` or `hint` that is neither a string, `null` nor such an object fails the scan with `invalid '<field>' for rule <id> in plugin '<plugin>'`, and so does a template whose placeholders do not match its parameters, with the reason.
 - `remediationEffort` - The effort of a typical fix by someone who knows the code: `TRIVIAL` (5 minutes, the default) to delete or change one token or value, `EASY` (10 minutes) to rewrite one expression or statement, `MEDIUM` (20 minutes) to change a function and its callers or add validation, `MAJOR` (1 hour) to restructure a class or a flow, `HIGH` (3 hours) to change several modules or migrate data or secrets, and `COMPLEX` (1 day) to redesign.
 - `helpUri` - Link to the documentation of the rule.
 - `severity` - One of `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. A rule without a severity is counted by its kind, `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`, in the quality gate, the SARIF level and the HTML report, and `bal scan --list-rules` shows that severity followed by `(kind)`, such as `HIGH (kind)`.
 - `tags` - Tags of the rule, as an array of lowercase strings.
 - `standards` - The CWE identifiers and OWASP Top 10 categories, by year, that the rule covers: `cwe` is a list of CWE numbers, and `owasp` a list of objects, each with a `year` and the `categories` of that edition, from `1` to `10`. A CWE number or year that is not a whole number of 1 or more, a category outside `1` to `10`, or an OWASP entry without a `year` fails the scan with an invalid standards error.
 - `examples` - Code examples, as an object with a `noncompliant` and a `compliant` array. Each example has the Ballerina `code`, with a `// Noncompliant` comment on the faulty line of noncompliant code, and an optional `description` shown before it.
-- `lifecycle` - The versions that added, and optionally deprecated or removed, the rule, as in [Rule info](RuleInfo.md#lifecycle). A rule with `lifecycle.removed` stays in the file, so that `rule-info.json` keeps it, but the scan tool does not load it.
+- `lifecycle` - The versions that added, and optionally deprecated or removed, the rule, as in [Rule info](RuleInfo.md#lifecycle). In a file of schema version 2, a rule with `lifecycle.removed` stays in the file, so that `rule-info.json` keeps it, but the scan tool does not load it.
 - `extensions` - Platform-specific values, such as the SonarQube `cleanCodeAttribute` and `impacts` in `extensions.sonar`. The scan tool does not read them.
 
 The text fields, `name`, `description`, `fullDescription`, `exceptions`, `hint`, `message` and the descriptions of the examples, are plain text where inline code in backticks is the only formatting, and are not Markdown. The scan tool builds the headings, lists and code blocks of the reports from the separate fields.
@@ -370,7 +370,7 @@ The `id` must be a whole number of 1 or more, and `kind`, `description`, `name`,
 | `exceptions` | "Exceptions" in the `help` of the rule | `rule.exceptions` |
 | `message` | `message.text` of each result, followed by the hint | `message` of each issue, followed by the hint |
 | `hint` | The start of "How to fix it" in the `help` of the rule, and the end of the `message.text` of each result | The end of the `message` of each issue |
-| `examples` | Noncompliant and compliant code under "How to fix it" in the `help` of the rule | `rule.examples` |
+| `examples` | Noncompliant and compliant code under "How to fix it" in the `help` of the rule | Not in the JSON output, as it would repeat in every issue of the rule |
 | `remediationEffort` | `properties.remediationEffort` of the rule | `rule.remediationEffort` |
 | `severity` | `defaultConfiguration.level` of the rule and `level` of each result, and the `properties.security-severity` of a vulnerability | `rule.severity` |
 | `kind` | `properties.ruleKind` of the rule, with a `security` tag for a vulnerability and a `properties.problem.severity` otherwise | `rule.ruleKind` |

@@ -705,12 +705,11 @@ public final class ScanUtils {
         shortDescription.addProperty("text", rule.name());
         obj.add("shortDescription", shortDescription);
 
-        // The text fields are plain text with inline code in backticks, which is also valid Markdown
         String fullDescriptionText = RuleHelp.fullDescription(rule);
         if (!fullDescriptionText.equals(rule.name())) {
             JsonObject fullDescription = new JsonObject();
             fullDescription.addProperty("text", fullDescriptionText);
-            fullDescription.addProperty("markdown", fullDescriptionText);
+            fullDescription.addProperty("markdown", RuleHelp.fullDescriptionMarkdown(rule));
             obj.add("fullDescription", fullDescription);
         }
 

@@ -357,7 +357,7 @@
           "operation",
           "result"
         ],
-        "default": "This operation always evaluates to `true`."
+        "default": "This operation always evaluates to the same value."
       },
       "hint": {
         "template": "Fix `{0}` so that its result depends on its operands, or replace it with `{1}`.",
@@ -365,7 +365,7 @@
           "operation",
           "result"
         ],
-        "default": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run."
+        "default": "Correct the operation so that its result depends on its operands, or replace it with its result, keeping any call in its operands that must still run."
       },
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-7",
@@ -415,7 +415,7 @@
           "operation",
           "result"
         ],
-        "default": "This operation always evaluates to `false`."
+        "default": "This operation always evaluates to the same value."
       },
       "hint": {
         "template": "Fix `{0}` so that its result depends on its operands, or replace it with `{1}`.",
@@ -423,7 +423,7 @@
           "operation",
           "result"
         ],
-        "default": "Correct the condition so that its result depends on its operands, or replace the operation with its result, keeping any call in its operands that must still run."
+        "default": "Correct the operation so that its result depends on its operands, or replace it with its result, keeping any call in its operands that must still run."
       },
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-8",
@@ -465,15 +465,15 @@
       "kind": "CODE_SMELL",
       "severity": "LOW",
       "name": "Operations should not always evaluate to the same value",
-      "description": "An operation always evaluates to one of its operands or to a constant.",
-      "fullDescription": "The operation has no effect: it either returns the other operand, as in `a || false` or `a && true`, or a constant, as in `x % 1`, which is always `0`. It makes the code harder to read and may hide a mistake.",
+      "description": "An operation always evaluates to one of its operands.",
+      "fullDescription": "The operation has no effect: it always returns one of its operands, as in `a || false`, `a && true`, `a & -1` or `a | 0`, or uses the same operand on both sides, as in `a || a`. It makes the code harder to read and may hide a mistake.",
       "message": {
         "template": "`{0}` always evaluates to `{1}`.",
         "parameters": [
           "operation",
           "operand"
         ],
-        "default": "This operation always evaluates to the same value."
+        "default": "This operation always evaluates to one of its operands."
       },
       "hint": {
         "template": "Replace `{0}` with `{1}`.",
@@ -481,7 +481,7 @@
           "operation",
           "operand"
         ],
-        "default": "Replace the operation with the value it always evaluates to."
+        "default": "Replace the operation with the operand it always evaluates to."
       },
       "remediationEffort": "TRIVIAL",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-9",
@@ -496,13 +496,13 @@
       "examples": {
         "noncompliant": [
           {
-            "code": "public function main() {\n   int x = 10;\n   int a = x % 1; // Noncompliant: always evaluates to zero\n}\n"
+            "code": "public function main() {\n   boolean a = true;\n   boolean b = a || false; // Noncompliant: always evaluates to `a`\n}\n"
           }
         ],
         "compliant": [
           {
-            "description": "Use an operand that makes the result depend on the input.",
-            "code": "public function main() {\n   int x = 10;\n   int a = x % 3;\n}\n"
+            "description": "Use the operand, or the operand that was intended.",
+            "code": "public function main() {\n   boolean a = true;\n   boolean b = a;\n}\n"
           }
         ]
       },

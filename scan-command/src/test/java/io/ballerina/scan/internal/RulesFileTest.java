@@ -90,6 +90,8 @@ public class RulesFileTest {
                 {", \"name\": \"n\", \"severity\": \"LOW\"", "lifecycle", lifecycle, "nothing"},
                 {", \"name\": \"n\", \"severity\": \"LOW\", \"lifecycle\": {\"deprecated\": {}}", "lifecycle",
                         lifecycle, "{\"deprecated\":{}}"},
+                {", \"name\": \" \", \"severity\": \"LOW\", \"lifecycle\": {\"added\": {}}", "name",
+                        "a string that is not blank", "\" \""},
         };
     }
 
@@ -159,6 +161,9 @@ public class RulesFileTest {
                 + "{\"id\": 2, \"kind\": \"BUG\", \"description\": \"d\"" + VERSION_2_FIELDS + "}]}");
         Assert.assertEquals(rules.size(), 1);
         Assert.assertEquals(rules.get(0).build().numericId(), 2);
+        // A bare array was read without lifecycles, so its rules are all loaded
+        Assert.assertEquals(RulesFile.loadRules(PLUGIN, "[" + RULE + ", \"lifecycle\": {\"removed\": {}}}]").size(),
+                1);
     }
 
     @DataProvider
@@ -191,10 +196,21 @@ public class RulesFileTest {
 
     @Test(description = "test a field of the wrong type", dataProvider = "invalidFields")
     void testInvalidField(String field, String value, String expected) {
+        String fields = ", \"name\": \"n\", \"severity\": \"LOW\""
+                + (field.equals("lifecycle") ? "" : ", \"lifecycle\": {\"added\": {}}");
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> RulesFile.loadRules(PLUGIN, "[" + RULE + ", \"" + field + "\": " + value + "}]"));
+                () -> RulesFile.loadRules(PLUGIN, "{\"schemaVersion\": \"2.0\", \"rules\": [" + RULE + fields + ", \""
+                        + field + "\": " + value + "}]}"));
         Assert.assertEquals(exception.getMessage(), "invalid '" + field + "' for rule 1 in plugin '" + PLUGIN
                 + "'. Expected " + expected + ", but found: " + value.replace(" ", ""));
+        String bareArray = "[" + RULE + ", \"" + field + "\": " + value + "}]";
+        if (field.equals("hint")) {
+            // A bare array has always given a hint as a string
+            Assert.expectThrows(ScanToolException.class, () -> RulesFile.loadRules(PLUGIN, bareArray));
+        } else {
+            // A bare array was read without the fields that schema version 2 adds, so one of another shape is ignored
+            Assert.assertEquals(RulesFile.loadRules(PLUGIN, bareArray).size(), 1);
+        }
     }
 
     @DataProvider
@@ -218,11 +234,27 @@ public class RulesFileTest {
 
     @Test(description = "test a message template that does not match its parameters", dataProvider = "invalidTemplates")
     void testInvalidTemplate(String template, String parameters, String reason) {
+        assertInvalidMessage("{\"template\": \"" + template + "\", \"parameters\": " + parameters
+                + ", \"default\": \"d\"}", reason);
+    }
+
+    @Test(description = "test that the default of a template has no placeholder")
+    void testDefaultWithPlaceholder() {
+        assertInvalidMessage("{\"template\": \"'{0}' is wrong.\", \"parameters\": [\"value\"], "
+                + "\"default\": \"'{0}' is wrong.\"}",
+                "the default has a placeholder, but it is used when the values cannot fill the template");
+    }
+
+    private static void assertInvalidMessage(String message, String reason) {
         ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> RulesFile.loadRules(PLUGIN, "[" + RULE + ", \"message\": {\"template\": \"" + template
-                        + "\", \"parameters\": " + parameters + ", \"default\": \"d\"}}]"));
+                () -> RulesFile.loadRules(PLUGIN, "{\"schemaVersion\": \"2.0\", \"rules\": [" + RULE
+                        + VERSION_2_FIELDS + ", \"message\": " + message + "}]}"));
         Assert.assertEquals(exception.getMessage(), "invalid 'message' for rule 1 in plugin '" + PLUGIN + "': "
                 + reason);
+        // A bare array ignores a message that it cannot read, as it did before schema version 2
+        Rule rule = RuleFactory.createRule(RulesFile.loadRules(PLUGIN, "[" + RULE + ", \"message\": " + message
+                + "}]").get(0), "exampleOrg", "exampleName");
+        Assert.assertNull(rule.message());
     }
 
     @Test(description = "test how a template is filled in")

@@ -8,7 +8,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 
 ```json
 {
-  "schemaVersion": "2.0",
+  "schemaVersion": "1.2",
   "rules": [
     {
       "key": "ballerina/http:1",
@@ -19,7 +19,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
       "description": "One sentence, as in rules.json.",
       "fullDescription": "Why this is an issue, as in rules.json.",
       "exceptions": ["What is not reported, and why, as in rules.json."],
-      "message": {"template": "Resource `{0}` accepts every HTTP method through the `default` accessor.", "parameters": ["resourcePath"], "default": "This resource accepts every HTTP method through the `default` accessor."},
+      "message": "This resource accepts every HTTP method through the `default` accessor.",
       "hint": "How to fix an issue of the rule, as in rules.json.",
       "remediationEffort": "EASY",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-http-1",
@@ -35,7 +35,9 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 }
 ```
 
-`schemaVersion` is a string, `2.x`. Within a major version, changes to the schema only add optional fields, and readers ignore fields and extensions they do not know. Version 2 changes the type of `hint`, which can be a template object instead of a string, so a reader of version 1 must be updated before it reads version 2. The rules in the file change independently of the schema: rules are added, and the metadata of a rule is updated, but its key never changes.
+`schemaVersion` is a string, `1.x`. Within version 1, changes to the schema only add optional fields, and readers ignore fields and extensions they do not know. A change that a reader of an earlier version cannot read takes the next major version. The rules in the file change independently of the schema: rules are added, and the metadata of a rule is updated, but its key never changes.
+
+The `message` and `hint` of a rule are plain text. A `rules.json` entry can give either as a template that the scan tool fills in with the values of each issue; `rule-info.json` gives the `default` of such a template, the text of an issue without values, since tools that read this file do not have the values of an issue.
 
 ## Generic fields
 
@@ -48,10 +50,10 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 | `severity` | Yes | `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`, as in `rules.json`. |
 | `description` | Yes | As in `rules.json`. |
 | `fullDescription` | No | As in `rules.json`. Explains why the rule reports an issue. |
-| `exceptions` | No | As in `rules.json`. What the rule does not report, and why, one exception per entry. Added in schema version `2.0`. |
-| `message` | No | As in `rules.json`. What is wrong at the spot of an issue of the rule: a string, or a `template` with its `parameters` and a `default`. Added in schema version `2.0`. |
-| `hint` | No | As in `rules.json`. How to fix an issue of the rule: a string, or a `template` with its `parameters` and a `default`, the fixed hint. Added in schema version `1.1` as a string; a template from `2.0`. |
-| `remediationEffort` | No | As in `rules.json`. `TRIVIAL`, `EASY`, `MEDIUM`, `MAJOR`, `HIGH` or `COMPLEX`; `TRIVIAL` when left out. Added in schema version `2.0`. |
+| `exceptions` | No | As in `rules.json`. What the rule does not report, and why, one exception per entry. Added in schema version `1.2`. |
+| `message` | No | What is wrong at the spot of an issue of the rule: the `message` of `rules.json`, or the `default` of its template. Added in schema version `1.2`. |
+| `hint` | No | How to fix an issue of the rule: the `hint` of `rules.json`, or the `default` of its template. Added in schema version `1.1`. |
+| `remediationEffort` | No | As in `rules.json`. `TRIVIAL`, `EASY`, `MEDIUM`, `MAJOR`, `HIGH` or `COMPLEX`; `TRIVIAL` when left out. Added in schema version `1.2`. |
 | `helpUri` | No | As in `rules.json`. |
 | `tags` | No | As in `rules.json`, without tags for the security standards, which readers derive from `standards`. |
 | `standards` | No | As in `rules.json`: CWE numbers, and OWASP Top 10 categories by year. |
@@ -100,7 +102,7 @@ The SonarQube plugin derives most of the SonarQube metadata of a rule from its g
 | Status | Deprecated when the rule is deprecated or removed, with a notice at the top of its description, and ready otherwise |
 | Remediation | `Constant/Issue`, with `remediationEffort` as the cost: `TRIVIAL` to `5min`, `EASY` to `10min`, `MEDIUM` to `20min`, `MAJOR` to `1h`, `HIGH` to `3h` and `COMPLEX` to `1d` |
 | "Why is this an issue?" | `fullDescription`, or `description` when it has none, followed by `exceptions` |
-| "How can I fix it?" | `hint`, or the `default` of a hint template, then `examples` |
+| "How can I fix it?" | `hint`, then `examples` |
 | "More info" | `helpUri`, and links to the CWE and OWASP pages of `standards` |
 
 The `sonar` extension holds what cannot be derived. Every field is optional:

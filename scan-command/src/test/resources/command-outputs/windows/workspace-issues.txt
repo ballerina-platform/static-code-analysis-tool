@@ -36,23 +36,6 @@
         ]
       },
       "remediationEffort": "EASY",
-      "examples": {
-        "noncompliant": [
-          {
-            "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
-          }
-        ],
-        "compliant": [
-          {
-            "description": "Check and handle the error explicitly.",
-            "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
-          },
-          {
-            "description": "Use `check`, which returns the error or transfers control to an `on fail` block, instead of panicking.",
-            "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
-          }
-        ]
-      },
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
@@ -100,23 +83,6 @@
         ]
       },
       "remediationEffort": "EASY",
-      "examples": {
-        "noncompliant": [
-          {
-            "code": "public function checkResult() {\n    json result = checkpanic getResult(); // Noncompliant\n    \n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
-          }
-        ],
-        "compliant": [
-          {
-            "description": "Check and handle the error explicitly.",
-            "code": "public function checkResult() {\n    json|error result = getResult();\n\n    if result is error {\n        // handle error\n    }\n\n    // ...\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
-          },
-          {
-            "description": "Use `check`, which returns the error or transfers control to an `on fail` block, instead of panicking.",
-            "code": "public function checkResult() returns error? {\n    json result = check getResult();\n}\n\npublic function getResult() returns json|error {\n    // ...\n}\n"
-          }
-        ]
-      },
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
