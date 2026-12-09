@@ -43,17 +43,18 @@ public class Rule001Test extends StaticCodeAnalyzerTest {
                 scannerContext, document.module().getCompilation().getSemanticModel());
         staticCodeAnalyzer.analyze();
         List<Issue> issues = scannerContext.getReporter().getIssues();
-        Assert.assertEquals(issues.size(), 5);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 20, 17, 20, 39, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 20, 17, 20, 39, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 24, 51, 24, 73, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 24, 51, 24, 73, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 28, 38, 28, 60, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 28, 38, 28, 60, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 32, 33, 32, 55, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 32, 33, 32, 55, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 37, 28, 37, 50, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 37, 28, 37, 50, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

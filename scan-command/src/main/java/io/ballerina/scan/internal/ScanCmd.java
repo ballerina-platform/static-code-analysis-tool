@@ -623,7 +623,8 @@ public class ScanCmd implements BLauncherCmd {
         Project project = packageScan.project();
         Set<String> packageRuleIds = ruleIds(ProjectAnalyzer.rules(rules.coreRules(), rules.externalAnalyzers()));
         if (isOwnScanToml(project, scanTomlFile)) {
-            failOnUnknownTomlRules(scanTomlFile, project.sourceRoot(), ruleId -> !packageRuleIds.contains(ruleId), 0);
+            failOnUnknownTomlRules(scanTomlFile, project.sourceRoot(),
+                    ruleId -> !RuleSelection.matchesAnyRule(ruleId, packageRuleIds), 0);
         } else {
             warnUnavailableRules(project, scanTomlFile, packageRuleIds);
         }
@@ -646,7 +647,8 @@ public class ScanCmd implements BLauncherCmd {
     private static void failOnUnknownCoreRules(ScanTomlFile scanTomlFile, Path root) {
         Set<String> coreRuleIds = ruleIds(CoreRule.rules());
         failOnUnknownTomlRules(scanTomlFile, root,
-                ruleId -> ruleId.startsWith(BALLERINA_RULE_PREFIX) && !coreRuleIds.contains(ruleId), 2);
+                ruleId -> ruleId.startsWith(BALLERINA_RULE_PREFIX)
+                        && !RuleSelection.matchesAnyRule(ruleId, coreRuleIds), 2);
     }
 
     /**
@@ -657,7 +659,7 @@ public class ScanCmd implements BLauncherCmd {
         List<String> unavailableRules = quoted(Stream.concat(scanTomlFile.getRulesToInclude().stream(),
                         scanTomlFile.getRulesToExclude().stream())
                 .map(ScanTomlFile.RuleToFilter::id)
-                .filter(ruleId -> !packageRuleIds.contains(ruleId))
+                .filter(ruleId -> !RuleSelection.matchesAnyRule(ruleId, packageRuleIds))
                 .distinct()
                 .toList());
         if (unavailableRules.isEmpty()) {
@@ -894,7 +896,7 @@ public class ScanCmd implements BLauncherCmd {
      */
     private void failOnUnknownRuleOptions() {
         List<String> unknownRules = quoted(Stream.concat(includeRules.stream(), excludeRules.stream())
-                .filter(ruleId -> !allRuleIds.contains(ruleId))
+                .filter(ruleId -> !RuleSelection.matchesAnyRule(ruleId, allRuleIds))
                 .distinct()
                 .toList());
         if (!unknownRules.isEmpty()) {
