@@ -74,8 +74,8 @@ import io.ballerina.compiler.syntax.tree.ModuleVariableDeclarationNode;
 import io.ballerina.compiler.syntax.tree.NamedArgumentNode;
 import io.ballerina.compiler.syntax.tree.Node;
 import io.ballerina.compiler.syntax.tree.NodeList;
-import io.ballerina.compiler.syntax.tree.NodeLocation;
 import io.ballerina.compiler.syntax.tree.NodeVisitor;
+import io.ballerina.compiler.syntax.tree.NonTerminalNode;
 import io.ballerina.compiler.syntax.tree.ObjectConstructorExpressionNode;
 import io.ballerina.compiler.syntax.tree.ObjectFieldNode;
 import io.ballerina.compiler.syntax.tree.ParenthesizedArgList;
@@ -99,6 +99,7 @@ import io.ballerina.compiler.syntax.tree.UnaryExpressionNode;
 import io.ballerina.compiler.syntax.tree.VariableDeclarationNode;
 import io.ballerina.compiler.syntax.tree.WildcardBindingPatternNode;
 import io.ballerina.projects.Document;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.ScannerContext;
 import io.ballerina.scan.utils.Constants;
 import io.ballerina.tools.diagnostics.Location;
@@ -114,6 +115,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -135,6 +137,10 @@ import static io.ballerina.scan.utils.ScanCodeAnalyzerUtils.isSameSimpleExpressi
  * @since 0.1.0
  * */
 class StaticCodeAnalyzer extends NodeVisitor {
+    // Longer code is left out of a message, which then uses the description of its rule
+    private static final int MAX_QUOTED_CODE_LENGTH = 60;
+    private static final Pattern TRAILING_SEMICOLON = Pattern.compile("\\s*;$");
+
     private final Document document;
     private final SyntaxTree syntaxTree;
     private final ScannerContext scannerContext;
@@ -178,16 +184,15 @@ class StaticCodeAnalyzer extends NodeVisitor {
         SyntaxKind binaryOperatorKind = binaryExpressionNode.operator().kind();
         if (binaryOperatorKind.equals(ELLIPSIS_TOKEN)
                 || binaryOperatorKind.equals(DOUBLE_DOT_LT_TOKEN)) {
-            validateRangeExpressionOperator(scannerContext, document, binaryExpressionNode.lhsExpr(),
-                    binaryExpressionNode.rhsExpr(), binaryExpressionNode.operator(), binaryExpressionNode.location());
+            validateRangeExpressionOperator(binaryExpressionNode);
         }
         this.visitSyntaxNode(binaryExpressionNode);
     }
 
-    private void validateRangeExpressionOperator(ScannerContext scannerContext, Document document,
-                                                 Node lhsNode, Node rhsNode, Token operator, NodeLocation location) {
-        Optional<Long> lhsValue = getIntValueFromRangeExprNode(lhsNode);
-        Optional<Long> rhsValue = getIntValueFromRangeExprNode(rhsNode);
+    private void validateRangeExpressionOperator(BinaryExpressionNode rangeExpression) {
+        Optional<Long> lhsValue = getIntValueFromRangeExprNode(rangeExpression.lhsExpr());
+        Optional<Long> rhsValue = getIntValueFromRangeExprNode(rangeExpression.rhsExpr());
+        Token operator = rangeExpression.operator();
 
         if (lhsValue.isEmpty() || rhsValue.isEmpty()) {
             return;
@@ -197,7 +202,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 ? lhsValue.get() >= rhsValue.get()
                 : lhsValue.get() > rhsValue.get();
         if (isEmpty) {
-            scannerContext.getReporter().reportIssue(document, location, CoreRule.INVALID_RANGE_EXPRESSION.rule());
+            reportIssue(rangeExpression, CoreRule.INVALID_RANGE_EXPRESSION, code(rangeExpression)
+                    .map(code -> IssueDetails.builder()
+                            .message("`" + code + "` produces no elements.")
+                            .hint("Correct the bounds of `" + code + "`, or remove the range.")
+                            .build()));
         }
     }
     
@@ -208,7 +217,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 List<Qualifier> qualifiers = classFieldSymbol.qualifiers();
                 if (hasQualifier(qualifiers, PRIVATE_KEYWORD)) {
                     if (semanticModel.references(symbol).size() == 1) {
-                        reportIssue(withoutMetadata(objectFieldNode), CoreRule.UNUSED_PRIVATE_CLASS_FIELD);
+                        reportIssue(withoutMetadata(objectFieldNode), CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
+                                namedDetails("Private field `%s` is never used.",
+                                        "Remove the unused field `%s`, or use it in the class.",
+                                        objectFieldNode.fieldName().text()));
                     }
                 }
             }
@@ -231,76 +243,189 @@ class StaticCodeAnalyzer extends NodeVisitor {
         this.visitSyntaxNode(compoundAssignmentStatementNode);
     }
 
-    private void checkUsageOfSameOperandInBinaryExpr(Node lhs, Node rhs, CoreRule rule, Node binaryExprNode) {
-        if (isSameSimpleExpression(lhs, rhs)) {
-            reportIssue(binaryExprNode, rule);
+    private void checkUsageOfSameOperandInBinaryExpr(Node lhs, Node rhs, CoreRule rule,
+                                                     BinaryExpressionNode binaryExprNode) {
+        if (!isSameSimpleExpression(lhs, rhs)) {
+            return;
+        }
+        switch (rule) {
+            // NaN <= NaN and NaN >= NaN are false, so no result is stated for a value that can hold NaN
+            case OPERATION_ALWAYS_EVALUATES_TO_TRUE -> {
+                if (isOrderingComparison(binaryExprNode) && canHoldFloat(lhs)) {
+                    reportSelfComparison(binaryExprNode, lhs);
+                } else {
+                    reportConstantResult(binaryExprNode, rule, Constants.Token.TRUE);
+                }
+            }
+            case OPERATION_ALWAYS_EVALUATES_TO_FALSE ->
+                    reportConstantResult(binaryExprNode, rule, Constants.Token.FALSE);
+            default -> reportOperandResult(binaryExprNode, lhs);
         }
     }
 
+    private static boolean isOrderingComparison(Node binaryExprNode) {
+        SyntaxKind operator = ((BinaryExpressionNode) binaryExprNode).operator().kind();
+        return operator == SyntaxKind.LT_EQUAL_TOKEN || operator == SyntaxKind.GT_EQUAL_TOKEN;
+    }
+
+    private void reportSelfComparison(Node comparison, Node operand) {
+        Optional<String> comparisonCode = code(comparison);
+        Optional<String> operandCode = code(operand);
+        IssueDetails details = comparisonCode.isPresent() && operandCode.isPresent()
+                ? IssueDetails.builder()
+                        .message("`" + comparisonCode.get() + "` compares `" + operandCode.get() + "` with itself.")
+                        .hint("Compare `" + operandCode.get() + "` with the intended value.")
+                        .build()
+                : IssueDetails.builder()
+                        .message("This comparison compares a value with itself.")
+                        .hint("Compare the value with the intended one.")
+                        .build();
+        reportIssue(comparison, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE, Optional.of(details));
+    }
+
+    // A float, a float constant such as NaN, or a list that can hold one; a type that could not be resolved can
+    private boolean canHoldFloat(Node expression) {
+        return semanticModel.typeOf(expression).map(StaticCodeAnalyzer::canHoldFloat).orElse(true);
+    }
+
+    private static boolean canHoldFloat(TypeSymbol typeSymbol) {
+        TypeSymbol type = SemanticUtils.unwrap(typeSymbol);
+        return switch (type) {
+            case UnionTypeSymbol union -> union.memberTypeDescriptors().stream()
+                    .anyMatch(StaticCodeAnalyzer::canHoldFloat);
+            case ArrayTypeSymbol array -> canHoldFloat(array.memberTypeDescriptor());
+            case TupleTypeSymbol tuple -> tuple.memberTypeDescriptors().stream()
+                    .anyMatch(StaticCodeAnalyzer::canHoldFloat)
+                    || tuple.restTypeDescriptor().map(StaticCodeAnalyzer::canHoldFloat).orElse(false);
+            default -> switch (type.typeKind()) {
+                case FLOAT, ANYDATA, ANY, JSON, READONLY, COMPILATION_ERROR -> true;
+                default -> false;
+            };
+        };
+    }
+
     private void checkUsageOfAssignment(Node lhs, Node rhs, CoreRule rule, Node assignmentNode) {
-        if (isSameSimpleExpression(lhs, rhs)) {
-            reportIssue(assignmentNode, rule);
+        if (!isSameSimpleExpression(lhs, rhs)) {
+            return;
         }
+        Optional<String> target = code(lhs);
+        Optional<String> statement = code(assignmentNode)
+                .map(code -> TRAILING_SEMICOLON.matcher(code).replaceFirst(""));
+        reportIssue(assignmentNode, rule, target.flatMap(targetText -> assignmentNode.kind()
+                == SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT
+                ? statement.map(statementText -> IssueDetails.builder()
+                        .message("`" + statementText + "` uses `" + targetText + "` on both sides.")
+                        .hint("Use the intended operand in `" + statementText + "`.")
+                        .build())
+                : Optional.of(IssueDetails.builder()
+                        .message("`" + targetText + "` is assigned to itself.")
+                        .hint("Remove the assignment, or assign `" + targetText + "` the intended value.")
+                        .build())));
     }
 
     private void reportIssuesWithTrivialOperations(BinaryExpressionNode binaryExpressionNode) {
         reportComparisonWithTypeBound(binaryExpressionNode);
         SyntaxKind binaryOperatorKind = binaryExpressionNode.operator().kind();
         if (binaryOperatorKind == SyntaxKind.LOGICAL_AND_TOKEN) {
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.FALSE)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.FALSE)) {
-                // a && false is always false.
-                reportIssue(binaryExpressionNode,  CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.FALSE)) {
+                reportConstantResult(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE,
+                        Constants.Token.FALSE);
             }
-
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.TRUE)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.TRUE)) {
-                // a && true is always `a`.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.TRUE)) {
+                reportOperandResult(binaryExpressionNode, operandBeside(binaryExpressionNode, Constants.Token.TRUE));
             }
         }
 
         if (binaryOperatorKind == SyntaxKind.LOGICAL_OR_TOKEN) {
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.FALSE)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.FALSE)) {
-                // a || false is always `a`.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.FALSE)) {
+                reportOperandResult(binaryExpressionNode, operandBeside(binaryExpressionNode, Constants.Token.FALSE));
             }
-
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.TRUE)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.TRUE)) {
-                // a || true is always true.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.TRUE)) {
+                reportConstantResult(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE,
+                        Constants.Token.TRUE);
             }
         }
 
         if (binaryOperatorKind == SyntaxKind.BITWISE_AND_TOKEN) {
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.ZERO)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.ZERO)) {
-                // a & 0 is always false.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.ZERO)) {
+                reportConstantResult(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE,
+                        Constants.Token.ZERO);
             }
-
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.MINUS_ONE)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.MINUS_ONE)) {
-                // a & -1 is always `a`.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.MINUS_ONE)) {
+                reportOperandResult(binaryExpressionNode,
+                        operandBeside(binaryExpressionNode, Constants.Token.MINUS_ONE));
             }
         }
 
         if (binaryOperatorKind == SyntaxKind.PIPE_TOKEN) {
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.ZERO)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.ZERO)) {
-                // a | 0 is always `a`.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.ZERO)) {
+                reportOperandResult(binaryExpressionNode, operandBeside(binaryExpressionNode, Constants.Token.ZERO));
             }
-
-            if (isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), Constants.Token.MINUS_ONE)
-                    || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), Constants.Token.MINUS_ONE)) {
-                // a | -1 is always true.
-                reportIssue(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE);
+            if (hasOperand(binaryExpressionNode, Constants.Token.MINUS_ONE)) {
+                reportConstantResult(binaryExpressionNode, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE,
+                        Constants.Token.MINUS_ONE);
             }
         }
+    }
+
+    private boolean hasOperand(BinaryExpressionNode binaryExpressionNode, String literal) {
+        return isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), literal)
+                || isEqualToProvidedLiteralIdentifier(binaryExpressionNode.lhsExpr(), literal);
+    }
+
+    private Node operandBeside(BinaryExpressionNode binaryExpressionNode, String literal) {
+        return isEqualToProvidedLiteralIdentifier(binaryExpressionNode.rhsExpr(), literal)
+                ? binaryExpressionNode.lhsExpr()
+                : binaryExpressionNode.rhsExpr();
+    }
+
+    private void reportConstantResult(BinaryExpressionNode operation, CoreRule rule, String result) {
+        reportIssue(operation, rule, code(operation)
+                .map(code -> IssueDetails.builder()
+                        .message("`" + code + "` always evaluates to `" + result + "`.")
+                        .hint("Fix `" + code + "` so that its result depends on its operands, or replace it with `"
+                                + result + "`" + (hasCallThatRuns(operation)
+                                ? ", keeping any call in it that must still run."
+                                : "."))
+                        .build()));
+    }
+
+    // A call in an operation may have to run even when the operation is replaced by its result. The right operand
+    // of `true || f()` and `false && f()` is never evaluated, so its calls do not run.
+    private boolean hasCallThatRuns(BinaryExpressionNode operation) {
+        SyntaxKind operator = operation.operator().kind();
+        boolean skipsRightOperand = operator == SyntaxKind.LOGICAL_OR_TOKEN
+                && isEqualToProvidedLiteralIdentifier(operation.lhsExpr(), Constants.Token.TRUE)
+                || operator == SyntaxKind.LOGICAL_AND_TOKEN
+                && isEqualToProvidedLiteralIdentifier(operation.lhsExpr(), Constants.Token.FALSE);
+        return hasCall(skipsRightOperand ? operation.lhsExpr() : operation);
+    }
+
+    private static boolean hasCall(Node node) {
+        return switch (node.kind()) {
+            case FUNCTION_CALL, METHOD_CALL, REMOTE_METHOD_CALL_ACTION, CLIENT_RESOURCE_ACCESS_ACTION,
+                 IMPLICIT_NEW_EXPRESSION, EXPLICIT_NEW_EXPRESSION -> true;
+            default -> {
+                if (node instanceof NonTerminalNode nonTerminalNode) {
+                    for (Node child : nonTerminalNode.children()) {
+                        if (hasCall(child)) {
+                            yield true;
+                        }
+                    }
+                }
+                yield false;
+            }
+        };
+    }
+
+    private void reportOperandResult(Node operation, Node operand) {
+        Optional<String> operationCode = code(operation);
+        Optional<String> operandCode = code(operand);
+        reportIssue(operation, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE,
+                operationCode.flatMap(operationText -> operandCode.map(operandText -> IssueDetails.builder()
+                        .message("`" + operationText + "` always evaluates to `" + operandText + "`.")
+                        .hint("Replace `" + operationText + "` with `" + operandText + "`.")
+                        .build())));
     }
 
     /**
@@ -317,7 +442,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
         Node rhs = binaryExpressionNode.rhsExpr();
         typeBound(rhs).flatMap(bound -> outcome(bound, operator, lhs))
                 .or(() -> typeBound(lhs).flatMap(bound -> outcome(bound, swapOperands(operator), rhs)))
-                .ifPresent(rule -> reportIssue(binaryExpressionNode, rule));
+                .ifPresent(rule -> reportConstantResult(binaryExpressionNode, rule,
+                        rule == CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE
+                                ? Constants.Token.TRUE
+                                : Constants.Token.FALSE));
     }
 
     // A comparison with nil, or with NaN for a float bound, is false, so it is always true only when neither can be.
@@ -901,7 +1029,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     if (visibilityQualifier.isPresent() && visibilityQualifier.get().kind().equals(PUBLIC_KEYWORD)
                             && !hasQualifier(qualifiers, ISOLATED_KEYWORD)
                             && !hasQualifier(qualifiers, SERVICE_KEYWORD)) {
-                        reportIssue(visibilityQualifier.get(), CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT);
+                        reportIssue(visibilityQualifier.get(), CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT,
+                                namedDetails("Public object type `%s` is not `isolated`.",
+                                        "Mark object type `%s` as `isolated`, and access its mutable fields only in "
+                                                + "`lock` statements.",
+                                        typeDefinitionNode.typeName().text()));
                     }
                 }
             }
@@ -917,7 +1049,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
                         && !hasQualifier(classDefinitionNode.classTypeQualifiers(), READONLY_KEYWORD)) {
                     Token visibilityQualifier = classDefinitionNode.visibilityQualifier().orElseThrow(
                             () -> new IllegalStateException("Expected visibility qualifier to be present"));
-                    reportIssue(visibilityQualifier, CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT);
+                    reportIssue(visibilityQualifier, CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT,
+                            namedDetails("Public class `%s` is not `isolated`.",
+                                    "Mark class `%s` as `isolated` and access its mutable fields only in `lock` "
+                                            + "statements, or make it a `readonly` class.",
+                                    classDefinitionNode.className().text()));
                 }
             }
         });
@@ -943,7 +1079,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
         if (isPublicNonIsolatedConstruct(qualifiers)) {
             Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                     () -> new IllegalStateException("Expected public token to be present"));
-            reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT);
+            reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT,
+                    namedDetails("Public method `%s` is not `isolated`.",
+                            "Mark method `%s` as `isolated`, and fix the calls and mutable state accesses that "
+                                    + "the compiler then reports.",
+                            member.functionName().text()));
         }
     }
 
@@ -954,7 +1094,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 if (isPublicNonIsolatedConstruct(qualifiers)) {
                     Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                             () -> new IllegalStateException("Expected public token to be present"));
-                    reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT);
+                    reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT,
+                            namedDetails("Public function `%s` is not `isolated`.",
+                                    "Mark function `%s` as `isolated`, and fix the calls and mutable state "
+                                            + "accesses that the compiler then reports.",
+                                    functionDefinitionNode.functionName().text()));
                 }
             }
         });
@@ -988,27 +1132,63 @@ class StaticCodeAnalyzer extends NodeVisitor {
     private void checkUnusedFunctionParameters(FunctionSignatureNode functionSignatureNode) {
         functionSignatureNode.parameters().forEach(parameter -> {
             if (parameter instanceof IncludedRecordParameterNode includedRecordParameterNode) {
-                includedRecordParameterNode.paramName().ifPresent(name -> {
-                    reportIssueIfNodeIsUnused(name, CoreRule.UNUSED_FUNCTION_PARAMETER);
-                });
+                includedRecordParameterNode.paramName().filter(this::isUnusedNode)
+                        .ifPresent(name -> reportIssue(name.location(), CoreRule.UNUSED_FUNCTION_PARAMETER,
+                                unusedParameterMessage(name.text())));
             } else if (isUnusedNode(parameter)) {
-                reportIssue(withoutAnnotations(parameter), CoreRule.UNUSED_FUNCTION_PARAMETER);
+                reportIssue(withoutAnnotations(parameter), CoreRule.UNUSED_FUNCTION_PARAMETER,
+                        unusedParameterMessage(parameterName(parameter)));
             }
         });
     }
 
-    private void reportIssueIfNodeIsUnused(Node node, CoreRule coreRule) {
-        if (isUnusedNode(node)) {
-            reportIssue(node, coreRule);
-        }
+    private String parameterName(Node parameter) {
+        return semanticModel.symbol(parameter).flatMap(Symbol::getName).orElse("");
+    }
+
+    private static Optional<IssueDetails> unusedParameterMessage(String name) {
+        return namedDetails("Parameter `%s` is never used.", "Remove the unused parameter `%s`, or use it.", name);
+    }
+
+    private static Optional<IssueDetails> namedDetails(String messageFormat, String hintFormat, String name) {
+        String trimmedName = name.strip();
+        return trimmedName.isEmpty() || trimmedName.contains("`")
+                ? Optional.empty()
+                : Optional.of(IssueDetails.builder()
+                        .message(String.format(messageFormat, trimmedName))
+                        .hint(String.format(hintFormat, trimmedName))
+                        .build());
+    }
+
+    /**
+     * Returns the source of a node, without the minutiae around it, to quote in a message, or nothing when it is
+     * empty, too long, spans more than one line or holds a backtick.
+     */
+    static Optional<String> code(Node node) {
+        String source = node.toSourceCode();
+        int start = node.textRange().startOffset() - node.textRangeWithMinutiae().startOffset();
+        String code = source.substring(start, start + node.textRange().length());
+        return code.isEmpty() || code.length() > MAX_QUOTED_CODE_LENGTH || code.contains("`")
+                || code.contains("\n") || code.contains("\r")
+                ? Optional.empty()
+                : Optional.of(code);
     }
 
     private void reportIssue(Node node, CoreRule coreRule) {
-        reportIssue(node.location(), coreRule);
+        reportIssue(node.location(), coreRule, Optional.empty());
     }
 
-    private void reportIssue(Location location, CoreRule coreRule) {
-        scannerContext.getReporter().reportIssue(document, location, coreRule.rule());
+    private void reportIssue(Node node, CoreRule coreRule, Optional<IssueDetails> details) {
+        reportIssue(node.location(), coreRule, details);
+    }
+
+    // An issue without details uses the description and hint of its rule
+    private void reportIssue(Location location, CoreRule coreRule, Optional<IssueDetails> details) {
+        if (details.isPresent()) {
+            scannerContext.getReporter().reportIssue(document, location, coreRule.rule(), details.get());
+        } else {
+            scannerContext.getReporter().reportIssue(document, location, coreRule.rule());
+        }
     }
 
     private Location withoutMetadata(ObjectFieldNode objectFieldNode) {
