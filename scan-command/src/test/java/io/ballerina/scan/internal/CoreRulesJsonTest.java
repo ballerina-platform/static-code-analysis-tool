@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  * Checks the core rules against the writing conventions of rules.json: each text field answers one question, within
  * the limits of GitHub code scanning, in plain text where inline code in backticks is the only formatting.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class CoreRulesJsonTest {
     private static final Pattern INLINE_CODE = Pattern.compile("`[^`]*`");

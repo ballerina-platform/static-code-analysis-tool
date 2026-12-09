@@ -116,7 +116,7 @@ public interface Rule {
      * issue can give its own hint through {@link IssueDetails}.
      *
      * @return hint of the rule, or {@code null}
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default String hint() {
         return null;
@@ -128,7 +128,7 @@ public interface Rule {
      * Defaults to the {@link #hint()} of the rule as a fixed hint.
      *
      * @return the hint of the rule, or {@code null} when it has none
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default RuleText hintText() {
         String hint = hint();
@@ -139,7 +139,7 @@ public interface Rule {
      * Returns what the rule does not report, and why, one exception per entry.
      *
      * @return the exceptions of the rule, or an empty list when it has none
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default List<String> exceptions() {
         return List.of();
@@ -151,7 +151,7 @@ public interface Rule {
      * without a message uses the {@link #description()} of the rule.
      *
      * @return the message of the rule, or {@code null} when it has none
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default RuleText message() {
         return null;
@@ -161,7 +161,7 @@ public interface Rule {
      * Returns the effort a typical fix of an issue of the rule takes.
      *
      * @return the remediation effort of the rule, {@link RemediationEffort#TRIVIAL} unless the rule gives one
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default RemediationEffort remediationEffort() {
         return RemediationEffort.TRIVIAL;
@@ -171,7 +171,7 @@ public interface Rule {
      * Returns the code examples of the rule.
      *
      * @return the examples, or {@code null} when the rule has none
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default RuleExamples examples() {
         return null;

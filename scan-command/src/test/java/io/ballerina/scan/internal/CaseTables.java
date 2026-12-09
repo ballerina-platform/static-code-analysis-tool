@@ -28,7 +28,7 @@ import java.util.function.Function;
 /**
  * Asserts a table of cases in one test, listing every failing case instead of stopping at the first.
  *
- * @since 0.15.0
+ * @since 1.1.0
  */
 final class CaseTables {
     private CaseTables() {

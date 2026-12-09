@@ -58,7 +58,7 @@ public interface Issue {
      * changes when such an issue is added or removed above it.
      *
      * @return an unmodifiable map of the partial fingerprints, which is empty when none was computed
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default Map<String, String> partialFingerprints() {
         return Map.of();
@@ -70,7 +70,7 @@ public interface Issue {
      * or the {@link Rule#description()} of its rule when it has no message.
      *
      * @return message of the issue
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default String message() {
         RuleText message = rule().message();
@@ -83,7 +83,7 @@ public interface Issue {
      * The reports give the message and the hint of an issue as one text.
      *
      * @return hint of the issue, or {@code null} when neither the issue nor its rule has one
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default String hint() {
         return rule().hint();

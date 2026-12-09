@@ -27,7 +27,7 @@ import io.ballerina.tools.text.TextRange;
  *
  * @param lineRange the line and column range
  * @param textRange the offset range
- * @since 0.12.1
+ * @since 0.13.0
  */
 record SourceLocation(LineRange lineRange, TextRange textRange) implements Location {
 }

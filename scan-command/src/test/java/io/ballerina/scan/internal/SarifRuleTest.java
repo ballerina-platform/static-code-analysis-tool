@@ -42,7 +42,7 @@ import java.util.List;
 /**
  * Tests the properties that the SARIF report gives a rule for GitHub code scanning.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class SarifRuleTest {
     private static final Path PROJECT = Paths.get("src", "test", "resources", "test-resources",

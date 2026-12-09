@@ -29,7 +29,7 @@ import java.util.Map;
 /**
  * Tests the values of the rule text, code example and rule examples API classes.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class RuleTextTest {
 
