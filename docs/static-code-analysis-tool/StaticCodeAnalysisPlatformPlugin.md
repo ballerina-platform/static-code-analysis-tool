@@ -61,10 +61,10 @@ For each named platform, the scan tool:
 
 1. Loads the plugin JAR, downloading it first when the `path` is a URL, and finds the plugins it provides with the Java `ServiceLoader`. The plugin whose `platform()` returns the declared `name` is used; if the JAR provides none, the scan fails.
 2. Analyzes the package, and prints and saves the results, so that a failed upload does not hide them.
-3. Calls `init` with a `PlatformPluginContext` that holds the platform arguments from `Scan.toml`, and then `onScan` with the issues of the package.
+3. Calls `init` with a `PlatformPluginContext` that holds the platform arguments from `Scan.toml`, and then `onScanComplete` with the completed scan, whose default implementation calls `onScan` with its issues.
 4. Checks the quality gate, once every platform has run successfully. If a platform fails, the scan fails without checking the gate.
 
-The named platforms run one after another. A `RuntimeException` or `LinkageError` thrown from `init` or `onScan` fails that platform without stopping the others, and once all of them have run, the scan lists every failure and exits with code `1`.
+The named platforms run one after another. A `RuntimeException` or `LinkageError` thrown from `init`, `onScanComplete` or `onScan` fails that platform without stopping the others, and once all of them have run, the scan lists every failure and exits with code `1`.
 
 A platform can also run the scan itself, as the SonarQube Ballerina plugin does during a SonarScanner analysis, with the hidden `--platform-triggered` option. The scan then reports to every platform the package declares, unless `--platforms` names some, does not print the results or save the report of each package, and does not apply the quality gate, since the platform applies its own. `PlatformPluginContext.initiatedByPlatform()` returns `true` in such a scan.
 
@@ -86,6 +86,10 @@ public interface StaticCodeAnalysisPlatformPlugin {
     String platform();
     void init(PlatformPluginContext platformPluginContext);
     void onScan(List<Issue> issues);
+
+    default void onScanComplete(CompletedScan completedScan) {
+        onScan(completedScan.issues());
+    }
 }
 ```
 
@@ -94,6 +98,7 @@ The `StaticCodeAnalysisPlatformPlugin` interface consists of the following metho
 - `platform()` - Returns the name of the platform, which must match the `name` of the `[[platform]]` entry in `Scan.toml`.
 - `init(PlatformPluginContext platformPluginContext)` - Initializes the platform plugin with the arguments in the `PlatformPluginContext`.
 - `onScan(List<Issue> issues)` - Passes the analysis results to the platform plugin. The list holds the issues of the package that are left after rule selection and `@scan:Suppress` annotations, and each plugin gets its own copy. `Issue.location()` is the compiler's `Location`, whose line range is zero-based. `Issue.message()` and `Issue.hint()` give what is wrong at that place and how to fix it: the message and hint the analyzer gave the issue, or the `description` and `hint` of its rule.
+- `onScanComplete(CompletedScan completedScan)` - Called once when the scan is complete, after the results are saved. `CompletedScan.issues()` holds the same issues `onScan` gets, in the order the reports list them. `CompletedScan.scanRoot()` is the absolute root of the package, which the paths in the saved reports are relative to, and `CompletedScan.savedReport(ReportFormat)` gives the `scan_results.json` or `scan_results.sarif` file the scan saved, or is empty when that file was not saved, such as in a platform-triggered scan. The saved file also lists the suppressed issues, marked as suppressed. The default implementation calls `onScan` with `CompletedScan.issues()`, so a plugin that implements only `onScan` keeps working; override it to read the saved SARIF report instead of converting the issues. Scan tools before 0.11.3 do not call it.
 
 Anything the plugin prints to `System.out` or `System.err` is written to standard error, as standard output holds only the scan results, which users redirect to a file such as `issues.json`. A child process started by the plugin writes to the streams of the process directly, so it must not inherit standard output: instead of `ProcessBuilder.inheritIO()`, read its output and print it to `System.err`, for example with `redirectErrorStream(true)` and a thread that copies `process.getInputStream()` to `System.err`. Wait for the process to exit and join the copying thread before `onScan` returns, so that no output is printed after the scan has moved on.
 

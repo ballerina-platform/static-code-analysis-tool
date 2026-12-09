@@ -18,7 +18,9 @@
 
 package io.ballerina.scan.internal;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
@@ -37,6 +39,7 @@ import org.wso2.ballerinalang.compiler.diagnostic.BLangDiagnosticLocation;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -240,6 +243,47 @@ public final class CoreRuleOutputTest extends BaseTest {
         json = ScanUtils.convertIssuesToJsonString(List.of(namedIssue), project, Map.of());
         Assert.assertTrue(json.contains("\"name\": \"Rule one\""), json);
         Assert.assertTrue(json.contains("\"details\": \"The details of rule one\""), json);
+    }
+
+    @Test(description = "test that SARIF gives each file under the root relative to %SRCROOT%, percent-encoded, and "
+            + "a file outside the root by its name only")
+    void testSarifPathsRelativeToSourceRoot() {
+        Path root = balProject.toAbsolutePath().normalize();
+        Path underRoot = root.resolve("my dir").resolve("a#b%c.bal");
+        Rule rule = CoreRule.AVOID_CHECKPANIC.rule();
+        Issue inside = new IssueImpl(new BLangDiagnosticLocation("a#b%c.bal", 1, 1, 0, 1, 0, 1), rule,
+                Source.BUILT_IN, "a#b%c.bal", underRoot.toString());
+        Issue outside = new IssueImpl(new BLangDiagnosticLocation("other.bal", 1, 1, 0, 1, 0, 1), rule,
+                Source.BUILT_IN, "other.bal", root.resolveSibling("other.bal").toString());
+
+        JsonObject run = JsonParser.parseString(ScanUtils.convertIssuesToSarifString(List.of(inside, outside), root,
+                Map.of())).getAsJsonObject().getAsJsonArray("runs").get(0).getAsJsonObject();
+        String baseUri = run.getAsJsonObject("originalUriBaseIds").getAsJsonObject("%SRCROOT%").get("uri")
+                .getAsString();
+        Assert.assertEquals(baseUri, root.toUri().toASCIIString().replaceAll("([^/])$", "$1/"));
+
+        JsonArray results = run.getAsJsonArray("results");
+        Assert.assertEquals(results.size(), 2);
+        for (int i = 0; i < results.size(); i++) {
+            JsonObject result = results.get(i).getAsJsonObject();
+            Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(), rule.description());
+            JsonObject artifactLocation = result.getAsJsonArray("locations").get(0).getAsJsonObject()
+                    .getAsJsonObject("physicalLocation").getAsJsonObject("artifactLocation");
+            String uri = artifactLocation.get("uri").getAsString();
+            if (uri.equals("other.bal")) {
+                Assert.assertFalse(artifactLocation.has("uriBaseId"), artifactLocation.toString());
+                continue;
+            }
+            Assert.assertEquals(uri, "my%20dir/a%23b%25c.bal");
+            Assert.assertEquals(artifactLocation.get("uriBaseId").getAsString(), "%SRCROOT%");
+            Assert.assertEquals(Path.of(URI.create(baseUri).resolve(uri)), underRoot);
+        }
+
+        JsonObject sarifRule = run.getAsJsonObject("tool").getAsJsonObject("driver").getAsJsonArray("rules").get(0)
+                .getAsJsonObject();
+        Assert.assertEquals(sarifRule.get("name").getAsString(), rule.name());
+        Assert.assertEquals(sarifRule.getAsJsonObject("properties").get("source").getAsString(),
+                Source.BUILT_IN.toString());
     }
 
     private static final class AnalyzerRule implements Rule {
