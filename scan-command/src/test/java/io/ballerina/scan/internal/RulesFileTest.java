@@ -34,6 +34,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.ballerinalang.compiler.diagnostic.BLangDiagnosticLocation;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -189,6 +190,9 @@ public class RulesFileTest {
                 {"examples", "[]", examples},
                 {"examples", "{\"compliant\": [{\"description\": \"d\"}]}", examples},
                 {"examples", "{\"compliant\": [{\"code\": \"c\", \"description\": 1}]}", examples},
+                {"examples", "{\"noncompliant\": [1]}", examples},
+                {"examples", "{\"noncompliant\": [{\"description\": \"d\"}]}", examples},
+                {"examples", "{\"noncompliant\": {}}", examples},
                 {"lifecycle", "\"2201.8.0\"", lifecycle},
                 {"lifecycle", "{\"removed\": true}", lifecycle},
         };
@@ -357,6 +361,148 @@ public class RulesFileTest {
         Assert.assertEquals(copy.remediationEffort(), RemediationEffort.HIGH);
         Assert.assertEquals(copy.examples(), examples);
         Assert.assertEquals(issue(rule, null).message(), "This value is wrong.");
+    }
+
+    @Test(description = "test that the optional parts of the examples and the lifecycle of a rule may be null")
+    void testNullOptionalParts() {
+        List<RuleImpl.Builder> rules = RulesFile.loadRules(PLUGIN, "{\"schemaVersion\": \"2.0\", \"rules\": ["
+                + RULE + ", \"name\": \"n\", \"severity\": \"LOW\", "
+                + "\"lifecycle\": {\"added\": {}, \"deprecated\": null}, "
+                + "\"examples\": {\"noncompliant\": null, "
+                + "\"compliant\": [{\"code\": \"c\", \"description\": null}]}}]}");
+        Assert.assertEquals(rules.get(0).build().examples(), new RuleExamples(null,
+                List.of(new CodeExample(null, "c"))));
+    }
+
+    @DataProvider
+    Object[][] invalidRules() {
+        return new Object[][]{
+                {"[1]", "1"},
+                {"[\"rule\"]", "\"rule\""},
+                {"[{\"id\": 1, \"description\": \"d\"}]", "{\"id\":1,\"description\":\"d\"}"},
+                {"[{\"id\": 1, \"kind\": \"BUG\"}]", "{\"id\":1,\"kind\":\"BUG\"}"},
+                {"[{\"id\": 0, \"kind\": \"BUG\", \"description\": \"d\"}]",
+                        "{\"id\":0,\"kind\":\"BUG\",\"description\":\"d\"}"},
+        };
+    }
+
+    @Test(description = "test that an entry of a bare array that is not a rule is reported as it is",
+            dataProvider = "invalidRules")
+    void testInvalidRule(String content, String rule) {
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> RulesFile.loadRules(PLUGIN, content));
+        Assert.assertTrue(exception.getMessage().endsWith(rule), exception.getMessage());
+    }
+
+    @Test(description = "test that content after the rules that the reader cannot read is reported with its position")
+    void testInvalidContentAfterRules() {
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> RulesFile.loadRules(PLUGIN, "[] }"));
+        Assert.assertTrue(exception.getMessage().startsWith("invalid json in 'rules.json' of plugin '" + PLUGIN
+                + "': "), exception.getMessage());
+        Assert.assertTrue(exception.getMessage().contains("line 1 column 4"), exception.getMessage());
+    }
+
+    @Test(description = "test that a blank hint counts as none")
+    void testBlankHint() {
+        Assert.assertNull(ruleWithHint(" ").hintText());
+        Assert.assertNull(ruleWithHint(null).hintText());
+        Assert.assertEquals(ruleWithHint("Fix it.").hintText(), RuleText.fixed("Fix it."));
+        Assert.assertEquals(ruleWithHint("Fix it.").hint(), "Fix it.");
+    }
+
+    private static RuleImpl ruleWithHint(String hint) {
+        return RuleImpl.builder().id("ballerina:1").numericId(1).ruleKind(RuleKind.BUG)
+                .description("A value is wrong.").hint(hint).build();
+    }
+
+    @DataProvider
+    Object[][] issueTexts() {
+        return new Object[][]{
+                {"It is wrong.", "Fix it.", "It is wrong. Fix it."},
+                {"It is wrong!", "Fix it.", "It is wrong! Fix it."},
+                {"Is it wrong?", "Fix it.", "Is it wrong? Fix it."},
+                {"It is wrong", " Fix it. ", "It is wrong. Fix it."},
+                {" It is wrong ", null, "It is wrong"},
+                {"It is wrong", " ", "It is wrong"},
+        };
+    }
+
+    @Test(description = "test that a blank hint of an issue implemented elsewhere is left out of its text")
+    void testBlankIssueHint() {
+        RuleImpl rule = RuleImpl.builder().id("ballerina:1").numericId(1).ruleKind(RuleKind.BUG)
+                .description("A value is wrong.").build();
+        Issue issue = new Issue() {
+            @Override
+            public Location location() {
+                return new BLangDiagnosticLocation("main.bal", 0, 0, 0, 1, 0, 1);
+            }
+
+            @Override
+            public Rule rule() {
+                return rule;
+            }
+
+            @Override
+            public Source source() {
+                return Source.EXTERNAL;
+            }
+
+            @Override
+            public String hint() {
+                return " ";
+            }
+        };
+        Assert.assertEquals(IssueImpl.text(issue), "A value is wrong.");
+    }
+
+    @Test(description = "test that the text of an issue is its message followed by its hint",
+            dataProvider = "issueTexts")
+    void testIssueText(String message, String hint, String text) {
+        RuleImpl rule = RuleImpl.builder().id("ballerina:1").numericId(1).ruleKind(RuleKind.BUG)
+                .description("A value is wrong.").build();
+        Assert.assertEquals(IssueImpl.text(issue(rule, IssueDetails.builder().message(message).hint(hint).build())),
+                text);
+    }
+
+    @Test(description = "test that a rule an analyzer implemented itself has no null exception")
+    void testCopiedRuleExceptions() {
+        List<String> exceptionsWithNull = new ArrayList<>();
+        exceptionsWithNull.add(null);
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> RuleImpl.of(analyzerRule(exceptionsWithNull)));
+        Assert.assertEquals(exception.getMessage(),
+                "rule 'exampleOrg/exampleName:1' cannot be reported: its exceptions contain null");
+        Assert.assertEquals(RuleImpl.of(analyzerRule(null)).exceptions(), List.of());
+    }
+
+    private static Rule analyzerRule(List<String> exceptions) {
+        return new Rule() {
+            @Override
+            public String id() {
+                return "exampleOrg/exampleName:1";
+            }
+
+            @Override
+            public int numericId() {
+                return 1;
+            }
+
+            @Override
+            public String description() {
+                return "A value is wrong.";
+            }
+
+            @Override
+            public RuleKind kind() {
+                return RuleKind.BUG;
+            }
+
+            @Override
+            public List<String> exceptions() {
+                return exceptions;
+            }
+        };
     }
 
     private static Issue issue(Rule rule, IssueDetails details) {

@@ -51,6 +51,9 @@ public class RuleHelpTest {
                 {"An unclosed ` backtick.", "An unclosed \\` backtick."},
                 {"- not a list\n+ nor this\na - b", "\\- not a list\n\\+ nor this\na - b"},
                 {"A \\ backslash.", "A \\\\ backslash."},
+                {"Count to 10", "Count to 10"},
+                {"10", "10"},
+                {"  - indented\n  # lines", "  \\- indented\n  \\# lines"},
         };
     }
 
@@ -79,6 +82,83 @@ public class RuleHelpTest {
     void testShortFence() {
         Rule rule = new TestRule(new RuleExamples(List.of(new CodeExample(null, "int x = 1;")), List.of()));
         Assert.assertTrue(RuleHelp.markdown(rule).contains("\n```ballerina\nint x = 1;\n```"));
+    }
+
+    @Test(description = "test the help of a rule with no details, exceptions, hint or examples")
+    void testMinimalHelp() {
+        Rule rule = new MinimalRule(null, null, null);
+        Assert.assertEquals(RuleHelp.fullDescription(rule), "A value is wrong.");
+        Assert.assertEquals(RuleHelp.markdown(rule), "## Why is this an issue?\n\nA value is wrong.");
+        Assert.assertEquals(RuleHelp.text(rule), "Why is this an issue?\n\nA value is wrong.");
+        Rule withEmptyLists = new MinimalRule(null, List.of(), new RuleExamples(null, null));
+        Assert.assertEquals(RuleHelp.text(withEmptyLists), "Why is this an issue?\n\nA value is wrong.");
+    }
+
+    @Test(description = "test the help of a rule with details and a hint but no examples")
+    void testHelpWithHint() {
+        Rule rule = new MinimalRule("Use <b>.", null, null) {
+            @Override
+            public String hint() {
+                return "Fix *it*.";
+            }
+        };
+        Assert.assertEquals(RuleHelp.fullDescription(rule), "A value is wrong.\n\nUse <b>.");
+        Assert.assertEquals(RuleHelp.markdown(rule), "## Why is this an issue?\n\nUse \\<b\\>.\n\n"
+                + "## How to fix it\n\nFix \\*it\\*.");
+    }
+
+    @Test(description = "test the help of a rule with only compliant examples")
+    void testCompliantExamplesOnly() {
+        Rule rule = new MinimalRule(null, null, new RuleExamples(null, List.of(new CodeExample(null, "int x = 2;"))));
+        Assert.assertEquals(RuleHelp.text(rule), "Why is this an issue?\n\nA value is wrong.\n\n"
+                + "How to fix it\n\nCompliant solution\n\nint x = 2;");
+    }
+
+    private static class MinimalRule implements Rule {
+        private final String details;
+        private final List<String> exceptions;
+        private final RuleExamples examples;
+
+        MinimalRule(String details, List<String> exceptions, RuleExamples examples) {
+            this.details = details;
+            this.exceptions = exceptions;
+            this.examples = examples;
+        }
+
+        @Override
+        public String id() {
+            return "exampleOrg/exampleName:2";
+        }
+
+        @Override
+        public int numericId() {
+            return 2;
+        }
+
+        @Override
+        public String description() {
+            return "A value is wrong.";
+        }
+
+        @Override
+        public String details() {
+            return details;
+        }
+
+        @Override
+        public RuleKind kind() {
+            return RuleKind.BUG;
+        }
+
+        @Override
+        public List<String> exceptions() {
+            return exceptions;
+        }
+
+        @Override
+        public RuleExamples examples() {
+            return examples;
+        }
     }
 
     private record TestRule(RuleExamples examples) implements Rule {
