@@ -205,10 +205,14 @@ public interface StaticCodeAnalysisPlatformPlugin {
    String platform();
    void init(PlatformPluginContext platformPluginContext);
    void onScan(List<Issue> issues);
+
+   default void onScanComplete(CompletedScan completedScan) {
+      onScan(completedScan.issues());
+   }
 }
 ```
 
-For each platform named in `--platforms`, the scan tool uses the `platform` method to find the plugin in the JAR declared for that platform in `Scan.toml`. After completing the scans and saving the results, the tool initializes the plugin by calling its `init` method with a platform plugin context, which holds the platform-specific arguments that the user sets in the `[[platform]]` entry of `Scan.toml`. It then invokes the plugin's `onScan` method to notify identified issues. The plugin can then report issues to the relevant platform in the expected format. A scan that a platform runs with `--platform-triggered`, such as the SonarQube Ballerina plugin does, reports to every declared platform unless `--platforms` names some, and does not print the results or save the report of each package.
+For each platform named in `--platforms`, the scan tool uses the `platform` method to find the plugin in the JAR declared for that platform in `Scan.toml`. After completing the scans and saving the results, the tool initializes the plugin by calling its `init` method with a platform plugin context, which holds the platform-specific arguments that the user sets in the `[[platform]]` entry of `Scan.toml`, every value as text, so that a boolean `true` reaches the plugin as `"true"`. It then invokes the plugin's `onScanComplete` method once with the completed scan, which gives the issues, the root of the scan and the saved reports, and by default passes the issues to `onScan`. The plugin can then report issues to the relevant platform in the expected format. A scan that a platform runs with `--platform-triggered`, such as the SonarQube Ballerina plugin does, reports to every declared platform unless `--platforms` names some, and does not print the results or save the report of each package.
 
 For more information on reporting analysis results to static analysis platforms, refer to creating a [Static Code Analysis Platform Plugin.](StaticCodeAnalysisPlatformPlugin.md)
 

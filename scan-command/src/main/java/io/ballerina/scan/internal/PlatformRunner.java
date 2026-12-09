@@ -18,7 +18,6 @@
 
 package io.ballerina.scan.internal;
 
-import io.ballerina.scan.Issue;
 import io.ballerina.scan.PlatformPluginContext;
 import io.ballerina.scan.StaticCodeAnalysisPlatformPlugin;
 
@@ -58,13 +57,23 @@ final class PlatformRunner {
     private static Optional<String> run(Task task) {
         try {
             task.plugin().init(task.context());
-            task.plugin().onScan(new ArrayList<>(task.issues()));
+            CompletedScanImpl scan = task.completedScan();
+            task.plugin().onScanComplete(new CompletedScanImpl(new ArrayList<>(scan.issues()), scan.scanRoot(),
+                    scan.savedReports()));
             return Optional.empty();
         } catch (RuntimeException | LinkageError ex) {
             return Optional.of(ScanFailure.describe(ex));
         }
     }
 
-    record Task(StaticCodeAnalysisPlatformPlugin plugin, PlatformPluginContext context, List<Issue> issues) {
+    /**
+     * A plugin to run, with the scan to report to it.
+     *
+     * @param plugin        the plugin
+     * @param context       the context the plugin is initialized with
+     * @param completedScan the scan, with the active issues to report
+     */
+    record Task(StaticCodeAnalysisPlatformPlugin plugin, PlatformPluginContext context,
+                CompletedScanImpl completedScan) {
     }
 }

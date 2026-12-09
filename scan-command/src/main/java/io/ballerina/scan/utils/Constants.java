@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
  * @since 0.1.0
  */
 public class Constants {
-    static final String RESULTS_JSON_FILE = "scan_results.json";
-    static final String RESULTS_SARIF_FILE = "scan_results.sarif";
+    public static final String RESULTS_JSON_FILE = "scan_results.json";
+    public static final String RESULTS_SARIF_FILE = "scan_results.sarif";
     static final String RESULTS_HTML_FILE = "index.html";
     static final String REPORT_DATA_PLACEHOLDER = "__data__";
     public static final String FINGERPRINT_KEY = "ballerinaScanHash/v1";
@@ -120,6 +120,8 @@ public class Constants {
     public static final String MAIN_FUNCTION = "main";
     public static final String INIT_FUNCTION = "init";
     public static final String SARIF_VERSION = "2.1.0";
+    // The base ID of the paths in a SARIF report, which the run maps to the root of the scan
+    public static final String SARIF_SRCROOT = "%SRCROOT%";
     public static final String SARIF_SCHEMA = "https://www.schemastore.org/schemas/json/" +
             "sarif-2.1.0.json";
     public static final String SARIF_TOOL_NAME = "Ballerina Scan Tool";

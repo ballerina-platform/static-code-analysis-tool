@@ -71,6 +71,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -624,8 +625,8 @@ public class ScanCmd implements BLauncherCmd {
                     result.suppressions(), packageScan.config().analyzedSources()));
         }
         // The results are saved before the platforms run, and a failed platform wins over the gate
-        reportToPlatforms(result.platforms().stream()
-                .map(platform -> new PlatformRun(platform, result.activeIssues())).toList());
+        reportToPlatforms(result.platforms(), new CompletedScanImpl(result.activeIssues(),
+                project.sourceRoot().toAbsolutePath().normalize(), savedReports(resultsPaths.orElse(List.of()))));
         result.gate().evaluate(result.activeIssues()).ifPresent(message -> {
             throw ScanFailure.runtime(message);
         });
@@ -908,15 +909,31 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     /**
-     * Reports the issues to every selected platform, one after another. Each failure is collected, so that one
+     * Returns the JSON and SARIF results files among the saved results, by format.
+     */
+    private static Map<ReportFormat, Path> savedReports(List<Path> resultsPaths) {
+        Map<ReportFormat, Path> savedReports = new EnumMap<>(ReportFormat.class);
+        for (Path resultsPath : resultsPaths) {
+            String fileName = String.valueOf(resultsPath.getFileName());
+            if (fileName.equals(Constants.RESULTS_SARIF_FILE)) {
+                savedReports.put(ReportFormat.SARIF, resultsPath.toAbsolutePath().normalize());
+            } else if (fileName.equals(Constants.RESULTS_JSON_FILE)) {
+                savedReports.put(ReportFormat.JSON, resultsPath.toAbsolutePath().normalize());
+            }
+        }
+        return savedReports;
+    }
+
+    /**
+     * Reports the scan to every selected platform, one after another. Each failure is collected, so that one
      * failing platform does not hide another.
      */
-    private void reportToPlatforms(List<PlatformRun> runs) {
+    private void reportToPlatforms(List<SelectedPlatform> runs, CompletedScanImpl completedScan) {
         if (runs.isEmpty()) {
             return;
         }
         section(Section.PLATFORMS);
-        runs.forEach(run -> errorStream.println("Reporting issues to: " + run.platform().name()));
+        runs.forEach(run -> errorStream.println("Reporting issues to: " + run.name()));
         section(Section.PLATFORM_OUTPUT);
         // The plugins print to the system streams, which execute already routes to standard error when it is separate.
         // They are routed here too for a command with one stream, so that the layout still counts their lines.
@@ -927,8 +944,7 @@ public class ScanCmd implements BLauncherCmd {
             System.setOut(errorStream);
             System.setErr(errorStream);
             outcomes = PlatformRunner.runAll(runs.stream()
-                    .map(run -> new PlatformRunner.Task(run.platform().plugin(), run.platform().context(),
-                            run.issues()))
+                    .map(run -> new PlatformRunner.Task(run.plugin(), run.context(), completedScan))
                     .toList());
         } finally {
             outputStream.flush();
@@ -938,8 +954,9 @@ public class ScanCmd implements BLauncherCmd {
         }
         List<String> errors = new ArrayList<>();
         for (int i = 0; i < runs.size(); i++) {
-            PlatformRun run = runs.get(i);
-            outcomes.get(i).ifPresent(reason -> errors.add(run.error(reason)));
+            String name = runs.get(i).name();
+            outcomes.get(i).ifPresent(reason -> errors.add("error: "
+                    + DiagnosticLog.error(DiagnosticCode.PLATFORM_FAILED, name, reason)));
         }
         if (!errors.isEmpty()) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PLATFORMS_FAILED, errors.size()), errors);
@@ -1424,18 +1441,6 @@ public class ScanCmd implements BLauncherCmd {
 
     private record SelectedPlatform(String name, StaticCodeAnalysisPlatformPlugin plugin,
                                     PlatformPluginContext context) {
-    }
-
-    /**
-     * A platform to report the issues of a package to.
-     *
-     * @param platform the platform
-     * @param issues   the active issues of the package
-     */
-    private record PlatformRun(SelectedPlatform platform, List<Issue> issues) {
-        String error(String reason) {
-            return "error: " + DiagnosticLog.error(DiagnosticCode.PLATFORM_FAILED, platform.name(), reason);
-        }
     }
 
     /**
