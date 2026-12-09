@@ -62,10 +62,19 @@ public abstract class BaseTest {
                     .toList();
         }
         for (Path root : packageRoots) {
-            BuildProject buildProject = BuildProject.load(root);
-            buildProject.currentPackage().getResolution();
-            buildProject.save();
+            lockDependencies(root);
         }
+    }
+
+    /**
+     * Writes the Dependencies.toml of a package, as {@code bal build} writes it.
+     *
+     * @param root the root of the package
+     */
+    protected static void lockDependencies(Path root) {
+        BuildProject buildProject = BuildProject.load(root);
+        buildProject.currentPackage().getResolution();
+        buildProject.save();
     }
 
     @BeforeMethod

@@ -13,6 +13,7 @@
       "id": "ballerina:101",
       "numericId": 101,
       "description": "rule 101",
+      "remediationEffort": "TRIVIAL",
       "ruleKind": "BUG"
     },
     "source": "BUILT_IN",
@@ -34,6 +35,7 @@
       "id": "exampleOrg/exampleName:101",
       "numericId": 101,
       "description": "rule 101",
+      "remediationEffort": "TRIVIAL",
       "ruleKind": "BUG"
     },
     "source": "EXTERNAL",

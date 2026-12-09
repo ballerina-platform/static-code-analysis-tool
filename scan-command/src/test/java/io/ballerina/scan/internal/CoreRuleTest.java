@@ -33,21 +33,22 @@ import java.util.List;
  * @since 0.1.0
  */
 public class CoreRuleTest {
-    public static final String AVOID_CHECKPANIC = "Avoid checkpanic";
-    public static final String UNUSED_FUNCTION_PARAMETER = "Unused function parameter";
-    public static final String OPERATION_ALWAYS_EVALUATES_TO_TRUE = "This operation always evaluates to true";
-    public static final String OPERATION_ALWAYS_EVALUATES_TO_FALSE = "This operation always evaluates to false";
+    public static final String AVOID_CHECKPANIC = "\"checkpanic\" should not be used";
+    public static final String UNUSED_FUNCTION_PARAMETER = "Unused function parameters should be removed";
+    public static final String OPERATION_ALWAYS_EVALUATES_TO_TRUE = "Conditions should not always evaluate to \"true\"";
+    public static final String OPERATION_ALWAYS_EVALUATES_TO_FALSE =
+            "Conditions should not always evaluate to \"false\"";
     public static final String OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE =
-            "This operation always evaluates to the same value";
-    public static final String SELF_ASSIGNMENT = "This variable is assigned to itself";
+            "Operations should not always evaluate to the same value";
+    public static final String SELF_ASSIGNMENT = "Variables should not be assigned to themselves";
     public static final String PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT =
-            "Non isolated public function";
+            "Public functions should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT =
-            "Non isolated public method";
+            "Public methods should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT =
-            "Non isolated public class";
+            "Public classes should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT =
-            "Non isolated public object";
+            "Public objects should be \"isolated\"";
 
     @Test(description = "test all rules")
     void testAllRules() {
@@ -103,7 +104,7 @@ public class CoreRuleTest {
         Rule rule = CoreRule.UNUSED_PRIVATE_CLASS_FIELD.rule();
         Assert.assertEquals(rule.id(), "ballerina:11");
         Assert.assertEquals(rule.numericId(), 11);
-        Assert.assertEquals(rule.name(), "Unused class private fields");
+        Assert.assertEquals(rule.name(), "Unused private class fields should be removed");
     }
 
     @Test(description = "test always true evaluates")

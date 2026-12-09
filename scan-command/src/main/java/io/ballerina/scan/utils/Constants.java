@@ -127,6 +127,10 @@ public class Constants {
     public static final String SARIF_TOOL_NAME = "Ballerina Scan Tool";
     public static final String SARIF_TOOL_ORGANIZATION = "WSO2";
     public static final String SARIF_TOOL_VERSION = getAppVersion();
+    static final String SARIF_REMEDIATION_EFFORT = "remediationEffort";
+    static final String SARIF_SECURITY_SEVERITY = "security-severity";
+    static final String SARIF_PROBLEM_SEVERITY = "problem.severity";
+    static final String SARIF_SECURITY_TAG = "security";
 
     private static String getAppVersion() {
         try (InputStream input = Constants.class.getClassLoader().getResourceAsStream("version.properties")) {

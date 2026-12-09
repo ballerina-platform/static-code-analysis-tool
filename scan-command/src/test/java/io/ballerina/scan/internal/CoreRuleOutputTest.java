@@ -111,7 +111,7 @@ public final class CoreRuleOutputTest extends BaseTest {
         try {
             JsonObject reportIssue = readScanReportData(reportPath).getAsJsonArray("scannedFiles").get(0)
                     .getAsJsonObject().getAsJsonArray("issues").get(0).getAsJsonObject();
-            Assert.assertEquals(reportIssue.get("name").getAsString(), "Avoid checkpanic");
+            Assert.assertEquals(reportIssue.get("name").getAsString(), "\"checkpanic\" should not be used");
             Assert.assertEquals(reportIssue.get("severity").getAsString(), "LOW");
             Assert.assertEquals(reportIssue.get("details").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().details());
             Assert.assertEquals(reportIssue.get("helpUri").getAsString(),
@@ -210,7 +210,11 @@ public final class CoreRuleOutputTest extends BaseTest {
 
         String sarif = ScanUtils.convertIssuesToSarifString(List.of(issue), project);
         Assert.assertTrue(sarif.contains("\"level\": \"none\""), "INFO should resolve to the SARIF level none");
-        Assert.assertFalse(sarif.contains("\"fullDescription\""), sarif);
+        JsonObject sarifRule = JsonParser.parseString(sarif).getAsJsonObject().getAsJsonArray("runs").get(0)
+                .getAsJsonObject().getAsJsonObject("tool").getAsJsonObject("driver").getAsJsonArray("rules").get(0)
+                .getAsJsonObject();
+        Assert.assertEquals(sarifRule.getAsJsonObject("fullDescription").get("text").getAsString(),
+                "An informational rule", sarif);
         Assert.assertFalse(sarif.contains("\"tags\""), sarif);
 
         Path reportPath = ScanUtils.generateScanReport(List.of(issue), project, "minimal-metadata-report");
@@ -266,7 +270,8 @@ public final class CoreRuleOutputTest extends BaseTest {
         Assert.assertEquals(results.size(), 2);
         for (int i = 0; i < results.size(); i++) {
             JsonObject result = results.get(i).getAsJsonObject();
-            Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(), rule.description());
+            Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(),
+                    IssueImpl.text(inside));
             JsonObject artifactLocation = result.getAsJsonArray("locations").get(0).getAsJsonObject()
                     .getAsJsonObject("physicalLocation").getAsJsonObject("artifactLocation");
             String uri = artifactLocation.get("uri").getAsString();
