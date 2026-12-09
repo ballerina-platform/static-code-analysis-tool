@@ -33,7 +33,7 @@ import java.util.List;
  * @since 0.5.0
  */
 public class Rule007Test extends StaticCodeAnalyzerTest {
-    public static final String OPERATION_ALWAYS_EVALUATES_TO_TRUE = "This operation always evaluates to true";
+    public static final String OPERATION_ALWAYS_EVALUATES_TO_TRUE = "Conditions should not always evaluate to \"true\"";
 
     @Test(description = "test always true evaluates")
     void testTrueEvaluates() {

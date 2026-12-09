@@ -22,19 +22,17 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.Rule;
-import io.ballerina.scan.Standards;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -53,12 +51,14 @@ public class RuleInfoTest {
 
     private static final Path RULE_INFO = Path.of("tool-scan", "resources", "rule-info.json");
     private static final Path GRADLE_PROPERTIES = Path.of("..", "gradle.properties");
+    private static final String CORE_RULES = "core-rules/rules.json";
     private static final Pattern KEY = Pattern.compile("(ballerina|(?:ballerina|ballerinax)/[a-z0-9_.]+):([1-9]\\d*)");
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+");
     private static final Set<String> KINDS = Set.of("CODE_SMELL", "BUG", "VULNERABILITY");
     private static final Set<String> SEVERITIES = Set.of("BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO");
     private static final List<String> VERSION_FIELDS = List.of("distribution", "scanTool", "library");
     private static final List<String> STAGES = List.of("added", "deprecated", "removed");
+    private static final List<String> TEXTS = List.of("message", "hint");
 
     private JsonObject ruleInfo;
     private final Map<String, JsonObject> rules = new HashMap<>();
@@ -92,6 +92,10 @@ public class RuleInfoTest {
                     key + ": severity " + rule.get("severity"));
             Assert.assertFalse(string(rule, "name").isBlank(), key + ": name");
             Assert.assertFalse(string(rule, "description").isBlank(), key + ": description");
+            for (String text : TEXTS) {
+                Assert.assertTrue(!rule.has(text) || rule.get(text).isJsonNull() || rule.get(text).isJsonPrimitive(),
+                        key + ": " + text + " is not a plain text");
+            }
             assertLifecycle(key, matcher.group(1).contains("/"), rule.getAsJsonObject("lifecycle"));
             JsonObject extensions = rule.getAsJsonObject("extensions");
             if (extensions != null && extensions.has("sonar") && extensions.getAsJsonObject("sonar").has("title")) {
@@ -100,34 +104,59 @@ public class RuleInfoTest {
         }
     }
 
-    @Test(description = "Every core rule of the scan tool has an entry with the same generic fields")
-    void testCoreRules() {
-        for (Rule coreRule : CoreRule.rules()) {
-            JsonObject rule = rules.get(coreRule.id());
-            Assert.assertNotNull(rule, coreRule.id() + " is missing from rule-info.json");
-            String key = coreRule.id();
-            Assert.assertEquals(string(rule, "kind"), coreRule.kind().name(), key);
-            Assert.assertEquals(string(rule, "name"), coreRule.name(), key);
-            Assert.assertEquals(string(rule, "severity"), coreRule.severity().name(), key);
-            Assert.assertEquals(string(rule, "description"), coreRule.description(), key);
-            Assert.assertEquals(string(rule, "fullDescription"), coreRule.details(), key);
-            Assert.assertEquals(string(rule, "helpUri"), coreRule.helpUri(), key);
-            Assert.assertEquals(string(rule, "hint"), coreRule.hint(), key);
-            Assert.assertEquals(strings(rule.getAsJsonArray("tags")), coreRule.tags(), key);
-            JsonObject standards = rule.getAsJsonObject("standards");
-            Standards coreStandards = coreRule.standards();
-            Assert.assertEquals(integers(standards == null ? null : standards.getAsJsonArray("cwe")),
-                    coreStandards == null ? List.of() : coreStandards.cwe(), key);
-            List<String> owasp = new ArrayList<>();
-            if (standards != null && standards.has("owasp")) {
-                for (JsonElement coverage : standards.getAsJsonArray("owasp")) {
-                    JsonObject object = coverage.getAsJsonObject();
-                    owasp.add(object.get("year").getAsInt() + ":" + integers(object.getAsJsonArray("categories")));
-                }
-            }
-            Assert.assertEquals(owasp, coreStandards == null ? List.of() : coreStandards.owasp().stream()
-                    .map(RuleInfoTest::toString).toList(), key);
+    @Test(description = "Every core rule has the entry that its rules.json entry gives")
+    void testCoreRules() throws IOException {
+        JsonObject coreRulesFile;
+        try (InputStream input = RuleInfoTest.class.getClassLoader().getResourceAsStream(CORE_RULES)) {
+            Assert.assertNotNull(input, CORE_RULES);
+            coreRulesFile = JsonParser.parseString(new String(input.readAllBytes(), StandardCharsets.UTF_8))
+                    .getAsJsonObject();
         }
+        for (JsonElement coreRule : coreRulesFile.getAsJsonArray("rules")) {
+            JsonObject expected = toRuleInfo(coreRule.getAsJsonObject());
+            String key = expected.get("key").getAsString();
+            Assert.assertEquals(rules.get(key), expected, key + " differs from its entry in " + CORE_RULES);
+        }
+        for (Rule coreRule : CoreRule.rules()) {
+            Assert.assertTrue(rules.containsKey(coreRule.id()), coreRule.id() + " is missing from rule-info.json");
+        }
+    }
+
+    /**
+     * Returns the rule-info.json entry of a rules.json entry: its fields under its key, with the default of a message
+     * or hint template as its text, and its examples as one example group whose code blocks are in Ballerina.
+     */
+    static JsonObject toRuleInfo(JsonObject rule) {
+        JsonObject entry = new JsonObject();
+        entry.addProperty("key", "ballerina:" + rule.get("id").getAsInt());
+        for (Map.Entry<String, JsonElement> field : rule.entrySet()) {
+            if (TEXTS.contains(field.getKey()) && field.getValue().isJsonObject()) {
+                // Only the scan tool fills in templates, so rule-info.json gives the text without values
+                entry.add(field.getKey(), field.getValue().getAsJsonObject().get("default").deepCopy());
+                continue;
+            }
+            if (!field.getKey().equals("examples")) {
+                entry.add(field.getKey(), field.getValue().deepCopy());
+                continue;
+            }
+            JsonObject group = new JsonObject();
+            for (String side : List.of("noncompliant", "compliant")) {
+                JsonArray blocks = new JsonArray();
+                JsonObject examples = field.getValue().getAsJsonObject();
+                if (examples.has(side)) {
+                    for (JsonElement example : examples.getAsJsonArray(side)) {
+                        JsonObject block = example.getAsJsonObject().deepCopy();
+                        block.addProperty("language", "ballerina");
+                        blocks.add(block);
+                    }
+                }
+                group.add(side, blocks);
+            }
+            JsonArray groups = new JsonArray();
+            groups.add(group);
+            entry.add("examples", groups);
+        }
+        return entry;
     }
 
     @Test(description = "A core rule that this scan tool does not define is added in a later version, or removed")
@@ -178,26 +207,6 @@ public class RuleInfoTest {
     private static String string(JsonObject object, String field) {
         JsonElement value = object.get(field);
         return value == null || value.isJsonNull() ? "" : value.getAsString();
-    }
-
-    private static List<String> strings(JsonArray array) {
-        List<String> values = new ArrayList<>();
-        if (array != null) {
-            array.forEach(value -> values.add(value.getAsString()));
-        }
-        return values;
-    }
-
-    private static List<Integer> integers(JsonArray array) {
-        List<Integer> values = new ArrayList<>();
-        if (array != null) {
-            array.forEach(value -> values.add(value.getAsInt()));
-        }
-        return values;
-    }
-
-    private static String toString(OwaspCoverage coverage) {
-        return coverage.year() + ":" + coverage.categories();
     }
 
     private static String scanToolVersion() throws IOException {

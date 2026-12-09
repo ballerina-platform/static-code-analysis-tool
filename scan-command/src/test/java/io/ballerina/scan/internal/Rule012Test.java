@@ -32,7 +32,7 @@ import java.util.List;
  * @since 0.1.0
  */
 public class Rule012Test extends StaticCodeAnalyzerTest {
-    private static final String INVALID_RANGE_EXPRESSION = "Invalid range expression";
+    private static final String INVALID_RANGE_EXPRESSION = "Range expressions should not be empty";
 
     @Test(description = "test invalid range expresion")
     void testRangeOperatorAnalyzer() {

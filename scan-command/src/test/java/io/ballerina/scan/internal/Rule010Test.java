@@ -33,7 +33,7 @@ import java.util.List;
  * @since 0.1.0
  */
 public class Rule010Test extends StaticCodeAnalyzerTest {
-    public static final String SELF_ASSIGNMENT = "This variable is assigned to itself";
+    public static final String SELF_ASSIGNMENT = "Variables should not be assigned to themselves";
 
     @Test(description = "test self assignment")
     void testSelfAssignmentAnalyzer() {
