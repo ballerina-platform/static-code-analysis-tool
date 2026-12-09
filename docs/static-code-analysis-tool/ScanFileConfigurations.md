@@ -124,11 +124,11 @@ Define the rules to exclude in the analysis:
 exclude = ["ballerina:1", "ballerina/io:2"]
 ```
 
-To include or exclude every rule of a provider, give the provider followed by `:*`, such as `exampleOrg/examplePluginName:*` for every rule of an analyzer, or `ballerina:*` for every core rule. `ballerina:*` does not name the rules of analyzers of the `ballerina` organization, such as `ballerina/io:2`. The same form can be given to `--include-rules` and `--exclude-rules`.
+To include or exclude every rule of a provider, give the provider followed by `:*`, such as `exampleOrg/examplePlugin:*` for every rule of an analyzer, or `ballerina:*` for every core rule. `ballerina:*` does not name the rules of analyzers of the `ballerina` organization, such as `ballerina/io:2`. The same form can be given to `--include-rules` and `--exclude-rules`.
 
 ```toml
 [rule]
-exclude = ["exampleOrg/examplePluginName:*"]
+exclude = ["exampleOrg/examplePlugin:*"]
 ```
 
 Rules can be either included or excluded, not both: a `[rule]` table that sets both stops the scan with an error that gives its location, and so does using `--include-rules` together with `--exclude-rules`.

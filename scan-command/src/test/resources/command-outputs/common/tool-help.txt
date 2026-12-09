@@ -106,7 +106,7 @@ EXAMPLES
         # Skip a set of rules.
         $ bal scan --exclude-rules="ballerina:1, ballerina:2"
 
-        # Skip every rule of an analyzer.
+        # Leave out the issues of every rule of an analyzer.
         $ bal scan --exclude-rules="exampleOrg/examplePlugin:*"
 
         # Report the results to SonarQube.

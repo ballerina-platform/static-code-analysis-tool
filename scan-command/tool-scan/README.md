@@ -75,7 +75,7 @@ bal scan --exclude-rules="ballerina:2"
 # Exclude analysis for a specific set of rules.
 bal scan --exclude-rules="ballerina:1, ballerina:2"
 
-# Exclude analysis for every rule of an analyzer.
+# Exclude the issues reported by every rule of an analyzer; the analyzer still runs.
 bal scan --exclude-rules="exampleOrg/examplePlugin:*"
 
 # Run analysis and report to sonarqube.
