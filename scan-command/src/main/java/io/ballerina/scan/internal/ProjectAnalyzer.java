@@ -45,6 +45,8 @@ import io.ballerina.scan.utils.DiagnosticLog;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanToolException;
 import io.ballerina.tools.diagnostics.Diagnostic;
+import io.ballerina.tools.diagnostics.Location;
+import org.ballerinalang.util.diagnostic.DiagnosticErrorCode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,6 +66,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static io.ballerina.projects.util.ProjectConstants.IMPORT_PREFIX;
 import static io.ballerina.scan.internal.ScanToolConstants.FORWARD_SLASH;
@@ -121,8 +124,34 @@ public class ProjectAnalyzer {
     List<Diagnostic> getCompilationErrors() {
         DiagnosticResult diagnosticResult = project.currentPackage().getCompilation().diagnosticResult();
         return diagnosticResult.errors().stream()
-                .filter(diagnostic -> !diagnostic.location().lineRange().fileName().equals(pluginImportsDocumentName))
+                .filter(diagnostic -> !inPluginImports(diagnostic))
                 .toList();
+    }
+
+    /**
+     * Returns the errors that come from resolving the dependencies of the package rather than from its code: the
+     * errors of the package resolution, and the imports of modules of other packages that cannot be resolved. An
+     * import of a module of the package itself that does not exist is a mistake in its code.
+     */
+    List<Diagnostic> getDependencyErrors() {
+        Package currentPackage = project.currentPackage();
+        Stream<Diagnostic> resolutionErrors = currentPackage.getResolution().diagnosticResult().errors().stream();
+        String ownModulePrefix = "'" + currentPackage.packageOrg().value() + "/"
+                + currentPackage.packageName().value() + ".";
+        Stream<Diagnostic> unresolvedImports = getCompilationErrors().stream()
+                .filter(diagnostic -> DiagnosticErrorCode.MODULE_NOT_FOUND.diagnosticId()
+                        .equals(diagnostic.diagnosticInfo().code()))
+                .filter(diagnostic -> !diagnostic.message().contains(ownModulePrefix));
+        return Stream.concat(resolutionErrors, unresolvedImports)
+                .filter(diagnostic -> !inPluginImports(diagnostic))
+                .distinct()
+                .toList();
+    }
+
+    private boolean inPluginImports(Diagnostic diagnostic) {
+        Location location = diagnostic.location();
+        return location != null && location.lineRange() != null
+                && pluginImportsDocumentName.equals(location.lineRange().fileName());
     }
 
     List<Issue> analyze(List<Rule> inbuiltRules) {

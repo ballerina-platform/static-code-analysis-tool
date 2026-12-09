@@ -20,11 +20,15 @@ package io.ballerina.scan.utils;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import io.ballerina.cli.launcher.BLauncherException;
+import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.ProjectLoader;
+import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.LockedPackages;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.Test;
@@ -370,6 +374,229 @@ public class ScanUtilsTest extends BaseTest {
         Assert.assertEquals(ScanUtils.joinWith(List.of("a"), "and"), "a");
         Assert.assertEquals(ScanUtils.joinWith(List.of("a", "b"), "and"), "a and b");
         Assert.assertEquals(ScanUtils.joinWith(List.of("a", "b", "c"), "or"), "a, b or c");
+    }
+
+    @Test(description = "test a package whose Dependencies.toml locks every dependency can be scanned")
+    void testRequireLockedDependenciesWithLockedPackage() throws IOException {
+        Path root = Files.createTempDirectory("locked-dependencies");
+        try {
+            ScanUtils.requireLockedDependencies(loadLocked(LockedPackages.create(root, "locked", true)));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that uses a dependency its Dependencies.toml does not lock is not scanned, "
+            + "and every such dependency is named")
+    void testRequireLockedDependenciesWithUnlockedDependencies() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-dependencies");
+        try {
+            Path pkg = LockedPackages.create(root, "unlocked", false);
+            Files.writeString(pkg.resolve("main.bal"), """
+                    import ballerina/lang.array;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                        _ = array:length([1]);
+                    }
+                    """);
+            String dependenciesToml = Files.readString(pkg.resolve("Dependencies.toml"));
+
+            // lang.array brings its own dependencies, which Dependencies.toml does not lock either
+            assertOutdated(loadLocked(pkg), "demo/unlocked", "does not lock 'ballerina/lang.__internal', "
+                    + "'ballerina/lang.array', 'ballerina/lang.object' and 'ballerina/lang.regexp'");
+            Assert.assertEquals(Files.readString(pkg.resolve("Dependencies.toml")), dependenciesToml);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that imports a dependency its Dependencies.toml locks as a transitive "
+            + "dependency is not scanned, since bal build would look for a newer version of it")
+    void testRequireLockedDependenciesWithTransitiveLock() throws IOException {
+        Path root = Files.createTempDirectory("transitive-lock");
+        try {
+            Path pkg = LockedPackages.create(root, "transitive", true);
+            String dependenciesToml = editDependenciesToml(pkg, LockedPackages.ROOT_IMPORTS, "");
+
+            assertOutdated(loadLocked(pkg), "demo/transitive", "locks 'ballerina/lang.regexp' as a transitive "
+                    + "dependency although the package imports it");
+            Assert.assertEquals(Files.readString(pkg.resolve("Dependencies.toml")), dependenciesToml);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test every direct import locked as a transitive dependency is named")
+    void testRequireLockedDependenciesWithTransitiveLocks() throws IOException {
+        Path root = Files.createTempDirectory("transitive-locks");
+        try {
+            Path pkg = LockedPackages.create(root, "transitive", true);
+            Files.writeString(pkg.resolve("main.bal"), """
+                    import ballerina/lang.array;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                        _ = array:length([1]);
+                    }
+                    """);
+            lockDependencies(pkg);
+            // Drops the direct dependencies from the entry of the package, as bal build wrote it before the imports
+            Path dependenciesToml = pkg.resolve("Dependencies.toml");
+            String locked = Files.readString(dependenciesToml);
+            String transitive = locked.replaceFirst(
+                    "(name = \"transitive\"\nversion = \"0.1.0\"\n)dependencies = \\[[^\\]]*\\]\n", "$1");
+            Assert.assertNotEquals(transitive, locked);
+            Files.writeString(dependenciesToml, transitive);
+
+            assertOutdated(loadLocked(pkg), "demo/transitive", "locks 'ballerina/lang.array' and "
+                    + "'ballerina/lang.regexp' as transitive dependencies although the package imports them");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package whose dependency resolves to another version than the locked one is not "
+            + "scanned")
+    void testRequireLockedDependenciesWithOtherVersion() throws IOException {
+        Path root = Files.createTempDirectory("other-version");
+        try {
+            Path pkg = LockedPackages.create(root, "versioned", true);
+            editDependenciesToml(pkg, "name = \"lang.regexp\"\nversion = \"0.0.0\"",
+                    "name = \"lang.regexp\"\nversion = \"0.0.1\"");
+
+            assertOutdated(loadLocked(pkg), "demo/versioned",
+                    "locks 'ballerina/lang.regexp' at version 0.0.1 instead of 0.0.0");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that uses a dependency from its sources that its Dependencies.toml locks for "
+            + "tests only is not scanned")
+    void testRequireLockedDependenciesWithOtherScope() throws IOException {
+        Path root = Files.createTempDirectory("other-scope");
+        try {
+            Path pkg = LockedPackages.create(root, "scoped", true);
+            editDependenciesToml(pkg, "name = \"lang.regexp\"\nversion = \"0.0.0\"\n",
+                    "name = \"lang.regexp\"\nversion = \"0.0.0\"\nscope = \"testOnly\"\n");
+
+            assertOutdated(loadLocked(pkg), "demo/scoped",
+                    "locks 'ballerina/lang.regexp' with scope 'testOnly' instead of 'default'");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that Dependencies.toml does not lock itself, as after the package is renamed, "
+            + "is not scanned, without naming its imports")
+    void testRequireLockedDependenciesWithRenamedPackage() throws IOException {
+        Path root = Files.createTempDirectory("renamed-package");
+        try {
+            Path pkg = LockedPackages.create(root, "renamed", true);
+            editDependenciesToml(pkg, "org = \"demo\"\nname = \"renamed\"", "org = \"demo\"\nname = \"original\"");
+
+            assertOutdated(loadLocked(pkg), "demo/renamed", "does not lock the package itself");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test each difference between the resolved dependencies and Dependencies.toml is named")
+    void testRequireLockedDependenciesWithSeveralChanges() throws IOException {
+        Path root = Files.createTempDirectory("several-changes");
+        try {
+            Path pkg = LockedPackages.create(root, "changed", true);
+            Files.writeString(pkg.resolve("main.bal"), """
+                    import ballerina/lang.array;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                        _ = array:length([1]);
+                    }
+                    """);
+            editDependenciesToml(pkg, "name = \"lang.regexp\"\nversion = \"0.0.0\"",
+                    "name = \"lang.regexp\"\nversion = \"0.0.1\"");
+            editDependenciesToml(pkg, LockedPackages.ROOT_IMPORTS, "");
+
+            assertOutdated(loadLocked(pkg), "demo/changed", "does not lock 'ballerina/lang.__internal', "
+                    + "'ballerina/lang.array' and 'ballerina/lang.object', locks 'ballerina/lang.regexp' as a "
+                    + "transitive dependency although the package imports it and locks 'ballerina/lang.regexp' at "
+                    + "version 0.0.1 instead of 0.0.0");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a workspace fails on the package whose Dependencies.toml does not lock a dependency")
+    void testRequireLockedDependenciesInWorkspace() throws IOException {
+        Path root = Files.createTempDirectory("unlocked-workspace");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "unlocked"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            LockedPackages.create(root, "unlocked", false);
+
+            assertOutdated(loadLocked(root), "demo/unlocked", "does not lock 'ballerina/lang.regexp'");
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a workspace package that imports another package of the workspace, which "
+            + "Dependencies.toml does not lock, can be scanned")
+    void testRequireLockedDependenciesWithWorkspacePackageImport() throws IOException {
+        Path root = Files.createTempDirectory("workspace-sibling");
+        try {
+            Files.writeString(root.resolve("Ballerina.toml"), """
+                    [workspace]
+                    packages = ["locked", "user"]
+                    """);
+            LockedPackages.create(root, "locked", true);
+            Path user = LockedPackages.create(root, "user", true);
+            Files.writeString(user.resolve("main.bal"), """
+                    import demo/locked as _;
+                    import ballerina/lang.regexp;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                    }
+                    """);
+
+            ScanUtils.requireLockedDependencies(loadLocked(root));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    // Replaces a part of the Dependencies.toml of a package, and returns the new content
+    private static String editDependenciesToml(Path pkg, String target, String replacement) throws IOException {
+        Path dependenciesToml = pkg.resolve("Dependencies.toml");
+        String content = Files.readString(dependenciesToml);
+        Assert.assertTrue(content.contains(target), content);
+        String edited = content.replace(target, replacement);
+        Files.writeString(dependenciesToml, edited);
+        return edited;
+    }
+
+    private static Project loadLocked(Path path) {
+        return ProjectLoader.load(path, BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).build())
+                .project();
+    }
+
+    private static void assertOutdated(Project project, String packageName, String dependencies) {
+        try {
+            ScanUtils.requireLockedDependencies(project);
+            Assert.fail("expected the scan to fail for " + packageName);
+        } catch (BLauncherException ex) {
+            Assert.assertEquals(ex.getMessages(), List.of("error: " + DiagnosticLog.error(
+                    DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName, dependencies)));
+        }
     }
 
     private void assertAnalyzer(ScanTomlFile.Analyzer analyzer, String org, String name, String version,
