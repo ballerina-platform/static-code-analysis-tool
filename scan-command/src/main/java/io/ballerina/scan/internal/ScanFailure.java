@@ -23,6 +23,7 @@ import io.ballerina.scan.utils.ScanToolException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Stops a scan with an exit code and the error report written to standard error: a {@code bal scan: error:} line,
@@ -35,6 +36,10 @@ final class ScanFailure extends RuntimeException {
     private static final List<String> USAGE_HINT = List.of(
             "Usage: bal scan [OPTIONS] [<package>|<source-file>]",
             "Try 'bal scan --help' for more information.");
+
+    // Shown instead of the class name of a launcher exception without messages, such as from a tool that failed
+    // without one
+    private static final String NO_MESSAGE = "no error message was given";
 
     private final ExitCode exitCode;
     private final List<String> details;
@@ -75,18 +80,23 @@ final class ScanFailure extends RuntimeException {
         if (exception instanceof ScanToolException toolException) {
             return runtime(toolException.getMessage(), toolException.diagnostics());
         }
-        // A launcher exception, such as for dependencies that are not locked, carries its message in a list
-        if (exception instanceof BLauncherException launcherException && !launcherException.getMessages().isEmpty()) {
-            return runtime(String.join(System.lineSeparator(), launcherException.getMessages())
-                    .replaceFirst("^error: ", ""));
-        }
         return runtime(describe(exception));
     }
 
     /**
-     * Returns the message of an exception, or its class name when it has none.
+     * Returns the message of an exception, or its class name when it has none. A launcher exception without messages
+     * is described as having none.
      */
     static String describe(Throwable exception) {
+        // A launcher exception, such as for dependencies that are not locked, carries its message in a list
+        if (exception instanceof BLauncherException launcherException) {
+            // A tool that throws an exception without a message is reported as 'error: null'
+            String messages = launcherException.getMessages().stream()
+                    .map(message -> message.replaceFirst("^error: ", ""))
+                    .filter(message -> !message.isBlank() && !message.equals("null"))
+                    .collect(Collectors.joining(System.lineSeparator()));
+            return messages.isEmpty() ? NO_MESSAGE : messages;
+        }
         String message = exception.getMessage();
         return message != null && !message.isBlank() ? message : exception.getClass().getName();
     }
