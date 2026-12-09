@@ -299,9 +299,10 @@ final class RulesFile {
                 isPresent(ruleObject.get(RULE_KIND)) && isPresent(ruleObject.get(RULE_DESCRIPTION));
     }
 
-    // Called once the entry has the lifecycle that schema version 2 requires
+    // Called once the entry is valid
     private static boolean isRemoved(JsonObject ruleObject) {
-        return isPresent(ruleObject.getAsJsonObject(RULE_LIFECYCLE).get(RULE_LIFECYCLE_REMOVED));
+        JsonElement lifecycle = ruleObject.get(RULE_LIFECYCLE);
+        return isPresent(lifecycle) && isPresent(lifecycle.getAsJsonObject().get(RULE_LIFECYCLE_REMOVED));
     }
 
     // An optional field may be left out or null
