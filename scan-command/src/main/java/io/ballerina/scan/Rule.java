@@ -109,4 +109,15 @@ public interface Rule {
     default Standards standards() {
         return null;
     }
+
+    /**
+     * Returns a short instruction on how to fix an issue of the rule, which applies to every issue of the rule, or
+     * {@code null} when the rule has none. An issue can give its own hint through {@link IssueDetails}.
+     *
+     * @return hint of the rule, or {@code null}
+     * @since 0.15.0
+     */
+    default String hint() {
+        return null;
+    }
 }

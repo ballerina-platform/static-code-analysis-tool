@@ -25,6 +25,8 @@ package io.ballerina.scan.internal;
  */
 public class ScanToolConstants {
     static final String SCAN_COMMAND = "scan";
+    // The one-line description of the command, also in the NAME section of the help
+    static final String SCAN_DESCRIPTION = "Perform static code analysis of Ballerina source code";
     static final String BALLERINA_RULE_PREFIX = "ballerina:";
     static final String BALLERINA_ORG = "ballerina";
     static final String BALLERINAI_ORG = "ballerinai";
@@ -36,7 +38,12 @@ public class ScanToolConstants {
     static final String RULE_ID = "id";
     static final String RULE_DESCRIPTION = "description";
     static final String RULE_SEVERITY = "severity";
+    static final String RULE_HINT = "hint";
     static final String RULE_STANDARDS = "standards";
+    static final String RULE_NAME = "name";
+    static final String RULE_FULL_DESCRIPTION = "fullDescription";
+    static final String RULE_HELP_URI = "helpUri";
+    static final String RULE_TAGS = "tags";
     static final String RULE_STANDARDS_CWE = "cwe";
     static final String RULE_STANDARDS_OWASP = "owasp";
     static final String RULE_OWASP_YEAR = "year";

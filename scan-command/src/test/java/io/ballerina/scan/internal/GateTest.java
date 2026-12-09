@@ -684,6 +684,8 @@ public class GateTest extends BaseTest {
         Path otherScanToml = gatedWorkspace.resolve("pkg-b").resolve("Scan.toml");
         String otherOriginal = Files.readString(otherScanToml, StandardCharsets.UTF_8);
         Path analyzerImport = gatedWorkspace.resolve("pkg-b").resolve("analyzer_import.bal");
+        Path dependenciesToml = gatedWorkspace.resolve("pkg-b").resolve("Dependencies.toml");
+        String dependenciesOriginal = Files.readString(dependenciesToml, StandardCharsets.UTF_8);
         try {
             // pkg-a has no Scan.toml, so it uses the workspace exclusion of its HIGH issue
             Files.delete(packageScanToml);
@@ -691,6 +693,7 @@ public class GateTest extends BaseTest {
             // workspace file are valid and pkg-a is warned about
             Files.delete(otherScanToml);
             Files.writeString(analyzerImport, ANALYZER_IMPORT);
+            lockDependencies(gatedWorkspace);
             writeWorkspaceScanToml("""
                     [rule]
                     exclude = ["ballerina:13"]
@@ -720,6 +723,7 @@ public class GateTest extends BaseTest {
         } finally {
             Files.deleteIfExists(gatedWorkspace.resolve("Scan.toml"));
             Files.deleteIfExists(analyzerImport);
+            Files.writeString(dependenciesToml, dependenciesOriginal);
             Files.writeString(packageScanToml, original);
             Files.writeString(otherScanToml, otherOriginal);
         }
@@ -892,11 +896,14 @@ public class GateTest extends BaseTest {
         Path otherScanToml = gatedWorkspace.resolve("pkg-b").resolve("Scan.toml");
         String otherOriginal = Files.readString(otherScanToml, StandardCharsets.UTF_8);
         Path analyzerImport = gatedWorkspace.resolve("pkg-b").resolve("analyzer_import.bal");
+        Path dependenciesToml = gatedWorkspace.resolve("pkg-b").resolve("Dependencies.toml");
+        String dependenciesOriginal = Files.readString(dependenciesToml, StandardCharsets.UTF_8);
         try {
             Files.delete(packageScanToml);
             Files.writeString(ballerinaToml, originalBallerinaToml + "\n[scan]\nconfigPath = \"../Scan.toml\"\n");
             Files.delete(otherScanToml);
             Files.writeString(analyzerImport, ANALYZER_IMPORT);
+            lockDependencies(gatedWorkspace);
             writeWorkspaceScanToml("""
                     [rule]
                     exclude = ["exampleOrg/example_module_static_code_analyzer:1"]
@@ -907,6 +914,7 @@ public class GateTest extends BaseTest {
         } finally {
             Files.deleteIfExists(gatedWorkspace.resolve("Scan.toml"));
             Files.deleteIfExists(analyzerImport);
+            Files.writeString(dependenciesToml, dependenciesOriginal);
             Files.writeString(ballerinaToml, originalBallerinaToml);
             Files.writeString(packageScanToml, original);
             Files.writeString(otherScanToml, otherOriginal);
@@ -958,12 +966,15 @@ public class GateTest extends BaseTest {
         Path otherScanToml = gatedWorkspace.resolve("pkg-b").resolve("Scan.toml");
         String otherOriginal = Files.readString(otherScanToml, StandardCharsets.UTF_8);
         Path analyzerImport = gatedWorkspace.resolve("pkg-b").resolve("analyzer_import.bal");
+        Path dependenciesToml = gatedWorkspace.resolve("pkg-b").resolve("Dependencies.toml");
+        String dependenciesOriginal = Files.readString(dependenciesToml, StandardCharsets.UTF_8);
         try {
             Files.delete(packageScanToml);
             // Both packages use the workspace file, and only pkg-b imports the analyzer, so its rules in the
             // workspace file are valid and pkg-a is warned about
             Files.delete(otherScanToml);
             Files.writeString(analyzerImport, ANALYZER_IMPORT);
+            lockDependencies(gatedWorkspace);
             writeWorkspaceScanToml("""
                     [rule]
                     exclude = ["exampleOrg/example_module_static_code_analyzer:1"]
@@ -976,6 +987,7 @@ public class GateTest extends BaseTest {
         } finally {
             Files.deleteIfExists(gatedWorkspace.resolve("Scan.toml"));
             Files.deleteIfExists(analyzerImport);
+            Files.writeString(dependenciesToml, dependenciesOriginal);
             Files.writeString(packageScanToml, original);
             Files.writeString(otherScanToml, otherOriginal);
         }

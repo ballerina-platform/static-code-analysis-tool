@@ -43,6 +43,7 @@ final class CoreRuleDefinition {
     private String severity;
     private List<String> tags;
     private Standards standards;
+    private String hint;
 
     RuleImpl.Builder toRuleBuilder() {
         return RuleImpl.builder()
@@ -54,7 +55,8 @@ final class CoreRuleDefinition {
                 .ruleKind(RuleKind.valueOf(kind))
                 .severity(severity != null ? Severity.valueOf(severity) : null)
                 .tags(tags != null ? tags : List.of())
-                .standards(standards != null ? copyOf(standards) : null);
+                .standards(standards != null ? copyOf(standards) : null)
+                .hint(hint);
     }
 
     // Gson fills fields without calling the constructors, which make the lists immutable copies

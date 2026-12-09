@@ -23,10 +23,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
+import io.ballerina.scan.RuleKind;
+import io.ballerina.scan.Source;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.BeforeTest;
 import org.testng.annotations.Test;
+import org.wso2.ballerinalang.compiler.diagnostic.BLangDiagnosticLocation;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -298,6 +301,21 @@ public class ScanLanguageServerToolTest extends BaseTest {
             Assert.assertTrue(issue.has("severity"), "Issue should have severity");
             Assert.assertTrue(issue.has("ruleKind"), "Issue should have ruleKind");
         }
+    }
+
+    @Test(description = "test that the editor gets the message and hint of an issue")
+    void testIssueMessageAndHint() {
+        BLangDiagnosticLocation location = new BLangDiagnosticLocation("main.bal", 1, 1, 0, 5, 0, 5);
+        JsonObject issue = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,
+                CoreRule.AVOID_CHECKPANIC.rule(), Source.BUILT_IN, "main.bal", "main.bal"));
+        Assert.assertEquals(issue.get("message").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().name());
+        Assert.assertEquals(issue.get("issueMessage").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().description());
+        Assert.assertEquals(issue.get("hint").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().hint());
+
+        JsonObject withoutHint = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,
+                RuleFactory.createRule(1, "rule 1", RuleKind.BUG), Source.BUILT_IN, "main.bal", "main.bal"));
+        Assert.assertEquals(withoutHint.get("issueMessage").getAsString(), "rule 1");
+        Assert.assertFalse(withoutHint.has("hint"));
     }
 
     @Test(description = "test runScan with project having include rule configuration filters correctly")

@@ -26,12 +26,16 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.projects.BallerinaToml;
+import io.ballerina.projects.DependencyGraph;
+import io.ballerina.projects.DependencyManifest;
 import io.ballerina.projects.Document;
 import io.ballerina.projects.Module;
 import io.ballerina.projects.ModuleId;
 import io.ballerina.projects.Package;
+import io.ballerina.projects.PackageDependencyScope;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
+import io.ballerina.projects.ResolvedPackageDependency;
 import io.ballerina.projects.SemanticVersion;
 import io.ballerina.projects.TomlDocument;
 import io.ballerina.projects.directory.BuildProject;
@@ -85,10 +89,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -142,6 +149,7 @@ import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_CWE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_DETAILS;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_FINGERPRINT;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_HELP_URI;
+import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_HINT;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_KIND;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_MESSAGE;
 import static io.ballerina.scan.utils.Constants.SCAN_REPORT_ISSUE_NAME;
@@ -208,6 +216,8 @@ public final class ScanUtils {
     // A workspace Scan.toml cannot set platforms
     private static final String WORKSPACE_TABLE_VALUES = joinWith(TOP_LEVEL_TABLES.entrySet().stream()
             .filter(table -> !table.getKey().equals(PLATFORM_TABLE)).map(Map.Entry::getValue).toList(), "or");
+    // Sorts after any root, so that a file with no path on disk comes after the files on disk
+    private static final String NO_ROOT = "\uffff";
     private static final Comparator<Issue> LOCATION_AND_RULE_ORDER = Comparator
             .comparingInt((Issue issue) -> issue.location().lineRange().startLine().line())
             .thenComparingInt(issue -> issue.location().lineRange().startLine().offset())
@@ -215,6 +225,7 @@ public final class ScanUtils {
             .thenComparingInt(issue -> issue.location().lineRange().endLine().offset())
             .thenComparing(issue -> ruleProvider(issue.rule().id()))
             .thenComparingInt(issue -> issue.rule().numericId())
+            .thenComparing(issue -> issue.rule().id(), ScanUtils::compareRuleIds)
             .thenComparing(Issue::source);
 
     private ScanUtils() {
@@ -248,8 +259,11 @@ public final class ScanUtils {
     }
 
     /**
-     * Fails unless each package of the project has its dependencies locked in {@code Dependencies.toml}. The scan
-     * uses the locked versions and does not resolve the dependencies of a package itself; {@code bal build} does.
+     * Fails unless each package of the project has its dependencies locked in {@code Dependencies.toml}, as
+     * {@code bal build} would write it. The scan uses the locked versions and does not resolve the dependencies of a
+     * package itself. A dependency that is not locked resolves to the version bundled with the distribution, and one
+     * locked as a transitive dependency keeps its locked version when the package starts to import it, while
+     * {@code bal build} can pick newer versions for both, so the scan would compile against other versions.
      *
      * @param project the project to scan
      */
@@ -268,6 +282,83 @@ public final class ScanUtils {
                         DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
             }
         }
+        for (BuildProject buildProject : packages) {
+            if (ProjectUtils.isProjectEmpty(buildProject)) {
+                continue;
+            }
+            Package currentPackage = buildProject.currentPackage();
+            List<String> changes = dependenciesTomlChanges(currentPackage);
+            if (!changes.isEmpty()) {
+                String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
+                throw LauncherUtils.createLauncherException(DiagnosticLog.error(
+                        DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName, joinWith(changes, "and")));
+            }
+        }
+    }
+
+    /**
+     * Returns what {@code bal build} would change in the Dependencies.toml of a package for the dependencies it
+     * resolves: a package that is not locked, a direct import locked as a transitive dependency, another version, or
+     * another scope. Each is a clause such as {@code does not lock 'ballerina/persist'}.
+     */
+    private static List<String> dependenciesTomlChanges(Package currentPackage) {
+        DependencyGraph<ResolvedPackageDependency> graph = currentPackage.getResolution().dependencyGraph();
+        Set<ResolvedPackageDependency> directDependencies = Set.copyOf(graph.getDirectDependencies(graph.getRoot()));
+        DependencyManifest manifest = currentPackage.dependencyManifest();
+        // Without its own entry, such as after the package is renamed, every import would read as a transitive lock
+        if (manifest.dependency(currentPackage.packageOrg(), currentPackage.packageName()).isEmpty()) {
+            return List.of("does not lock the package itself");
+        }
+        Set<String> unlocked = new TreeSet<>();
+        Set<String> lockedAsTransitive = new TreeSet<>();
+        Map<String, String> otherVersions = new TreeMap<>();
+        Map<String, String> otherScopes = new TreeMap<>();
+        for (ResolvedPackageDependency dependency : graph.getNodes()) {
+            Package dependencyPackage = dependency.packageInstance();
+            // The package itself and the packages of its workspace are built from source, so they are not locked
+            if (dependencyPackage.project() instanceof BuildProject) {
+                continue;
+            }
+            String name = "'" + dependencyPackage.packageOrg().value() + "/" + dependencyPackage.packageName().value()
+                    + "'";
+            Optional<DependencyManifest.Package> locked =
+                    manifest.dependency(dependencyPackage.packageOrg(), dependencyPackage.packageName());
+            if (locked.isEmpty()) {
+                unlocked.add(name);
+                continue;
+            }
+            if (directDependencies.contains(dependency) && locked.get().isTransitive()) {
+                lockedAsTransitive.add(name);
+            }
+            String version = dependencyPackage.packageVersion().toString();
+            if (!version.equals(locked.get().version().toString())) {
+                otherVersions.put(name, "at version " + locked.get().version() + " instead of " + version);
+            }
+            // The default scope is written as no scope, and its value is empty
+            String scope = dependency.scope().getValue();
+            String lockedScope = Objects.requireNonNullElse(locked.get().scope(), "");
+            if (!scope.equals(lockedScope)) {
+                otherScopes.put(name, "with scope " + scopeName(lockedScope) + " instead of " + scopeName(scope));
+            }
+        }
+        List<String> changes = new ArrayList<>();
+        if (!unlocked.isEmpty()) {
+            changes.add("does not lock " + joinWith(unlocked, "and"));
+        }
+        if (!lockedAsTransitive.isEmpty()) {
+            changes.add(lockedAsTransitive.size() == 1
+                    ? "locks " + lockedAsTransitive.iterator().next()
+                            + " as a transitive dependency although the package imports it"
+                    : "locks " + joinWith(lockedAsTransitive, "and")
+                            + " as transitive dependencies although the package imports them");
+        }
+        otherVersions.forEach((name, change) -> changes.add("locks " + name + " " + change));
+        otherScopes.forEach((name, change) -> changes.add("locks " + name + " " + change));
+        return changes;
+    }
+
+    private static String scopeName(String scope) {
+        return "'" + (scope.isEmpty() ? PackageDependencyScope.DEFAULT.name().toLowerCase(Locale.ROOT) : scope) + "'";
     }
 
     /**
@@ -523,8 +614,13 @@ public final class ScanUtils {
             result.addProperty("level", resolveSarifLevel(rule));
 
             JsonObject message = new JsonObject();
-            message.addProperty("text", rule.details() != null ? rule.details() : rule.name());
+            message.addProperty("text", issueImpl.message());
             result.add("message", message);
+            if (issueImpl.hint() != null) {
+                JsonObject resultProperties = new JsonObject();
+                resultProperties.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
+                result.add("properties", resultProperties);
+            }
 
             // Create locations array
             JsonArray locations = new JsonArray();
@@ -582,7 +678,8 @@ public final class ScanUtils {
      * Returns issues produced by the scan tool in the order the reports list them: by file path, start line, start
      * column, end line, end column and rule ID, so that a report does not depend on the order the modules and
      * packages were scanned in. Rule IDs of the same provider are compared by number, so {@code ballerina:2} comes
-     * before {@code ballerina:10}.
+     * before {@code ballerina:10}, and rules with the same number are compared by their full ID with digit runs
+     * compared as numbers, so {@code myorg/tool:S2} comes before {@code myorg/tool:S10}.
      *
      * @param issues the issues, as reported by the scan tool
      * @return a sorted copy of the issues
@@ -617,15 +714,55 @@ public final class ScanUtils {
         return Integer.compare(firstSegments.size(), secondSegments.size());
     }
 
-    // The root comes first, as Path iterates only the names, so that files on different drives stay apart. A file
-    // with no path on disk has only its name, which is not resolved, so that the order does not depend on the
-    // working directory
+    // The root comes first, so that files on different drives stay apart; a file with no root sorts after them
     private static List<String> pathSegments(String filePath) {
-        Path path = Path.of(filePath).normalize();
         List<String> segments = new ArrayList<>();
-        segments.add(String.valueOf(path.getRoot()));
+        Path path = Path.of(filePath).normalize();
+        segments.add(Optional.ofNullable(path.getRoot()).map(Path::toString).orElse(NO_ROOT));
         path.forEach(segment -> segments.add(segment.toString()));
         return segments;
+    }
+
+    // Compares digit runs as numbers, so S2 comes before S10; IDs that differ only in leading zeros compare as text
+    static int compareRuleIds(String first, String second) {
+        int i = 0;
+        int j = 0;
+        while (i < first.length() && j < second.length()) {
+            if (isAsciiDigit(first.charAt(i)) && isAsciiDigit(second.charAt(j))) {
+                int firstStart = i;
+                int secondStart = j;
+                i = endOfDigits(first, i);
+                j = endOfDigits(second, j);
+                String firstNumber = first.substring(firstStart, i).replaceFirst("^0+(?=.)", "");
+                String secondNumber = second.substring(secondStart, j).replaceFirst("^0+(?=.)", "");
+                int comparison = firstNumber.length() != secondNumber.length()
+                        ? Integer.compare(firstNumber.length(), secondNumber.length())
+                        : firstNumber.compareTo(secondNumber);
+                if (comparison != 0) {
+                    return comparison;
+                }
+            } else {
+                if (first.charAt(i) != second.charAt(j)) {
+                    return Character.compare(first.charAt(i), second.charAt(j));
+                }
+                i++;
+                j++;
+            }
+        }
+        int comparison = Integer.compare(first.length() - i, second.length() - j);
+        return comparison != 0 ? comparison : first.compareTo(second);
+    }
+
+    private static boolean isAsciiDigit(char character) {
+        return character >= '0' && character <= '9';
+    }
+
+    private static int endOfDigits(String text, int start) {
+        int end = start;
+        while (end < text.length() && isAsciiDigit(text.charAt(end))) {
+            end++;
+        }
+        return end;
     }
 
     // Compared apart from the numeric ID, so that ballerina:2 comes before ballerina:10
@@ -658,6 +795,12 @@ public final class ScanUtils {
             JsonObject fullDescription = new JsonObject();
             fullDescription.addProperty("text", rule.details());
             obj.add("fullDescription", fullDescription);
+        }
+
+        if (rule.hint() != null) {
+            JsonObject help = new JsonObject();
+            help.addProperty("text", rule.hint());
+            obj.add("help", help);
         }
 
         JsonObject defaultConfiguration = new JsonObject();
@@ -1123,11 +1266,12 @@ public final class ScanUtils {
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_RULE_ID, rule.id());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_NAME, rule.name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, rule.kind().toString());
-        if (rule.severity() != null) {
-            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, rule.severity().toString());
-        }
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, effectiveSeverity(rule).name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_TYPE, issueImpl.source().toString());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, rule.description());
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issueImpl.message());
+        if (issueImpl.hint() != null) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
+        }
         // details() falls back to description(), so only emit it when it's actually distinct.
         if (rule.details() != null && !rule.details().equals(rule.description())) {
             scanReportIssue.addProperty(SCAN_REPORT_ISSUE_DETAILS, rule.details());

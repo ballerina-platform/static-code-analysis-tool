@@ -24,6 +24,7 @@ import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
+import io.ballerina.scan.Severity;
 import io.ballerina.scan.Source;
 import io.ballerina.scan.utils.ScanUtils;
 import org.testng.Assert;
@@ -124,6 +125,26 @@ public final class CoreRuleOutputTest extends BaseTest {
         Assert.assertTrue(sarif.contains("\"level\": \"error\""),
                 "a rule with no severity should fall back to the RuleKind-based level "
                         + "(BUG -> error), matching the tool's original/upstream behavior");
+    }
+
+    @Test(description = "test that a rule of severity INFO has the SARIF level none")
+    void testInfoSeverityHasSarifLevelNone() {
+        Project project = ProjectLoader.load(balProject).project();
+        Rule infoRule = RuleFactory.createCoreRule(RuleImpl.builder().numericId(102).description("info rule 102")
+                .ruleKind(RuleKind.CODE_SMELL).severity(Severity.INFO));
+        Issue issue = new IssueImpl(location, infoRule, Source.BUILT_IN, "main.bal",
+                balProject.resolve("main.bal").toString());
+        String sarif = ScanUtils.convertIssuesToSarifString(List.of(issue), project);
+
+        Assert.assertTrue(sarif.contains("\"level\": \"none\""), sarif);
+        Assert.assertFalse(sarif.contains("\"level\": \"note\""), sarif);
+    }
+
+    @Test(description = "test that an absolute path is given by its file name against a relative source root, "
+            + "since the two cannot be made relative to each other")
+    void testRelativePathAgainstRelativeRoot() {
+        Assert.assertEquals(ScanUtils.getRelativePath(balProject.resolve("main.bal").toAbsolutePath().toString(),
+                "relative-root"), "main.bal");
     }
 
     @Test(description = "test that a rule created via the basic (no rich metadata) API does not duplicate its "

@@ -19,9 +19,14 @@
 package io.ballerina.scan.internal;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import io.ballerina.compiler.api.SemanticModel;
 import io.ballerina.projects.CompilerPluginCache;
 import io.ballerina.projects.DependencyGraph;
@@ -51,11 +56,14 @@ import io.ballerina.scan.utils.DiagnosticLog;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanToolException;
 import io.ballerina.tools.diagnostics.Diagnostic;
+import io.ballerina.tools.diagnostics.Location;
+import org.ballerinalang.util.diagnostic.DiagnosticErrorCode;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -75,21 +83,28 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static io.ballerina.projects.util.ProjectConstants.IMPORT_PREFIX;
 import static io.ballerina.scan.internal.ScanToolConstants.FORWARD_SLASH;
 import static io.ballerina.scan.internal.ScanToolConstants.RULES_FILE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_DESCRIPTION;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_FULL_DESCRIPTION;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_HELP_URI;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_HINT;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_ID;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_KIND;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_NAME;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_CATEGORIES;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_YEAR;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_SEVERITY;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_STANDARDS;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_STANDARDS_CWE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_STANDARDS_OWASP;
+import static io.ballerina.scan.internal.ScanToolConstants.RULE_TAGS;
 import static io.ballerina.scan.internal.ScanToolConstants.SCANNER_CONTEXT;
 import static io.ballerina.scan.internal.ScanToolConstants.USE_IMPORT_AS_UNDERSCORE;
 import static io.ballerina.scan.utils.Constants.IMPORT_GENERATOR_FILE;
@@ -103,7 +118,9 @@ public class ProjectAnalyzer {
     private final Project project;
     private final ScanTomlFile scanTomlFile;
     private final AnalyzedSources analyzedSources;
-    private final Gson gson = new Gson();
+    // Prints the found values as written, with null members and without escaping characters such as '='
+    private static final Gson GSON = new GsonBuilder().serializeNulls().disableHtmlEscaping().create();
+    private static final Pattern READER_POSITION = Pattern.compile("at line \\d+ column \\d+");
     private String pluginImportsDocumentName;
     private Set<String> excludedFilePaths;
     private final Map<ScanTomlFile.Analyzer, String> unresolvedAnalyzers = new LinkedHashMap<>();
@@ -144,8 +161,34 @@ public class ProjectAnalyzer {
     List<Diagnostic> getCompilationErrors() {
         DiagnosticResult diagnosticResult = project.currentPackage().getCompilation().diagnosticResult();
         return diagnosticResult.errors().stream()
-                .filter(diagnostic -> !diagnostic.location().lineRange().fileName().equals(pluginImportsDocumentName))
+                .filter(diagnostic -> !inPluginImports(diagnostic))
                 .toList();
+    }
+
+    /**
+     * Returns the errors that come from resolving the dependencies of the package rather than from its code: the
+     * errors of the package resolution, and the imports of modules of other packages that cannot be resolved. An
+     * import of a module of the package itself that does not exist is a mistake in its code.
+     */
+    List<Diagnostic> getDependencyErrors() {
+        Package currentPackage = project.currentPackage();
+        Stream<Diagnostic> resolutionErrors = currentPackage.getResolution().diagnosticResult().errors().stream();
+        String ownModulePrefix = "'" + currentPackage.packageOrg().value() + "/"
+                + currentPackage.packageName().value() + ".";
+        Stream<Diagnostic> unresolvedImports = getCompilationErrors().stream()
+                .filter(diagnostic -> DiagnosticErrorCode.MODULE_NOT_FOUND.diagnosticId()
+                        .equals(diagnostic.diagnosticInfo().code()))
+                .filter(diagnostic -> !diagnostic.message().contains(ownModulePrefix));
+        return Stream.concat(resolutionErrors, unresolvedImports)
+                .filter(diagnostic -> !inPluginImports(diagnostic))
+                .distinct()
+                .toList();
+    }
+
+    private boolean inPluginImports(Diagnostic diagnostic) {
+        Location location = diagnostic.location();
+        return location != null && location.lineRange() != null
+                && pluginImportsDocumentName.equals(location.lineRange().fileName());
     }
 
     List<Issue> analyze(List<Rule> inbuiltRules) {
@@ -404,15 +447,19 @@ public class ProjectAnalyzer {
             return Optional.empty();
         }
 
-        String resourceContent;
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource,
-                StandardCharsets.UTF_8))) {
-            resourceContent = reader.lines().collect(Collectors.joining());
+        try {
+            return Optional.of(readRuleFile(resource));
         } catch (IOException ex) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.READING_RULES_FILE, RULES_FILE, pluginName,
                     ex.getMessage()));
         }
-        return Optional.of(resourceContent);
+    }
+
+    // The lines stay apart, so that a // comment ends at its line
+    static String readRuleFile(InputStream resource) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource, StandardCharsets.UTF_8))) {
+            return reader.lines().collect(Collectors.joining("\n"));
+        }
     }
 
     private InputStream loadResource(CompilerPluginDescriptor pluginDesc) {
@@ -435,50 +482,117 @@ public class ProjectAnalyzer {
         List<Rule> rules = new ArrayList<>();
         JsonArray ruleArray = getRuleJsonArray(pluginName, ruleFileContent);
         for (JsonElement rule : ruleArray) {
-            JsonObject ruleObject = getRuleObject(pluginName, rule);
-            getRuleKind(pluginName, ruleObject.get(RULE_KIND).getAsString());
-            JsonElement severity = ruleObject.get(RULE_SEVERITY);
-            if (severity != null && !severity.isJsonNull()) {
-                getSeverity(pluginName, severity.isJsonPrimitive() ? severity.getAsString() : severity.toString());
-            }
-            requireValidStandards(pluginName, ruleObject);
-            CoreRuleDefinition definition = gson.fromJson(ruleObject, CoreRuleDefinition.class);
+            JsonObject ruleObject = requireValidRule(pluginName, rule);
+            CoreRuleDefinition definition = GSON.fromJson(ruleObject, CoreRuleDefinition.class);
             Rule inMemoryRule = RuleFactory.createRule(definition.toRuleBuilder(), org, name);
             rules.add(inMemoryRule);
         }
         return rules;
     }
 
-    private JsonArray getRuleJsonArray(String pluginName, String ruleFileContent) {
-        Gson gson = new Gson();
-        JsonElement element = gson.fromJson(ruleFileContent, JsonElement.class);
+    static JsonArray getRuleJsonArray(String pluginName, String ruleFileContent) {
+        JsonElement element;
+        try {
+            JsonReader reader = new JsonReader(new StringReader(ruleFileContent));
+            reader.setLenient(true);
+            element = JsonParser.parseReader(reader);
+            if (!element.isJsonNull() && reader.peek() != JsonToken.END_DOCUMENT) {
+                throw invalidRuleFile(pluginName, "unexpected content after the rules" + position(reader));
+            }
+        } catch (JsonParseException | IOException ex) {
+            throw invalidRuleFile(pluginName, parseError(ex));
+        }
         if (!element.isJsonArray()) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT, RULES_FILE,
-                    pluginName, gson.toJson(element)));
+                    pluginName, element.isJsonNull() ? "nothing" : GSON.toJson(element)));
         }
-        return element.getAsJsonArray();
+        JsonArray rules = element.getAsJsonArray();
+        for (int index = 0; index < rules.size(); index++) {
+            if (rules.get(index).isJsonNull()) {
+                // Lenient parsing reads an extra comma, such as a trailing one, as a null entry
+                throw invalidRuleFile(pluginName, "the rule at index " + index
+                        + " is empty or null, as after a trailing comma");
+            }
+        }
+        return rules;
     }
 
-    private JsonObject getRuleObject(String pluginName, JsonElement rule) {
-        JsonObject ruleObject = rule.getAsJsonObject();
-        if (!isValidRule(ruleObject)) {
+    private static ScanToolException invalidRuleFile(String pluginName, String reason) {
+        return new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_RULES_FILE, RULES_FILE,
+                pluginName, reason));
+    }
+
+    // Gson wraps the syntax error, whose message gives the position, in an exception named by the error's class
+    private static String parseError(Exception ex) {
+        Throwable error = ex.getCause() != null ? ex.getCause() : ex;
+        String message = error.getMessage();
+        return message == null ? error.getClass().getSimpleName() : message.lines().findFirst().orElse(message);
+    }
+
+    private static String position(JsonReader reader) {
+        Matcher matcher = READER_POSITION.matcher(reader.toString());
+        return matcher.find() ? " " + matcher.group() : "";
+    }
+
+    /**
+     * Fails on an entry of an analyzer's rules.json that the scan cannot read: one without a whole number id, a kind
+     * or a description, or with an optional field of the wrong type, such as {@code "tags": "x"}.
+     */
+    static JsonObject requireValidRule(String pluginName, JsonElement rule) {
+        if (!rule.isJsonObject() || !isValidRule(rule.getAsJsonObject())) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE,
-                    pluginName, gson.toJson(ruleObject)));
+                    pluginName, GSON.toJson(rule)));
         }
+        JsonObject ruleObject = rule.getAsJsonObject();
+        JsonElement kind = ruleObject.get(RULE_KIND);
+        getRuleKind(pluginName, ruleId(ruleObject), isString(kind) ? kind.getAsString() : kind.toString());
+        JsonElement severity = ruleObject.get(RULE_SEVERITY);
+        if (severity != null && !severity.isJsonNull()) {
+            getSeverity(pluginName, ruleId(ruleObject),
+                    isString(severity) ? severity.getAsString() : severity.toString());
+        }
+        for (String field : List.of(RULE_DESCRIPTION, RULE_NAME, RULE_FULL_DESCRIPTION, RULE_HELP_URI, RULE_HINT)) {
+            requireFieldType(pluginName, ruleObject, field, ProjectAnalyzer::isString, "a string");
+        }
+        requireFieldType(pluginName, ruleObject, RULE_TAGS,
+                tags -> tags.isJsonArray() && isListOf(tags, ProjectAnalyzer::isString), "an array of strings");
+        requireValidStandards(pluginName, ruleObject);
         return ruleObject;
     }
 
-    private boolean isValidRule(JsonObject ruleObject) {
+    private static boolean isValidRule(JsonObject ruleObject) {
         return isWholeNumber(ruleObject.get(RULE_ID), 1, Integer.MAX_VALUE) &&
-                ruleObject.has(RULE_KIND) &&
-                ruleObject.has(RULE_DESCRIPTION);
+                isPresent(ruleObject.get(RULE_KIND)) && isPresent(ruleObject.get(RULE_DESCRIPTION));
+    }
+
+    // An optional field may be left out or null
+    private static void requireFieldType(String pluginName, JsonObject ruleObject, String field,
+                                         Predicate<JsonElement> hasType, String type) {
+        JsonElement value = ruleObject.get(field);
+        if (value != null && !value.isJsonNull() && !hasType.test(value)) {
+            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_FIELD,
+                    pluginName, ruleId(ruleObject), field, type, GSON.toJson(value)));
+        }
+    }
+
+    // Called once the entry has a whole number id
+    private static String ruleId(JsonObject ruleObject) {
+        return String.valueOf(ruleObject.get(RULE_ID).getAsInt());
+    }
+
+    private static boolean isPresent(JsonElement element) {
+        return element != null && !element.isJsonNull();
+    }
+
+    private static boolean isString(JsonElement element) {
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString();
     }
 
     static void requireValidStandards(String pluginName, JsonObject ruleObject) {
         JsonElement standards = ruleObject.get(RULE_STANDARDS);
         if (!isValidStandards(standards)) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_STANDARDS,
-                    pluginName, ruleObject.get(RULE_ID), standards));
+                    pluginName, ruleId(ruleObject), standards));
         }
     }
 
@@ -529,21 +643,21 @@ public class ProjectAnalyzer {
                 && value.stripTrailingZeros().scale() <= 0;
     }
 
-    private RuleKind getRuleKind(String pluginName, String kind) {
+    private static RuleKind getRuleKind(String pluginName, String ruleId, String kind) {
         try {
             return RuleKind.valueOf(kind);
         } catch (IllegalArgumentException ex) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_KIND,
-                    pluginName, Arrays.toString(RuleKind.values()), kind));
+                    pluginName, ruleId, Arrays.toString(RuleKind.values()), kind));
         }
     }
 
-    private Severity getSeverity(String pluginName, String severity) {
+    private static Severity getSeverity(String pluginName, String ruleId, String severity) {
         try {
             return Severity.valueOf(severity);
         } catch (IllegalArgumentException ex) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_SEVERITY,
-                    pluginName, Arrays.toString(Severity.values()), severity));
+                    pluginName, ruleId, Arrays.toString(Severity.values()), severity));
         }
     }
 
