@@ -17,7 +17,8 @@
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
-    "filePath": "src\\test\\resources\\test-resources\\valid-bal-project\\main.bal"
+    "filePath": "src\\test\\resources\\test-resources\\valid-bal-project\\main.bal",
+    "message": "rule 101"
   },
   {
     "location": {
@@ -37,6 +38,7 @@
     },
     "source": "EXTERNAL",
     "fileName": "main.bal",
-    "filePath": "src\\test\\resources\\test-resources\\valid-bal-project\\main.bal"
+    "filePath": "src\\test\\resources\\test-resources\\valid-bal-project\\main.bal",
+    "message": "rule 101"
   }
 ]
