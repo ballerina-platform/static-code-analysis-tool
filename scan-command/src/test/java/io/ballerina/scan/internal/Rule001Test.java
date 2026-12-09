@@ -45,16 +45,16 @@ public class Rule001Test extends StaticCodeAnalyzerTest {
         List<Issue> issues = scannerContext.getReporter().getIssues();
         int index = 0;
 
-        assertIssue(issues.get(index++), documentName, 20, 17, 20, 39, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 20, 17, 20, 39, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 24, 51, 24, 73, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 24, 51, 24, 73, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 28, 38, 28, 60, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 28, 38, 28, 60, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 32, 33, 32, 55, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 32, 33, 32, 55, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 37, 28, 37, 50, "ballerina:1", 1,
+        assertIssue(issueAt(issues, index++), documentName, 37, 28, 37, 50, "ballerina:1", 1,
                 AVOID_CHECKPANIC, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

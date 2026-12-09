@@ -49,42 +49,42 @@ public class Rule009Test extends StaticCodeAnalyzerTest {
         List<Issue> issues = scannerContext.getReporter().getIssues();
         int index = 0;
 
-        assertIssue(issues.get(index++), documentName, 16, 10, 16, 15, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 16, 10, 16, 15, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 17, 10, 17, 15, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 17, 10, 17, 15, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 18, 10, 18, 16, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 18, 10, 18, 16, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 19, 10, 19, 16, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 19, 10, 19, 16, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 20, 10, 20, 19, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 20, 10, 20, 19, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 21, 10, 21, 19, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 21, 10, 21, 19, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 22, 10, 22, 20, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 22, 10, 22, 20, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 23, 10, 23, 20, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 23, 10, 23, 20, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 24, 10, 24, 51, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 24, 10, 24, 51, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 25, 10, 25, 51, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 25, 10, 25, 51, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 26, 10, 26, 25, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 26, 10, 26, 25, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 27, 10, 27, 25, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 27, 10, 27, 25, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 28, 10, 28, 26, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 28, 10, 28, 26, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 29, 10, 29, 26, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 29, 10, 29, 26, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 30, 13, 30, 22, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 30, 13, 30, 22, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 31, 13, 31, 23, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 31, 13, 31, 23, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 32, 18, 32, 23, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 32, 18, 32, 23, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 33, 14, 33, 20, "ballerina:9", 9,
+        assertIssue(issueAt(issues, index++), documentName, 33, 14, 33, 20, "ballerina:9", 9,
                 OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

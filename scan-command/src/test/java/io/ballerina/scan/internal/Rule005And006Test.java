@@ -56,17 +56,17 @@ public class Rule005And006Test extends StaticCodeAnalyzerTest {
 
         List<Issue> issues = scannerContext.getReporter().getIssues();
         int index = 0;
-        assertIssue(issues.get(index++), documentName, 20, 0, 20, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 20, 0, 20, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 37, 0, 37, 6, "ballerina:6", 6,
+        assertIssue(issueAt(issues, index++), documentName, 37, 0, 37, 6, "ballerina:6", 6,
                 PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 57, 0, 57, 6, "ballerina:6", 6,
+        assertIssue(issueAt(issues, index++), documentName, 57, 0, 57, 6, "ballerina:6", 6,
                 PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 74, 0, 74, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 74, 0, 74, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 93, 0, 93, 6, "ballerina:6", 6,
+        assertIssue(issueAt(issues, index++), documentName, 93, 0, 93, 6, "ballerina:6", 6,
                 PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test the public API isolation rules skip test sources")
@@ -87,10 +87,10 @@ public class Rule005And006Test extends StaticCodeAnalyzerTest {
         });
 
         int index = 0;
-        assertIssue(issues.get(index++), "main.bal", 16, 0, 16, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), "main.bal", 16, 0, 16, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), "main.bal", 19, 4, 19, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), "main.bal", 19, 4, 19, 10, "ballerina:4", 4,
                 "Non isolated public method", RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index, issues.toString());
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

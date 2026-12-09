@@ -114,8 +114,8 @@ public class Rule013Test extends StaticCodeAnalyzerTest {
         String documentName = "rule013_placeholder_secret_values.bal";
         List<Issue> issues = analyze(documentName, List.of(HARD_CODED_SECRET.rule()));
         int index = 0;
-        assertIssue(issues.get(index++), documentName, new Location(26, 23, 26, 37), HARD_CODED_SECRET.rule());
-        Assert.assertEquals(issues.size(), index);
+        assertIssue(issueAt(issues, index++), documentName, new Location(26, 23, 26, 37), HARD_CODED_SECRET.rule());
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test
@@ -124,20 +124,26 @@ public class Rule013Test extends StaticCodeAnalyzerTest {
         List<Issue> issues = analyze(documentName,
                 List.of(HARD_CODED_SECRET.rule(), NON_CONFIGURABLE_SECRET.rule()));
         int index = 0;
-        assertIssue(issues.get(index++), documentName, new Location(29, 26, 29, 37), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(29, 39, 29, 50), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(30, 34, 30, 48), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(30, 57, 30, 71), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(31, 21, 31, 37), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(32, 24, 32, 34), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(33, 31, 33, 41), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(34, 24, 34, 34), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(36, 52, 36, 60), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(39, 21, 39, 55), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(41, 33, 41, 38), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(42, 24, 42, 40), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(43, 25, 43, 36), NON_CONFIGURABLE_SECRET.rule());
-        Assert.assertEquals(issues.size(), index);
+        assertIssue(issueAt(issues, index++), documentName, new Location(29, 26, 29, 37), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(29, 39, 29, 50), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(30, 34, 30, 48), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(30, 57, 30, 71), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(31, 21, 31, 37), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(32, 24, 32, 34), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(33, 31, 33, 41), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(34, 24, 34, 34), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(36, 52, 36, 60), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(39, 21, 39, 55), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(41, 33, 41, 38), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(42, 24, 42, 40), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(43, 25, 43, 36), NON_CONFIGURABLE_SECRET.rule());
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test
@@ -215,8 +221,8 @@ public class Rule013Test extends StaticCodeAnalyzerTest {
                 .toList();
         // "Fetch" asks the server for a CSRF token; it is a request value, not a generated secret
         int index = 0;
-        assertIssue(issues.get(index++), documentName, new Location(58, 88, 58, 106), HARD_CODED_SECRET.rule());
-        Assert.assertEquals(issues.size(), index);
+        assertIssue(issueAt(issues, index++), documentName, new Location(58, 88, 58, 106), HARD_CODED_SECRET.rule());
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test
@@ -304,65 +310,74 @@ public class Rule013Test extends StaticCodeAnalyzerTest {
                         || issue.rule().id().equals(NON_CONFIGURABLE_SECRET.rule().id()))
                 .toList();
         int index = 0;
-        assertIssue(issues.get(index++), documentName, new Location(39, 29, 39, 57), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(44, 24, 44, 31), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(55, 24, 55, 29), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(57, 23, 57, 32), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(66, 20, 66, 42), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(67, 25, 67, 52), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(75, 37, 75, 43), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(76, 30, 76, 40), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(96, 20, 96, 38), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(97, 23, 97, 33), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(98, 23, 98, 41), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(107, 39, 107, 48), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(121, 26, 121, 79), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(134, 24, 134, 46), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(135, 20, 135, 57), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(147, 23, 147, 32), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(153, 46, 153, 55), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(159, 29, 159, 36), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(170, 20, 170, 34), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(171, 25, 171, 55), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(174, 19, 174, 37), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(176, 26, 176, 44), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(198, 27, 198, 42), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(200, 19, 200, 49), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(203, 20, 203, 43), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(204, 25, 204, 58), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(211, 20, 211, 39), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(220, 45, 220, 67), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(230, 20, 230, 39), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(231, 31, 231, 44), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(251, 20, 251, 56), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(253, 44, 253, 58), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(255, 26, 255, 52), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(261, 30, 261, 39), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(262, 27, 262, 34), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(278, 51, 278, 60), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(305, 27, 305, 44), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(311, 24, 311, 42), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(312, 24, 312, 42), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(325, 33, 325, 47), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(326, 27, 326, 34), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(338, 50, 338, 59), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(352, 27, 352, 39), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(354, 27, 354, 42), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(357, 27, 357, 32), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(358, 40, 358, 49), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(367, 20, 367, 42), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(370, 23, 370, 63), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(371, 25, 371, 60), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(379, 24, 379, 39), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(385, 24, 385, 31), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(393, 27, 393, 34), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(403, 25, 403, 44), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(404, 26, 404, 36), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(409, 69, 409, 79), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(411, 58, 411, 68), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(421, 30, 421, 49), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(429, 40, 429, 49), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(431, 54, 431, 63), HARD_CODED_SECRET.rule());
-        Assert.assertEquals(issues.size(), index);
+        assertIssue(issueAt(issues, index++), documentName, new Location(39, 29, 39, 57), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(44, 24, 44, 31), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(55, 24, 55, 29), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(57, 23, 57, 32), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(66, 20, 66, 42), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(67, 25, 67, 52), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(75, 37, 75, 43), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(76, 30, 76, 40), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(96, 20, 96, 38), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(97, 23, 97, 33), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(98, 23, 98, 41), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(107, 39, 107, 48), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(121, 26, 121, 79), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(134, 24, 134, 46), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(135, 20, 135, 57), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(147, 23, 147, 32), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(153, 46, 153, 55), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(159, 29, 159, 36), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(170, 20, 170, 34), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(171, 25, 171, 55), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(174, 19, 174, 37), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(176, 26, 176, 44), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(198, 27, 198, 42), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(200, 19, 200, 49), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(203, 20, 203, 43), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(204, 25, 204, 58), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(211, 20, 211, 39), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(220, 45, 220, 67), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(230, 20, 230, 39), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(231, 31, 231, 44), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(251, 20, 251, 56), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(253, 44, 253, 58), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(255, 26, 255, 52), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(261, 30, 261, 39), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(262, 27, 262, 34), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(278, 51, 278, 60), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(305, 27, 305, 44), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(311, 24, 311, 42), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(312, 24, 312, 42), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(325, 33, 325, 47), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(326, 27, 326, 34), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(338, 50, 338, 59), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(352, 27, 352, 39), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(354, 27, 354, 42), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(357, 27, 357, 32), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(358, 40, 358, 49), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(367, 20, 367, 42), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(370, 23, 370, 63), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(371, 25, 371, 60), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(379, 24, 379, 39), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(385, 24, 385, 31), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(393, 27, 393, 34), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(403, 25, 403, 44), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(404, 26, 404, 36), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(409, 69, 409, 79), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(411, 58, 411, 68), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(421, 30, 421, 49), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(429, 40, 429, 49), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(431, 54, 431, 63), HARD_CODED_SECRET.rule());
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

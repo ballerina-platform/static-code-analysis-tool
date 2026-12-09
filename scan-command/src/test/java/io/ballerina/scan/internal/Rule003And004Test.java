@@ -53,30 +53,30 @@ public class Rule003And004Test extends StaticCodeAnalyzerTest {
 
         List<Issue> issues = scannerContext.getReporter().getIssues();
         int index = 0;
-        assertIssue(issues.get(index++), documentName, 16, 0, 16, 6, "ballerina:3", 3,
+        assertIssue(issueAt(issues, index++), documentName, 16, 0, 16, 6, "ballerina:3", 3,
                 PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 63, 4, 63, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 63, 4, 63, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 67, 4, 67, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 67, 4, 67, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 75, 4, 75, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 75, 4, 75, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 89, 4, 89, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 89, 4, 89, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 97, 4, 97, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 97, 4, 97, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 102, 0, 102, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 102, 0, 102, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 111, 4, 111, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 111, 4, 111, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 133, 4, 133, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 133, 4, 133, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 146, 0, 146, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 146, 0, 146, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 155, 4, 155, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 155, 4, 155, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 180, 0, 180, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 180, 0, 180, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

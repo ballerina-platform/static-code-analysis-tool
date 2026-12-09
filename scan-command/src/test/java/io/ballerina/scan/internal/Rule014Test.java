@@ -148,9 +148,9 @@ public class Rule014Test extends StaticCodeAnalyzerTest {
         String documentName = "rule014_non_config_value_in_short_hand_field.bal";
         List<Issue> issues = analyze(documentName, List.of(NON_CONFIGURABLE_SECRET.rule()));
         int index = 0;
-        assertIssue(issues.get(index++), documentName, new Location(16, 18, 16, 28),
+        assertIssue(issueAt(issues, index++), documentName, new Location(16, 18, 16, 28),
                 HARD_CODED_SECRET.rule());
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test
@@ -200,12 +200,16 @@ public class Rule014Test extends StaticCodeAnalyzerTest {
                         || issue.rule().equals(NON_CONFIGURABLE_SECRET.rule()))
                 .toList();
         int index = 0;
-        assertIssue(issues.get(index++), documentName, new Location(48, 24, 48, 39), HARD_CODED_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(50, 23, 50, 36), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(52, 23, 52, 35), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(54, 23, 54, 35), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(56, 23, 56, 42), NON_CONFIGURABLE_SECRET.rule());
-        assertIssue(issues.get(index++), documentName, new Location(60, 39, 60, 56), HARD_CODED_SECRET.rule());
-        Assert.assertEquals(issues.size(), index);
+        assertIssue(issueAt(issues, index++), documentName, new Location(48, 24, 48, 39), HARD_CODED_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(50, 23, 50, 36), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(52, 23, 52, 35), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(54, 23, 54, 35), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName,
+                new Location(56, 23, 56, 42), NON_CONFIGURABLE_SECRET.rule());
+        assertIssue(issueAt(issues, index++), documentName, new Location(60, 39, 60, 56), HARD_CODED_SECRET.rule());
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

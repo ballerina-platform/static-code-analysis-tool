@@ -48,58 +48,58 @@ public class Rule007Test extends StaticCodeAnalyzerTest {
         List<Issue> issues = scannerContext.getReporter().getIssues();
         int index = 0;
 
-        assertIssue(issues.get(index++), documentName, 16, 10, 16, 16, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 16, 10, 16, 16, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 17, 10, 17, 16, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 17, 10, 17, 16, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 18, 10, 18, 16, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 18, 10, 18, 16, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 19, 10, 19, 17, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 19, 10, 19, 17, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 20, 10, 20, 20, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 20, 10, 20, 20, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 21, 10, 21, 20, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 21, 10, 21, 20, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 22, 10, 22, 20, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 22, 10, 22, 20, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 23, 10, 23, 21, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 23, 10, 23, 21, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 24, 10, 24, 52, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 24, 10, 24, 52, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 25, 10, 25, 52, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 25, 10, 25, 52, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 26, 10, 26, 52, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 26, 10, 26, 52, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 27, 10, 27, 53, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 27, 10, 27, 53, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 28, 10, 28, 26, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 28, 10, 28, 26, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 29, 10, 29, 26, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 29, 10, 29, 26, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 30, 10, 30, 26, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 30, 10, 30, 26, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 31, 10, 31, 27, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 31, 10, 31, 27, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 32, 13, 32, 31, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 32, 13, 32, 31, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 33, 13, 33, 31, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 33, 13, 33, 31, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 35, 13, 35, 22, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 35, 13, 35, 22, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 36, 14, 36, 20, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 36, 14, 36, 20, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 71, 13, 71, 31, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 71, 13, 71, 31, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 72, 13, 72, 31, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 72, 13, 72, 31, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 73, 13, 73, 29, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 73, 13, 73, 29, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 85, 13, 85, 32, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 85, 13, 85, 32, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 86, 13, 86, 32, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 86, 13, 86, 32, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 91, 13, 91, 33, "ballerina:7", 7,
+        assertIssue(issueAt(issues, index++), documentName, 91, 13, 91, 33, "ballerina:7", 7,
                 OPERATION_ALWAYS_EVALUATES_TO_TRUE, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

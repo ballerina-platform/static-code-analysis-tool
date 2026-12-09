@@ -43,23 +43,23 @@ public class Rule011Test extends StaticCodeAnalyzerTest {
         staticCodeAnalyzer.analyze();
         List<Issue> issues = scannerContext.getReporter().getIssues();
         int index = 0;
-        assertIssue(issues.get(index++), documentName, 17, 4, 17, 26, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 17, 4, 17, 26, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 23, 4, 23, 26, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 23, 4, 23, 26, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 31, 4, 31, 30, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 31, 4, 31, 30, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 33, 4, 33, 30, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 33, 4, 33, 30, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 75, 4, 75, 26, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 75, 4, 75, 26, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 96, 4, 96, 26, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 96, 4, 96, 26, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 98, 4, 98, 32, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 98, 4, 98, 32, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 101, 4, 101, 22, "ballerina:11", 11,
+        assertIssue(issueAt(issues, index++), documentName, 101, 4, 101, 22, "ballerina:11", 11,
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test unused private fields of object constructors, in modules with and without anonymous "
@@ -75,13 +75,13 @@ public class Rule011Test extends StaticCodeAnalyzerTest {
             staticCodeAnalyzer.analyze();
             List<Issue> issues = scannerContext.getReporter().getIssues();
             int index = 0;
-            assertIssue(issues.get(index++), documentName, 18, 8, 18, 31, "ballerina:11", 11,
+            assertIssue(issueAt(issues, index++), documentName, 18, 8, 18, 31, "ballerina:11", 11,
                     UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-            assertIssue(issues.get(index++), documentName, 27, 4, 27, 27, "ballerina:11", 11,
+            assertIssue(issueAt(issues, index++), documentName, 27, 4, 27, 27, "ballerina:11", 11,
                     UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-            assertIssue(issues.get(index++), documentName, 34, 4, 34, 27, "ballerina:11", 11,
+            assertIssue(issueAt(issues, index++), documentName, 34, 4, 34, 27, "ballerina:11", 11,
                     UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
-            Assert.assertEquals(issues.size(), index, documentName);
+            Assert.assertEquals(issues.size(), index, documentName + ": " + describe(issues));
         }
     }
 }

@@ -54,73 +54,73 @@ public class Rule010Test extends StaticCodeAnalyzerTest {
 
         int index = 0;
 
-        assertIssue(issues.get(index++), documentName, 5, 4, 5, 10, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 5, 4, 5, 10, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 6, 4, 6, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 6, 4, 6, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 7, 4, 7, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 7, 4, 7, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 8, 4, 8, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 8, 4, 8, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 9, 4, 9, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 9, 4, 9, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 10, 4, 10, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 10, 4, 10, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 11, 4, 11, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 11, 4, 11, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 12, 4, 12, 11, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 12, 4, 12, 11, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 13, 4, 13, 12, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 13, 4, 13, 12, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 14, 4, 14, 12, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 14, 4, 14, 12, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 15, 4, 15, 13, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 15, 4, 15, 13, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 28, 4, 28, 14, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 28, 4, 28, 14, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 29, 4, 29, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 29, 4, 29, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 30, 4, 30, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 30, 4, 30, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 31, 4, 31, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 31, 4, 31, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 32, 4, 32, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 32, 4, 32, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 33, 4, 33, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 33, 4, 33, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 34, 4, 34, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 34, 4, 34, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 35, 4, 35, 15, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 35, 4, 35, 15, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 36, 4, 36, 16, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 36, 4, 36, 16, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 37, 4, 37, 16, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 37, 4, 37, 16, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 38, 4, 38, 17, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 38, 4, 38, 17, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 62, 4, 62, 20, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 62, 4, 62, 20, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 63, 4, 63, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 63, 4, 63, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 64, 4, 64, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 64, 4, 64, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 65, 4, 65, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 65, 4, 65, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 66, 4, 66, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 66, 4, 66, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 67, 4, 67, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 67, 4, 67, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 68, 4, 68, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 68, 4, 68, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 69, 4, 69, 21, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 69, 4, 69, 21, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 70, 4, 70, 22, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 70, 4, 70, 22, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 71, 4, 71, 22, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 71, 4, 71, 22, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(index++), documentName, 72, 4, 72, 23, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 72, 4, 72, 23, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
 
     }
 
@@ -142,9 +142,9 @@ public class Rule010Test extends StaticCodeAnalyzerTest {
         List<Issue> issues = scannerContext.getReporter().getIssues();
 
         int index = 0;
-        assertIssue(issues.get(index++), documentName, 2, 4, 2, 24, "ballerina:10", 10,
+        assertIssue(issueAt(issues, index++), documentName, 2, 4, 2, 24, "ballerina:10", 10,
                 SELF_ASSIGNMENT, RuleKind.CODE_SMELL);
-        Assert.assertEquals(issues.size(), index);
+        Assert.assertEquals(issues.size(), index, describe(issues));
 
         String expectedSnippet = "'default = 'default;";
 
