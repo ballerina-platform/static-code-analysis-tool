@@ -187,6 +187,8 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
         assertRuleDetails(issuesOf(SECRET_DOCUMENT, 14, 13), "a fixed secret in a map entry with an empty key");
         assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 29), "a secret set to a field too long to quote");
         assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 35), "a secret after a spread of unknown length");
+        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 39), "a hard-coded secret declared under a long name");
+        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 14, 40), "a fixed secret declared under a long name");
     }
 
     @Test(description = "test code is quoted from its own text range, also after an invalid token")

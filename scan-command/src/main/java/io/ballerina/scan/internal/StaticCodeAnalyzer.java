@@ -138,7 +138,7 @@ import static io.ballerina.scan.utils.ScanCodeAnalyzerUtils.isSameSimpleExpressi
  * */
 class StaticCodeAnalyzer extends NodeVisitor {
     // Longer code is left out of a message, which then uses the description of its rule
-    private static final int MAX_QUOTED_CODE_LENGTH = 60;
+    static final int MAX_QUOTED_CODE_LENGTH = 60;
     private static final Pattern TRAILING_SEMICOLON = Pattern.compile("\\s*;$");
 
     private final Document document;

@@ -34,3 +34,8 @@ function spreads(string[] prefix, [string, string] pair) {
     string[] passwords = [...pair, "hunter2-Secret-9"];
     string[] oldPasswords = [...prefix, "zx81-Kq-secret"];
 }
+
+function longNames() {
+    string passwordForTheConnectionToTheProductionDatabaseUsedByTheApplication = "Wq7-Zp3-secret";
+    string passwordForTheConnectionToTheReplicaDatabaseUsedByTheApplication = defaultValue;
+}

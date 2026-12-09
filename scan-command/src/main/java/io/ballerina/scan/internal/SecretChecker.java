@@ -618,10 +618,10 @@ public class SecretChecker extends NodeVisitor {
                 IssueDetails.builder().message("The URL holds a hard-coded password.").build());
     }
 
-    // A secret without a name that can be quoted uses the description and hint of its rule
+    // A secret without a name that can be quoted uses the description and hint of its rule, as do both rules
     private void reportHardCodedSecret(Node node, String secretName) {
         String name = displayName(secretName);
-        IssueDetails details = name.isBlank() || name.contains("`")
+        IssueDetails details = !isQuotable(name)
                 ? IssueDetails.builder().build()
                 : IssueDetails.builder()
                         .message("`" + name + "` is set to a hard-coded secret.")
@@ -633,7 +633,7 @@ public class SecretChecker extends NodeVisitor {
 
     private void reportNonConfigurableSecret(Node node, String secretName) {
         String name = displayName(secretName);
-        IssueDetails details = name.isBlank() || name.contains("`")
+        IssueDetails details = !isQuotable(name)
                 ? IssueDetails.builder().build()
                 : IssueDetails.builder()
                         .message("`" + name + "` is set to a secret that is not configurable.")
@@ -641,6 +641,12 @@ public class SecretChecker extends NodeVisitor {
                                 + "` from a configurable variable without a default value, or from a secret store.")
                         .build();
         reportIssueOnce(node, NON_CONFIGURABLE_SECRET.rule(), details);
+    }
+
+    // A name is quoted as code only when it fits the limits that other quoted code follows
+    private static boolean isQuotable(String name) {
+        return !name.isBlank() && name.length() <= StaticCodeAnalyzer.MAX_QUOTED_CODE_LENGTH && !name.contains("`")
+                && !name.contains("\n") && !name.contains("\r");
     }
 
     // A map key written as a string literal is named without its quotes
