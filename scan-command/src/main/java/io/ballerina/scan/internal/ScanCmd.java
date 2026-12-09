@@ -19,12 +19,15 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.cli.BLauncherCmd;
+import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.cli.task.RunBuildToolsTask;
 import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.Package;
+import io.ballerina.projects.PackageManifest;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
 import io.ballerina.projects.ProjectLoadResult;
+import io.ballerina.projects.buildtools.ToolContext;
 import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.directory.WorkspaceProject;
@@ -48,6 +51,7 @@ import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanToolException;
 import io.ballerina.scan.utils.ScanUtils;
 import io.ballerina.tools.diagnostics.Diagnostic;
+import io.ballerina.tools.diagnostics.DiagnosticSeverity;
 import io.ballerina.tools.diagnostics.Location;
 import io.ballerina.tools.text.LineRange;
 import picocli.CommandLine;
@@ -1805,6 +1809,7 @@ public class ScanCmd implements BLauncherCmd {
             for (BuildProject buildProject : withTools) {
                 try {
                     executeBuildTools(buildProject, toolStream, workspace);
+                    failOnSkippedBuildTools(buildProject);
                 } catch (RuntimeException | ServiceConfigurationError | LinkageError ex) {
                     // A tool jar built for another distribution fails to load with an error
                     Package currentPackage = buildProject.currentPackage();
@@ -1816,6 +1821,20 @@ public class ScanCmd implements BLauncherCmd {
         } finally {
             Thread.currentThread().setContextClassLoader(contextClassLoader);
             toolStream.flush();
+        }
+    }
+
+    /**
+     * Fails when a build tool of the package was skipped for an error, such as invalid options or a command that the
+     * tool does not have. The task reports those errors on the tool's context and goes on, so the scan would read the
+     * modules that an earlier build generated instead.
+     */
+    private static void failOnSkippedBuildTools(BuildProject buildProject) {
+        Map<PackageManifest.Tool.Field, ToolContext> toolContexts = buildProject.getToolContextMap();
+        if (toolContexts != null && toolContexts.values().stream()
+                .flatMap(toolContext -> toolContext.diagnostics().stream())
+                .anyMatch(diagnostic -> diagnostic.diagnosticInfo().severity() == DiagnosticSeverity.ERROR)) {
+            throw LauncherUtils.createLauncherException("build tool execution contains errors");
         }
     }
 
