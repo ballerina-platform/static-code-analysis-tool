@@ -28,7 +28,7 @@ import java.nio.file.Path;
 /**
  * Tests the order of the file paths the reports list issues and files in.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public class PathOrderTest {
     private final Path root = Path.of("").toAbsolutePath();

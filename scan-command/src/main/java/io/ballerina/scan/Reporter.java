@@ -53,7 +53,7 @@ public interface Reporter {
      * @param location         location of reported issue
      * @param ruleId           numeric identifier of the violated static code analysis rule
      * @param details          the message, hint or template values of this issue
-     * @since 0.11.3
+     * @since 1.0.0
      */
     default void reportIssue(Document reportedDocument, Location location, int ruleId, IssueDetails details) {
         reportIssue(reportedDocument, location, ruleId);
@@ -67,7 +67,7 @@ public interface Reporter {
      * @param location         location of reported issue
      * @param rule             static code analysis rule
      * @param details          the message, hint or template values of this issue
-     * @since 0.11.3
+     * @since 1.0.0
      */
     default void reportIssue(Document reportedDocument, Location location, Rule rule, IssueDetails details) {
         reportIssue(reportedDocument, location, rule);

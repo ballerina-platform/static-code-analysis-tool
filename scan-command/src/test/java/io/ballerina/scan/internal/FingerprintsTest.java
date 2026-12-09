@@ -60,7 +60,7 @@ import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
 /**
  * Tests for the {@code ballerinaScanHash/v1} fingerprint of an issue.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public class FingerprintsTest {
     private static final Rule SECRET_RULE = RuleFactory.createRule(13, "rule 13", RuleKind.VULNERABILITY);

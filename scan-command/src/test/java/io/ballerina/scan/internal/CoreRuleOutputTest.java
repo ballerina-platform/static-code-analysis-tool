@@ -52,7 +52,7 @@ import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
  * Ballerina JSON and SARIF output depending on whether the underlying rule's bundled metadata
  * specifies them.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public final class CoreRuleOutputTest extends BaseTest {
     private final Path balProject = testResources.resolve("test-resources")

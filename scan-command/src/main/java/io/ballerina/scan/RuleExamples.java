@@ -25,7 +25,7 @@ import java.util.Objects;
  * {@code RuleExamples} holds the code examples of a rule: noncompliant code that the rule reports, and compliant code
  * that fixes it. The two lists need not have the same length.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public final class RuleExamples {
     private final List<CodeExample> noncompliant;

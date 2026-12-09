@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * {@code Standards} represents the structured CWE/OWASP coverage of a static code analysis rule.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public final class Standards {
     private final List<Integer> cwe;

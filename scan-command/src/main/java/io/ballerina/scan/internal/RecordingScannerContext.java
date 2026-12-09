@@ -32,7 +32,7 @@ import java.util.List;
  * The {@link ScannerContext} given to an analyzer: it records every issue the analyzer reports for the scan, and
  * passes each report on to the {@link Reporter} of the context it wraps, which can be any implementation.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 class RecordingScannerContext implements ScannerContext {
     private final ScannerContext context;

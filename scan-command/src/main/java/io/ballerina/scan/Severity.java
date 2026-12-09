@@ -21,7 +21,7 @@ package io.ballerina.scan;
 /**
  * {@code Severity} represents the severity of a static code analysis rule.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public enum Severity {
     /**

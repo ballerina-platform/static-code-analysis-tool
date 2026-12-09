@@ -62,7 +62,7 @@ import java.util.StringJoiner;
  * re-indented or a comment is added to it. Issues with the same hash are numbered in the order of their position in
  * the file, and the number is written after the hash, so that every fingerprint of a scan is unique.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 final class Fingerprints {
     private static final String VERSION = "1";

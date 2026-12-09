@@ -53,7 +53,7 @@ import java.util.Random;
  * Tests that the reports list issues in the same order whatever order they were found in, as the modules of a
  * package are not always scanned in the same order.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public class IssueOrderTest extends BaseTest {
     private static final int SHUFFLES = 20;

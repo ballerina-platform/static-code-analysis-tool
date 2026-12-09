@@ -52,10 +52,10 @@ public interface StaticCodeAnalysisPlatformPlugin {
      * The method that gets invoked once, when the scan is complete, with the issues of the package. By default, it
      * passes the issues to {@link #onScan(List)}.
      *
-     * <p>Scan tools before 0.11.3 do not invoke this method, and invoke {@link #onScan(List)} instead.
+     * <p>Scan tools before 1.0.0 do not invoke this method, and invoke {@link #onScan(List)} instead.
      *
      * @param completedScan the results of the whole scan
-     * @since 0.11.3
+     * @since 1.0.0
      */
     default void onScanComplete(CompletedScan completedScan) {
         onScan(completedScan.issues());

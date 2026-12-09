@@ -24,7 +24,7 @@ import java.util.List;
  * {@code OwaspCoverage} represents the OWASP Top 10 categories a rule maps to for a single
  * edition/year.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public final class OwaspCoverage {
     private final int year;

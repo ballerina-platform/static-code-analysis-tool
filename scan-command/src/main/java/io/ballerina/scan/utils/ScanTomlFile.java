@@ -166,7 +166,7 @@ public class ScanTomlFile {
      * than from a file on disk; {@link #getPath()} then gives the cached copy.
      *
      * @return true for a remote file
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public boolean isRemote() {
         return remoteLocation != null;
@@ -251,7 +251,7 @@ public class ScanTomlFile {
      *
      * @param ruleId the rule ID
      * @return the location of the rule ID, or empty if the file does not write it
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public Optional<LineRange> getRuleLocation(String ruleId) {
         return Optional.ofNullable(ruleLocations.get(ruleId));
@@ -328,7 +328,7 @@ public class ScanTomlFile {
      *
      * @param analyzer the analyzer
      * @return the location of its [[analyzer]] table, or empty when the file does not declare it
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public Optional<LineRange> getAnalyzerLocation(Analyzer analyzer) {
         return Optional.ofNullable(analyzerLocations.get(analyzer));

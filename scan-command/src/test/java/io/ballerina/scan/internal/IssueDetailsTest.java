@@ -60,7 +60,7 @@ import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
  * Tests the static and dynamic fix hints of issues: {@link Rule#hint()}, {@link IssueDetails}, and how the message
  * and hint of an issue reach the reports.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public class IssueDetailsTest extends BaseTest {
     private static final String PLUGIN = "exampleOrg/exampleName";

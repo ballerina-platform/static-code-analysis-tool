@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * Rule selection tests.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public class RuleSelectionTest {
 
