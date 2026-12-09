@@ -25,7 +25,7 @@ import org.testng.annotations.Test;
 /**
  * Tests the order of the rule IDs that the reports use to break ties between issues at the same place.
  *
- * @since 0.14.1
+ * @since 1.0.0
  */
 public class RuleIdOrderTest {
 

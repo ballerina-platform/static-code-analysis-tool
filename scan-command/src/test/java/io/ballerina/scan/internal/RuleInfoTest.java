@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
 /**
  * Validates the platform-neutral rule-info.json that Ballerina Central serves and the tool_scan bala packs.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class RuleInfoTest {
 

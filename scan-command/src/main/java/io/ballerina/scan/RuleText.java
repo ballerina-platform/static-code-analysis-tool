@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  * A value fills a template only when it can be quoted: when it is not blank, has at most 60 characters, is on one line
  * and holds no backtick. Unlike {@link java.text.MessageFormat}, a single quote is an ordinary character.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public final class RuleText {
     /**

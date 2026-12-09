@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * Markdown form keeps the code spans and escapes the other characters that Markdown or HTML would interpret, as the
  * rules of analyzers are written as plain text.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 final class RuleHelp {
     static final String WHY_HEADING = "Why is this an issue?";

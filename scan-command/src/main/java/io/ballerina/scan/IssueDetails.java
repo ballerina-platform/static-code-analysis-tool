@@ -41,7 +41,7 @@ import java.util.Objects;
  *         .build());
  * }</pre>
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public final class IssueDetails {
     private final String message;
@@ -85,7 +85,7 @@ public final class IssueDetails {
      * Returns the values that fill in the templates of the rule, by parameter name, in the order they were given.
      *
      * @return an unmodifiable map of the values, which is empty when the issue gives none
-     * @since 0.15.0
+     * @since 1.0.0
      */
     public Map<String, String> arguments() {
         return Collections.unmodifiableMap(arguments);
@@ -148,7 +148,7 @@ public final class IssueDetails {
          * @param value the value, or {@code null} for none, so that the template uses its default
          * @return this builder
          * @throws NullPointerException if the name is {@code null}
-         * @since 0.15.0
+         * @since 1.0.0
          */
         public Builder argument(String name, String value) {
             Objects.requireNonNull(name, "name");

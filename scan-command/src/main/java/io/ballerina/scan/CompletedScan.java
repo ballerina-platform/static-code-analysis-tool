@@ -26,7 +26,7 @@ import java.util.Optional;
  * The results of a whole {@code bal scan} run, passed to
  * {@link StaticCodeAnalysisPlatformPlugin#onScanComplete(CompletedScan)} once every package is scanned.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public interface CompletedScan {
 

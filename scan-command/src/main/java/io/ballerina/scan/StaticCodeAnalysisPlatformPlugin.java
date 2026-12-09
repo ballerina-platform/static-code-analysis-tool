@@ -53,10 +53,10 @@ public interface StaticCodeAnalysisPlatformPlugin {
      * workspace Scan.toml only, and invokes it once with the issues of every package; a package scan invokes it with
      * the issues of the package. By default, it passes the issues to {@link #onScan(List)}.
      *
-     * <p>Scan tools before 0.15.0 do not invoke this method, and invoke {@link #onScan(List)} for each package.
+     * <p>Scan tools before 1.0.0 do not invoke this method, and invoke {@link #onScan(List)} for each package.
      *
      * @param completedScan the results of the whole scan
-     * @since 0.15.0
+     * @since 1.0.0
      */
     default void onScanComplete(CompletedScan completedScan) {
         onScan(completedScan.issues());

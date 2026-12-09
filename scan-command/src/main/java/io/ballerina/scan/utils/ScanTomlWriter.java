@@ -96,7 +96,7 @@ public final class ScanTomlWriter {
      * @param entry        a rule ID, or a provider followed by {@code :*}
      * @return true if the exclude array holds the entry
      * @throws IOException if an I/O error occurs
-     * @since 0.15.0
+     * @since 1.1.0
      */
     public static boolean excludes(Path scanTomlPath, String entry) throws IOException {
         if (!Files.exists(scanTomlPath)) {

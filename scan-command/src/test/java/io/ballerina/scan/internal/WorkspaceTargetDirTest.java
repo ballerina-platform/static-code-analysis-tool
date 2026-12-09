@@ -47,7 +47,7 @@ import java.util.stream.Stream;
  * {@code bal build} uses, with the results of each package under its path from the workspace root and the combined
  * results at the top.
  *
- * @since 0.14.1
+ * @since 1.1.0
  */
 public class WorkspaceTargetDirTest extends BaseTest {
     private static final String SOURCE = """

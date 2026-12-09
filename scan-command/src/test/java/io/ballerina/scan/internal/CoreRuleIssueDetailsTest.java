@@ -36,7 +36,7 @@ import java.util.Optional;
 /**
  * Tests the message and hint that the core rules give each issue, built from the code the issue is reported on.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     private static final List<Rule> CORE_RULES = Arrays.stream(CoreRule.values()).map(CoreRule::rule).toList();
