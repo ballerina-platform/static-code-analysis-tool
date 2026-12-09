@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
 /**
  * Validates the platform-neutral rule-info.json that Ballerina Central serves and the tool_scan bala packs.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 public class RuleInfoTest {
 
@@ -159,20 +159,27 @@ public class RuleInfoTest {
         return entry;
     }
 
-    @Test(description = "A core rule that this scan tool does not define is added in a later version, or removed")
+    @Test(description = "A core rule that this scan tool does not define is added in a later version or "
+            + "distribution line, or removed")
     void testOtherCoreRules() throws IOException {
         Set<String> coreRuleKeys = Set.copyOf(CoreRule.rules().stream().map(Rule::id).toList());
-        int[] scanToolVersion = version(scanToolVersion());
+        int[] scanToolVersion = version(gradleProperty("version"));
+        int[] distributionLine = Arrays.copyOf(version(gradleProperty("ballerinaLangVersion")), 2);
         for (Map.Entry<String, JsonObject> entry : rules.entrySet()) {
             if (entry.getKey().contains("/") || coreRuleKeys.contains(entry.getKey())) {
                 continue;
             }
             JsonObject lifecycle = entry.getValue().getAsJsonObject("lifecycle");
-            String added = string(lifecycle.getAsJsonObject("added"), "scanTool");
+            JsonObject added = lifecycle.getAsJsonObject("added");
+            String addedScanTool = string(added, "scanTool");
+            String addedDistribution = string(added, "distribution");
             Assert.assertTrue(lifecycle.has("removed")
-                            || (!added.isEmpty() && Arrays.compare(version(added), scanToolVersion) > 0),
+                            || (!addedScanTool.isEmpty()
+                                    && Arrays.compare(version(addedScanTool), scanToolVersion) > 0)
+                            || (!addedDistribution.isEmpty() && Arrays.compare(
+                                    Arrays.copyOf(version(addedDistribution), 2), distributionLine) > 0),
                     entry.getKey() + " is not a core rule of this scan tool, so it must be added in a later "
-                            + "version or marked as removed");
+                            + "version or distribution line, or marked as removed");
         }
     }
 
@@ -209,12 +216,12 @@ public class RuleInfoTest {
         return value == null || value.isJsonNull() ? "" : value.getAsString();
     }
 
-    private static String scanToolVersion() throws IOException {
+    private static String gradleProperty(String name) throws IOException {
         Properties properties = new Properties();
         try (Reader reader = Files.newBufferedReader(GRADLE_PROPERTIES, StandardCharsets.UTF_8)) {
             properties.load(reader);
         }
-        return properties.getProperty("version").replace("-SNAPSHOT", "");
+        return properties.getProperty(name).replace("-SNAPSHOT", "");
     }
 
     private static int[] version(String version) {

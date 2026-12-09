@@ -36,7 +36,7 @@ import java.util.List;
  * {@link RulesFile} first. The {@code lifecycle} and {@code extensions} of an entry are for rule-info.json and the
  * platforms, so the scan tool does not read them.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 final class CoreRuleDefinition {
 

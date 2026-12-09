@@ -22,7 +22,7 @@ package io.ballerina.scan;
  * {@code RemediationEffort} is the class of effort a typical fix of an issue of a rule takes, for someone who knows the
  * code. Platforms convert it to their own measure, such as the minutes of a SonarQube remediation.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public enum RemediationEffort {
     /**

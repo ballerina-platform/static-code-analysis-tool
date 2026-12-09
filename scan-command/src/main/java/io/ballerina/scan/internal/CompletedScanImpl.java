@@ -33,7 +33,7 @@ import java.util.Optional;
  * @param issues       the active issues of every scanned package
  * @param scanRoot     the absolute root of the package
  * @param savedReports the saved results files, by format
- * @since 0.11.3
+ * @since 1.0.0
  */
 record CompletedScanImpl(List<Issue> issues, Path scanRoot, Map<ReportFormat, Path> savedReports)
         implements CompletedScan {

@@ -37,7 +37,7 @@ import java.util.Map;
  * {@code ['rule']}. TOML treats a quoted key and the same bare key as one key, so without this a quoted key would not
  * match the name it is looked up by.
  *
- * @since 0.11.3
+ * @since 1.0.0
  */
 final class TomlKeys {
 

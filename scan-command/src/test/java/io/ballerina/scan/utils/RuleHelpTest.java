@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * Tests the Markdown form of the help of a rule.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class RuleHelpTest {
 

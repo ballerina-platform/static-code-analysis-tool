@@ -88,7 +88,7 @@ import static io.ballerina.scan.internal.ScanToolConstants.RULES_FILE_SCHEMA_VER
  * object form, a rule whose {@code lifecycle} has {@code removed} is kept in the file but not loaded. A bare array is
  * read as before: a field that schema version 2 adds is used when it has its type and ignored otherwise.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 final class RulesFile {
 

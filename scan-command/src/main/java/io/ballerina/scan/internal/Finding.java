@@ -23,7 +23,7 @@ package io.ballerina.scan.internal;
  *
  * @param hash       the hash of the rule ID, package, file path and flagged line
  * @param occurrence the position of the issue among the issues of the file with the same hash, from 1
- * @since 0.11.3
+ * @since 1.0.0
  */
 record Finding(String hash, int occurrence) {
 

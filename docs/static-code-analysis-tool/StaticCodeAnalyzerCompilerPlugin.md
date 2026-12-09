@@ -316,7 +316,7 @@ Create a `rules.json` file in the resources directory with static analysis rules
         "compliant": [{ "description": "Read the token from a configurable variable.", "code": "configurable string token = ?;\n" }]
       },
       "lifecycle": {
-        "added": { "distribution": "2201.13.0", "scanTool": "0.15.0", "library": "1.2.0" }
+        "added": { "distribution": "2201.12.0", "scanTool": "1.0.0", "library": "1.2.0" }
       },
       "extensions": {
         "sonar": { "cleanCodeAttribute": "TRUSTWORTHY" }

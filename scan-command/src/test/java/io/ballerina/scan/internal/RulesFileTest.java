@@ -42,7 +42,7 @@ import java.util.Map;
  * Tests the rules.json format of schema version 2: the object form of the file, the fields it adds, and how the
  * message template of a rule gives the message of an issue.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public class RulesFileTest {
     private static final String PLUGIN = "exampleOrg/exampleName";

@@ -24,7 +24,7 @@ import java.util.Objects;
  * {@code CodeExample} is a block of Ballerina code that shows an issue of a rule, or a solution to it, with an optional
  * plain-text description shown before the code.
  *
- * @since 0.15.0
+ * @since 1.0.0
  */
 public final class CodeExample {
     private final String description;

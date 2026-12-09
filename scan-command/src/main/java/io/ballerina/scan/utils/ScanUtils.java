@@ -590,7 +590,7 @@ public final class ScanUtils {
      * @param root         the directory the paths of the files are given relative to
      * @param suppressions the suppressed issues, keyed by the issue they suppress
      * @return SARIF string representation of generated issues, in the order of {@link #inReportOrder}
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public static String convertIssuesToSarifString(List<Issue> issues, Path root,
                                                     Map<Issue, SuppressedIssue> suppressions) {
@@ -757,7 +757,7 @@ public final class ScanUtils {
      *
      * @param issues the issues, as reported by the scan tool
      * @return a sorted copy of the issues
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public static List<Issue> inReportOrder(List<Issue> issues) {
         // Each file's path is split once, instead of on every comparison
@@ -958,7 +958,7 @@ public final class ScanUtils {
      *
      * @param rule the rule to resolve a severity for
      * @return the severity of the rule
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public static Severity effectiveSeverity(Rule rule) {
         if (rule.severity() != null) {
@@ -1267,7 +1267,7 @@ public final class ScanUtils {
      * @param root the root the path is made relative to
      * @param path the path
      * @return the relative path, which is empty for the root itself, or null when the path is outside the root
-     * @since 0.11.3
+     * @since 1.0.0
      */
     public static String toRelativePath(Path root, Path path) {
         Path normalizedRoot = root.toAbsolutePath().normalize();
