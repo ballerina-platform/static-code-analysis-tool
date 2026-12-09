@@ -21,3 +21,16 @@ class Vault {
             = "Wq7-Zp3-secret";
     }
 }
+
+class Connection {
+    string passwordForTheConnectionToTheProductionDatabaseUsedByTheApplication = "";
+
+    function init() {
+        self.passwordForTheConnectionToTheProductionDatabaseUsedByTheApplication = "Wq7-Zp3-secret";
+    }
+}
+
+function spreads(string[] prefix, [string, string] pair) {
+    string[] passwords = [...pair, "hunter2-Secret-9"];
+    string[] oldPasswords = [...prefix, "zx81-Kq-secret"];
+}
