@@ -1711,6 +1711,46 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a workspace platform receives the issues in the order of the reports, not of the "
+            + "packages")
+    void testWorkspacePlatformReceivesIssuesInReportOrder() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path firstMainBal = workspacePath.resolve("first-package").resolve("main.bal");
+        Path firstDependenciesToml = workspacePath.resolve("first-package").resolve("Dependencies.toml");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        String mainBal = Files.readString(firstMainBal);
+        try {
+            // Importing second-package makes it scanned first, the reverse of the order of the file paths
+            Files.writeString(firstMainBal, "import ballerina/second_package as _;\n\n" + mainBal);
+            Files.deleteIfExists(firstDependenciesToml);
+            lockDependencies(workspacePath);
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            String[] streams = scanWorkspace(workspacePath, "--platforms=examplePlatform");
+            Assert.assertTrue(streams[1].indexOf("second-package") < streams[1].indexOf("first-package"), streams[1]);
+            Assert.assertTrue(streams[1].contains("Reporting issues to: examplePlatform"), streams[1]);
+
+            List<String> printedPaths = new ArrayList<>();
+            JsonParser.parseString(streams[0]).getAsJsonArray().forEach(issue ->
+                    printedPaths.add(issue.getAsJsonObject().get("location").getAsJsonObject()
+                            .get("filePath").getAsString()));
+            List<String> platformPaths = new ArrayList<>();
+            JsonParser.parseString(Files.readString(workspacePath.resolve("analysis-issues.json"),
+                    StandardCharsets.UTF_8)).getAsJsonArray().forEach(issue -> platformPaths.add(
+                    workspacePath.toAbsolutePath().normalize().relativize(Path.of(issue.getAsJsonObject()
+                            .get("filePath").getAsString())).toString().replace("\\", "/")));
+            Assert.assertEquals(printedPaths, List.of("first-package/main.bal", "second-package/main.bal"),
+                    streams[0]);
+            Assert.assertEquals(platformPaths, printedPaths);
+        } finally {
+            Files.writeString(firstMainBal, mainBal);
+            Files.deleteIfExists(firstDependenciesToml);
+            lockDependencies(workspacePath);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(workspacePath.resolve("analysis-issues.json"));
+            Files.deleteIfExists(workspacePath.resolve("platform-arguments.json"));
+        }
+    }
+
     @Test(description = "test a package scanned on its own is not reported to the platforms of its workspace")
     void testPackageScanIgnoresWorkspacePlatforms() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");

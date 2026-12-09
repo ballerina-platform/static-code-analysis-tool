@@ -786,8 +786,9 @@ public class ScanCmd implements BLauncherCmd {
             failOnPackageFailures(workspaceProject, failures);
         }
         failOnPackageFailures(workspaceProject, failures);
-        // The platforms run after all the results are saved and before the gate, each once for the whole workspace
-        reportToPlatforms(workspacePlatforms, new CompletedScanImpl(workspaceActiveIssues,
+        // The platforms run after all the results are saved and before the gate, each once for the whole workspace,
+        // and receive the issues of every package in the order the combined reports list them
+        reportToPlatforms(workspacePlatforms, new CompletedScanImpl(ScanUtils.inReportOrder(workspaceActiveIssues),
                 workspaceProject.sourceRoot().toAbsolutePath().normalize(), savedReports(resultsPaths)));
 
         if (!gateFailures.isEmpty()) {
