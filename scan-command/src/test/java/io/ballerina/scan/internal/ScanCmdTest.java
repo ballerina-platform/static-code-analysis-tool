@@ -28,6 +28,7 @@ import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.LockedPackages;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Source;
@@ -65,6 +66,8 @@ import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_ORG;
 import static io.ballerina.scan.utils.DiagnosticCode.COMPILATION_CONTAINS_ERRORS;
 import static io.ballerina.scan.utils.DiagnosticCode.EMPTY_PACKAGE;
 import static io.ballerina.scan.utils.DiagnosticCode.MISSING_DEPENDENCIES_TOML;
+import static io.ballerina.scan.utils.DiagnosticCode.OUTDATED_DEPENDENCIES_TOML;
+import static io.ballerina.scan.utils.DiagnosticCode.UNRESOLVED_DEPENDENCIES;
 import static io.ballerina.scan.utils.DiagnosticLog.error;
 
 /**
@@ -1341,5 +1344,100 @@ public class ScanCmdTest extends BaseTest {
         Assert.assertEquals(readOutput(true).trim().split("\n")[0], expected);
         Path jsonReport = validBalProject.resolve("target").resolve("report").resolve("scan_results.json");
         Assert.assertTrue(Files.exists(jsonReport), "JSON report file should be created by default");
+    }
+
+    @Test(description = "test a package that imports a module that cannot be resolved is reported as a dependency "
+            + "that cannot be resolved, without the errors of the code that uses it")
+    void testScanCommandWithUnresolvedDependency() throws IOException {
+        Path root = Files.createTempDirectory("scan-unresolved-dependency");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "unresolved", true);
+            Files.writeString(ballerinaProject.resolve("main.bal"), """
+                    import ballerina/lang.regexp;
+                    import ballerina/lang.regexp.missing;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                        missing:run();
+                    }
+                    """);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.endsWith("bal scan: error: " + error(UNRESOLVED_DEPENDENCIES, "demo/unresolved")
+                    + "\nmain.bal:2:1: error: cannot resolve module 'ballerina/lang.regexp.missing as missing'\n"),
+                    output);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test an import of a module of the package itself that does not exist is reported as a "
+            + "compilation error, not as a dependency that cannot be resolved")
+    void testScanCommandWithMissingOwnModule() throws IOException {
+        Path root = Files.createTempDirectory("scan-missing-own-module");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "own", true);
+            Files.writeString(ballerinaProject.resolve("main.bal"), """
+                    import ballerina/lang.regexp;
+                    import demo/own.typo as _;
+
+                    public function main() returns error? {
+                        _ = check regexp:fromString("a");
+                    }
+                    """);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.endsWith("bal scan: error: " + error(COMPILATION_CONTAINS_ERRORS)
+                    + "\nmain.bal:2:1: error: cannot resolve module 'demo/own.typo as _'\n"), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package that imports a dependency its Dependencies.toml locks as a transitive "
+            + "dependency is neither scanned nor has its rules listed, and Dependencies.toml is not changed")
+    void testScanCommandWithOutdatedDependenciesToml() throws IOException {
+        Path root = Files.createTempDirectory("scan-outdated-dependencies-toml");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "transitive", true);
+            // As when the package only depended on lang.regexp through another package before
+            Path dependenciesTomlPath = ballerinaProject.resolve("Dependencies.toml");
+            Files.writeString(dependenciesTomlPath,
+                    Files.readString(dependenciesTomlPath).replace(LockedPackages.ROOT_IMPORTS, ""));
+            String dependenciesToml = Files.readString(dependenciesTomlPath);
+            String message = error(OUTDATED_DEPENDENCIES_TOML, "demo/transitive", "locks 'ballerina/lang.regexp' "
+                    + "as a transitive dependency although the package imports it");
+            for (String[] args : List.of(new String[0], new String[]{"--list-rules"})) {
+                System.setProperty("user.dir", ballerinaProject.toString());
+                ScanCmd scanCmd = new ScanCmd(printStream);
+                new CommandLine(scanCmd).parseArgs(args);
+                try {
+                    scanCmd.execute();
+                } finally {
+                    System.setProperty("user.dir", userDir);
+                }
+                Assert.assertEquals(scanCmd.exitCode(), 1);
+                Assert.assertEquals(readOutput(true).trim(), "bal scan: error: " + message);
+            }
+            Assert.assertEquals(Files.readString(ballerinaProject.resolve("Dependencies.toml")), dependenciesToml);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
     }
 }
