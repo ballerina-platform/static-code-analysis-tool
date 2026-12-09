@@ -100,6 +100,7 @@ import io.ballerina.compiler.syntax.tree.VariableDeclarationNode;
 import io.ballerina.compiler.syntax.tree.WildcardBindingPatternNode;
 import io.ballerina.projects.Document;
 import io.ballerina.scan.IssueDetails;
+import io.ballerina.scan.RuleText;
 import io.ballerina.scan.ScannerContext;
 import io.ballerina.scan.utils.Constants;
 import io.ballerina.tools.diagnostics.Location;
@@ -137,8 +138,9 @@ import static io.ballerina.scan.utils.ScanCodeAnalyzerUtils.isSameSimpleExpressi
  * @since 0.1.0
  * */
 class StaticCodeAnalyzer extends NodeVisitor {
-    // Longer code is left out of a message, which then uses the description of its rule
-    private static final int MAX_QUOTED_CODE_LENGTH = 60;
+    // Longer code is left out of a message, which then uses the default of its template
+    private static final int MAX_QUOTED_CODE_LENGTH = RuleText.MAX_VALUE_LENGTH;
+    private static final String KEEP_CALLS = ", keeping any call in it that must still run.";
     private static final Pattern TRAILING_SEMICOLON = Pattern.compile("\\s*;$");
 
     private final Document document;
@@ -169,7 +171,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
     @Override
     public void visit(CheckExpressionNode checkExpressionNode) {
         if (checkExpressionNode.checkKeyword().kind().equals(SyntaxKind.CHECKPANIC_KEYWORD)) {
-            reportIssue(checkExpressionNode, CoreRule.AVOID_CHECKPANIC);
+            reportIssue(checkExpressionNode, CoreRule.AVOID_CHECKPANIC,
+                    details("expression", code(checkExpressionNode.expression())));
         }
         this.visitSyntaxNode(checkExpressionNode);
     }
@@ -202,11 +205,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 ? lhsValue.get() >= rhsValue.get()
                 : lhsValue.get() > rhsValue.get();
         if (isEmpty) {
-            reportIssue(rangeExpression, CoreRule.INVALID_RANGE_EXPRESSION, code(rangeExpression)
-                    .map(code -> IssueDetails.builder()
-                            .message("`" + code + "` produces no elements.")
-                            .hint("Correct the bounds of `" + code + "`, or remove the range.")
-                            .build()));
+            reportIssue(rangeExpression, CoreRule.INVALID_RANGE_EXPRESSION, details("range", code(rangeExpression)));
         }
     }
     
@@ -218,9 +217,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 if (hasQualifier(qualifiers, PRIVATE_KEYWORD)) {
                     if (semanticModel.references(symbol).size() == 1) {
                         reportIssue(withoutMetadata(objectFieldNode), CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
-                                namedDetails("Private field `%s` is never used.",
-                                        "Remove the unused field `%s`, or use it in the class.",
-                                        objectFieldNode.fieldName().text()));
+                                details("field", Optional.of(objectFieldNode.fieldName().text().strip())));
                     }
                 }
             }
@@ -280,7 +277,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                         .message("This comparison compares a value with itself.")
                         .hint("Compare the value with the intended one.")
                         .build();
-        reportIssue(comparison, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE, Optional.of(details));
+        reportIssue(comparison, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE, details);
     }
 
     // A float, a float constant such as NaN, or a list that can hold one; a type that could not be resolved can
@@ -311,16 +308,19 @@ class StaticCodeAnalyzer extends NodeVisitor {
         Optional<String> target = code(lhs);
         Optional<String> statement = code(assignmentNode)
                 .map(code -> TRAILING_SEMICOLON.matcher(code).replaceFirst(""));
-        reportIssue(assignmentNode, rule, target.flatMap(targetText -> assignmentNode.kind()
-                == SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT
-                ? statement.map(statementText -> IssueDetails.builder()
+        if (assignmentNode.kind() != SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT) {
+            reportIssue(assignmentNode, rule, details("target", target));
+            return;
+        }
+        // `a -= a` sets `a` to 0, so the hint of the rule, to remove the assignment, would change the program
+        reportIssue(assignmentNode, rule, target.flatMap(targetText -> statement.map(statementText ->
+                IssueDetails.builder()
                         .message("`" + statementText + "` uses `" + targetText + "` on both sides.")
                         .hint("Use the intended operand in `" + statementText + "`.")
-                        .build())
-                : Optional.of(IssueDetails.builder()
-                        .message("`" + targetText + "` is assigned to itself.")
-                        .hint("Remove the assignment, or assign `" + targetText + "` the intended value.")
-                        .build())));
+                        .build())).orElseGet(() -> IssueDetails.builder()
+                        .message("This compound assignment uses the same operand on both sides.")
+                        .hint("Use the intended operand in the compound assignment.")
+                        .build()));
     }
 
     private void reportIssuesWithTrivialOperations(BinaryExpressionNode binaryExpressionNode) {
@@ -380,14 +380,19 @@ class StaticCodeAnalyzer extends NodeVisitor {
     }
 
     private void reportConstantResult(BinaryExpressionNode operation, CoreRule rule, String result) {
-        reportIssue(operation, rule, code(operation)
-                .map(code -> IssueDetails.builder()
-                        .message("`" + code + "` always evaluates to `" + result + "`.")
-                        .hint("Fix `" + code + "` so that its result depends on its operands, or replace it with `"
-                                + result + "`" + (hasCallThatRuns(operation)
-                                ? ", keeping any call in it that must still run."
-                                : "."))
-                        .build()));
+        Optional<String> operationCode = code(operation);
+        IssueDetails.Builder details = IssueDetails.builder()
+                .argument("operation", operationCode.orElse(null))
+                .argument("result", result);
+        // The default of the hint template already says to keep the calls
+        RuleText hint = rule.rule().hintText();
+        if (operationCode.isPresent() && hint != null && hasCallThatRuns(operation)) {
+            String filledHint = hint.format(Map.of("operation", operationCode.get(), "result", result));
+            details.hint(filledHint.endsWith(".")
+                    ? filledHint.substring(0, filledHint.length() - 1) + KEEP_CALLS
+                    : filledHint);
+        }
+        reportIssue(operation, rule, details.build());
     }
 
     // A call in an operation may have to run even when the operation is replaced by its result. The right operand
@@ -421,11 +426,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
     private void reportOperandResult(Node operation, Node operand) {
         Optional<String> operationCode = code(operation);
         Optional<String> operandCode = code(operand);
-        reportIssue(operation, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE,
-                operationCode.flatMap(operationText -> operandCode.map(operandText -> IssueDetails.builder()
-                        .message("`" + operationText + "` always evaluates to `" + operandText + "`.")
-                        .hint("Replace `" + operationText + "` with `" + operandText + "`.")
-                        .build())));
+        reportIssue(operation, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, IssueDetails.builder()
+                .argument("operation", operationCode.orElse(null))
+                .argument("operand", operandCode.orElse(null))
+                .build());
     }
 
     /**
@@ -1030,10 +1034,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                             && !hasQualifier(qualifiers, ISOLATED_KEYWORD)
                             && !hasQualifier(qualifiers, SERVICE_KEYWORD)) {
                         reportIssue(visibilityQualifier.get(), CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT,
-                                namedDetails("Public object type `%s` is not `isolated`.",
-                                        "Mark object type `%s` as `isolated`, and access its mutable fields only in "
-                                                + "`lock` statements.",
-                                        typeDefinitionNode.typeName().text()));
+                                details("object", Optional.of(typeDefinitionNode.typeName().text().strip())));
                     }
                 }
             }
@@ -1050,10 +1051,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     Token visibilityQualifier = classDefinitionNode.visibilityQualifier().orElseThrow(
                             () -> new IllegalStateException("Expected visibility qualifier to be present"));
                     reportIssue(visibilityQualifier, CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT,
-                            namedDetails("Public class `%s` is not `isolated`.",
-                                    "Mark class `%s` as `isolated` and access its mutable fields only in `lock` "
-                                            + "statements, or make it a `readonly` class.",
-                                    classDefinitionNode.className().text()));
+                            details("class", Optional.of(classDefinitionNode.className().text().strip())));
                 }
             }
         });
@@ -1080,10 +1078,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
             Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                     () -> new IllegalStateException("Expected public token to be present"));
             reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT,
-                    namedDetails("Public method `%s` is not `isolated`.",
-                            "Mark method `%s` as `isolated`, and fix the calls and mutable state accesses that "
-                                    + "the compiler then reports.",
-                            member.functionName().text()));
+                    details("method", Optional.of(member.functionName().text().strip())));
         }
     }
 
@@ -1095,10 +1090,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                             () -> new IllegalStateException("Expected public token to be present"));
                     reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT,
-                            namedDetails("Public function `%s` is not `isolated`.",
-                                    "Mark function `%s` as `isolated`, and fix the calls and mutable state "
-                                            + "accesses that the compiler then reports.",
-                                    functionDefinitionNode.functionName().text()));
+                            details("function", Optional.of(functionDefinitionNode.functionName().text().strip())));
                 }
             }
         });
@@ -1134,10 +1126,10 @@ class StaticCodeAnalyzer extends NodeVisitor {
             if (parameter instanceof IncludedRecordParameterNode includedRecordParameterNode) {
                 includedRecordParameterNode.paramName().filter(this::isUnusedNode)
                         .ifPresent(name -> reportIssue(name.location(), CoreRule.UNUSED_FUNCTION_PARAMETER,
-                                unusedParameterMessage(name.text())));
+                                details("parameter", Optional.of(name.text().strip()))));
             } else if (isUnusedNode(parameter)) {
                 reportIssue(withoutAnnotations(parameter), CoreRule.UNUSED_FUNCTION_PARAMETER,
-                        unusedParameterMessage(parameterName(parameter)));
+                        details("parameter", Optional.of(parameterName(parameter).strip())));
             }
         });
     }
@@ -1146,18 +1138,9 @@ class StaticCodeAnalyzer extends NodeVisitor {
         return semanticModel.symbol(parameter).flatMap(Symbol::getName).orElse("");
     }
 
-    private static Optional<IssueDetails> unusedParameterMessage(String name) {
-        return namedDetails("Parameter `%s` is never used.", "Remove the unused parameter `%s`, or use it.", name);
-    }
-
-    private static Optional<IssueDetails> namedDetails(String messageFormat, String hintFormat, String name) {
-        String trimmedName = name.strip();
-        return trimmedName.isEmpty() || trimmedName.contains("`")
-                ? Optional.empty()
-                : Optional.of(IssueDetails.builder()
-                        .message(String.format(messageFormat, trimmedName))
-                        .hint(String.format(hintFormat, trimmedName))
-                        .build());
+    // A value that cannot be quoted leaves the templates of the rule to their defaults
+    private static IssueDetails details(String parameter, Optional<String> value) {
+        return IssueDetails.builder().argument(parameter, value.orElse(null)).build();
     }
 
     /**
@@ -1174,21 +1157,12 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 : Optional.of(code);
     }
 
-    private void reportIssue(Node node, CoreRule coreRule) {
-        reportIssue(node.location(), coreRule, Optional.empty());
-    }
-
-    private void reportIssue(Node node, CoreRule coreRule, Optional<IssueDetails> details) {
+    private void reportIssue(Node node, CoreRule coreRule, IssueDetails details) {
         reportIssue(node.location(), coreRule, details);
     }
 
-    // An issue without details uses the description and hint of its rule
-    private void reportIssue(Location location, CoreRule coreRule, Optional<IssueDetails> details) {
-        if (details.isPresent()) {
-            scannerContext.getReporter().reportIssue(document, location, coreRule.rule(), details.get());
-        } else {
-            scannerContext.getReporter().reportIssue(document, location, coreRule.rule());
-        }
+    private void reportIssue(Location location, CoreRule coreRule, IssueDetails details) {
+        scannerContext.getReporter().reportIssue(document, location, coreRule.rule(), details);
     }
 
     private Location withoutMetadata(ObjectFieldNode objectFieldNode) {

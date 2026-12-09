@@ -46,6 +46,8 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     @DataProvider
     Object[][] issueDetails() {
         return new Object[][]{
+                {DETAILS_DOCUMENT, 14, 1, "`checkpanic` panics if `int:fromString(\"1\")` returns an error.",
+                        hint(CoreRule.AVOID_CHECKPANIC)},
                 {"rule002_unused_func_parameters.bal", 0, 2, "Parameter `c` is never used.",
                         "Remove the unused parameter `c`, or use it."},
                 {"rule003_and_004_rules_non_isolated_public_functions_or_methods.bal", 0, 3,
@@ -112,6 +114,8 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                         "Fix `count >= count` so that its result depends on its operands, or replace it with `true`."},
                 {DETAILS_DOCUMENT, 26, 7, "This comparison compares a value with itself.",
                         "Compare the value with the intended one."},
+                {DETAILS_DOCUMENT, 36, 10, "This compound assignment uses the same operand on both sides.",
+                        "Use the intended operand in the compound assignment."},
                 {DETAILS_DOCUMENT, 28, 8, "`false && isReady(x)` always evaluates to `false`.",
                         "Fix `false && isReady(x)` so that its result depends on its operands, or replace it with "
                                 + "`false`."}
@@ -132,12 +136,11 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     Object[][] ruleDetails() {
         return new Object[][]{
                 {10, 7, "an operation too long to quote"},
-                {11, 7, "an operation over more than one line"},
-                {14, 1, "a rule whose issues are all alike"}
+                {11, 7, "an operation over more than one line"}
         };
     }
 
-    @Test(description = "test an issue without its own details uses the description and hint of its rule",
+    @Test(description = "test an issue whose code cannot be quoted uses the default message and hint of its rule",
             dataProvider = "ruleDetails")
     void testRuleDetails(int line, int numericId, String reason) {
         assertRuleDetails(issuesOf(DETAILS_DOCUMENT, numericId, line), reason);
@@ -180,7 +183,7 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     private static void assertRuleDetails(List<Issue> issues, String reason) {
         Assert.assertEquals(issues.size(), 1, reason);
         Issue issue = issues.get(0);
-        Assert.assertEquals(issue.message(), issue.rule().description(), reason);
+        Assert.assertEquals(issue.message(), issue.rule().message().text(), reason);
         Assert.assertEquals(issue.hint(), issue.rule().hint(), reason);
     }
 
@@ -194,5 +197,9 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                 .filter(issue -> issue.rule().numericId() == numericId)
                 .filter(issue -> line == 0 || issue.location().lineRange().startLine().line() + 1 == line)
                 .toList();
+    }
+
+    private static String hint(CoreRule coreRule) {
+        return coreRule.rule().hint();
     }
 }

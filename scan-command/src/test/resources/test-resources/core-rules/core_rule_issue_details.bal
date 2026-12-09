@@ -30,3 +30,9 @@ function quotedOperations(int x, int attemptsAllowedBeforeTheConnectionIsGivenUp
         && floatOrder && spacedText && skippedCall && listOrder && constantOrder && optionalOrder && pairOrder
         && seriesOrder && countOrder && longOrder && skippedAndCall;
 }
+
+function longCompoundAssignment() returns int {
+    int attemptsAllowedBeforeTheConnectionIsGivenUp = 3;
+    attemptsAllowedBeforeTheConnectionIsGivenUp -= attemptsAllowedBeforeTheConnectionIsGivenUp;
+    return attemptsAllowedBeforeTheConnectionIsGivenUp;
+}
