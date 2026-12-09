@@ -199,6 +199,8 @@ bal scan --exclude-tests
 
 Each issue in the JSON output has a `location` with one-based lines and columns, as the compiler's diagnostics and the SARIF report do, and the path of the file relative to the package root, such as `modules/db/db.bal`. A single Ballerina file gives its file name. The top-level `filePath` is the path of the file as the scan loaded it.
 
+Each issue in the JSON output also has a `message`, which says what is wrong at that place, followed by how to fix it. It joins the two parts that each rule gives: its message, such as ``Parameter `retries` is never used.``, and its hint, such as ``Remove the unused parameter `retries`, or use it.``. Each part is fixed or a template, such as ``Parameter `{0}` is never used.``, which is filled in with the values that the analyzer gives for the issue. A value that is blank, longer than 60 characters, written over more than one line or holding a backtick leaves the template to its default, such as `This function parameter is never used.` An analyzer can also give an issue a message or hint of its own. A rule without a message uses its `description`, and an issue without a hint gives the message alone. Neither the JSON output nor the SARIF report has a separate hint field: in the SARIF report, the same text is the `message.text` of the result, and the hint of the rule starts "How to fix it" in its `help`.
+
 The issues are listed in the same order in every run and every output: by file path, then by start line, start column, end line and end column, then by rule ID, with suppressed issues in their place among the others. Paths are compared folder by folder, so the files of a folder stay together, and rule IDs with the same prefix are compared by number, so `ballerina:2` comes before `ballerina:10`. The SARIF report and the HTML report use the same order, and platforms receive the issues in it.
 
 Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON, or SARIF with the deprecated `--format=sarif`. For SARIF, save it with `--report=sarif` and read `target/report/scan_results.sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
@@ -323,20 +325,20 @@ The language-level rules below are defined within this tool.
 
 | Rule ID | Name | Kind | Severity | Description |
 |---------|------|------|----------|-------------|
-| `ballerina:1` | [Avoid checkpanic](https://ballerina.io/learn/scan-rules/#ballerina-1) | Code Smell | Low | Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled. |
-| `ballerina:2` | [Unused function parameter](https://ballerina.io/learn/scan-rules/#ballerina-2) | Code Smell | Low | A function parameter is declared but never used within the function body. |
-| `ballerina:3` | [Non isolated public function](https://ballerina.io/learn/scan-rules/#ballerina-3) | Code Smell | Low | A public function is not marked `isolated`, so it cannot be safely called from concurrently executing code. |
-| `ballerina:4` | [Non isolated public method](https://ballerina.io/learn/scan-rules/#ballerina-4) | Code Smell | Low | A public method is not marked `isolated`, so it cannot be safely called from concurrently executing code. |
-| `ballerina:5` | [Non isolated public class](https://ballerina.io/learn/scan-rules/#ballerina-5) | Code Smell | Low | A public class is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
-| `ballerina:6` | [Non isolated public object](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
-| `ballerina:7` | [This operation always evaluates to true](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation always evaluates to `true` regardless of its operands' runtime values. |
-| `ballerina:8` | [This operation always evaluates to false](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation always evaluates to `false` regardless of its operands' runtime values. |
-| `ballerina:9` | [This operation always evaluates to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant. |
-| `ballerina:10` | [This variable is assigned to itself](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable is assigned to itself, which has no effect and usually signals a mistake. |
-| `ballerina:11` | [Unused class private fields](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
-| `ballerina:12` | [Invalid range expression](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds never produce any elements, making it dead code. |
+| `ballerina:1` | ["checkpanic" should not be used](https://ballerina.io/learn/scan-rules/#ballerina-1) | Code Smell | Low | An expression is checked with `checkpanic`, which panics instead of returning the error. |
+| `ballerina:2` | [Unused function parameters should be removed](https://ballerina.io/learn/scan-rules/#ballerina-2) | Code Smell | Low | A function parameter is declared but never used within the function body. |
+| `ballerina:3` | [Public functions should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-3) | Code Smell | Low | A public function is not marked `isolated`. |
+| `ballerina:4` | [Public methods should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-4) | Code Smell | Low | A public method is not marked `isolated`. |
+| `ballerina:5` | [Public classes should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-5) | Code Smell | Low | A public class is not marked `isolated`. |
+| `ballerina:6` | [Public objects should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object type is not marked `isolated`. |
+| `ballerina:7` | [Conditions should not always evaluate to "true"](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation evaluates to `true` regardless of the runtime values of its operands. |
+| `ballerina:8` | [Conditions should not always evaluate to "false"](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation evaluates to `false` regardless of the runtime values of its operands. |
+| `ballerina:9` | [Operations should not always evaluate to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to one of its operands. |
+| `ballerina:10` | [Variables should not be assigned to themselves](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable or field is assigned to itself. |
+| `ballerina:11` | [Unused private class fields should be removed](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
+| `ballerina:12` | [Range expressions should not be empty](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds produce no elements. |
 
-### ballerina:1 - Avoid checkpanic
+### ballerina:1 - "checkpanic" should not be used
 
 When 'checkpanic' is used, the program terminates abruptly with a panic unless it’s handled explicitly along the call stack.
 
@@ -387,7 +389,7 @@ public function getResult() returns json|error {
 }
 ```
 
-### ballerina:2 - Unused function parameter
+### ballerina:2 - Unused function parameters should be removed
 
 Unused function parameters cause unnecessary code complexity and can lead to confusion for developers
 maintaining the code. They may also indicate potential errors in function design or changes in requirements
@@ -424,7 +426,7 @@ public function main() {
 }
 ```
 
-### ballerina:3 - Non isolated public function
+### ballerina:3 - Public functions should be "isolated"
 A non-isolated function will not be called concurrently. Only isolated functions are called concurrently given that
 they are guaranteed to be safe if the arguments are also safe. To allow being called concurrently,
 a public function should be marked as isolated.
@@ -446,7 +448,7 @@ public isolated function helperFunction() {
 }
 ```
 
-### ballerina:4 - Non isolated public method
+### ballerina:4 - Public methods should be "isolated"
 
 Class methods can be isolated. An isolated method is the same as an isolated function with self treated as a parameter.
 A non-isolated method will not be called concurrently. Only isolated methods are called concurrently given that
@@ -481,7 +483,7 @@ class EvenNumber {
 }
 ```
 
-### ballerina:5 - Non isolated public class
+### ballerina:5 - Public classes should be "isolated"
 
 A class defined as isolated is similar to a module with isolated module-level variables.
 A non-isolated class will not be accessed concurrently. Only isolated classes are accessed concurrently.
@@ -517,7 +519,7 @@ public isolated class EvenNumber {
 }
 ```
 
-### ballerina:6 - Non isolated public object
+### ballerina:6 - Public objects should be "isolated"
 
 A non-isolated object will not be accessed concurrently. Only isolated object are accessed concurrently.
 To allow being accessed concurrently, a public object should be marked as isolated.
@@ -539,7 +541,7 @@ public isolated type Hashable object {
 };
 ```
 
-### ballerina:7 - This operation always evaluates to true
+### ballerina:7 - Conditions should not always evaluate to "true"
 
 Conditions that are always true don't do any meaningful computation. They increase code complexity,
 reduce the code readability and potentially hide logical errors.
@@ -553,7 +555,7 @@ public function main() {
 }
 ```
 
-### ballerina:8 - This operation always evaluates to false
+### ballerina:8 - Conditions should not always evaluate to "false"
 
 Conditions that are always false indicate unreachable code or logic that will never execute.
 This can clutter the codebase, make it harder to understand, and potentially hide bugs or unintentional logic errors.
@@ -567,7 +569,7 @@ public function main() {
 }
 ```
 
-### ballerina:9 - This operation always evaluates to the same value
+### ballerina:9 - Operations should not always evaluate to the same value
 
 Conditions which always evaluate to the same value don't do any meaningful computation.
 They increase code complexity, reduce the code readability, and potentially hide logical errors.
@@ -580,7 +582,7 @@ public function main() {
 }
 ```
 
-### ballerina:10 - This variable is assigned to itself
+### ballerina:10 - Variables should not be assigned to themselves
 
 Self-assignments, where a variable is assigned to itself (x = x), are redundant and do not alter the state of the variable.
 They can indicate incomplete or erroneous logic and make the code harder to read and maintain.
@@ -594,7 +596,7 @@ public function main() {
 }
 ```
 
-### ballerina:11 - Unused class private fields
+### ballerina:11 - Unused private class fields should be removed
 
 Unused or unread private fields/methods in a class can indicate incomplete or erroneous logic, lead to unnecessary
 memory usage, and make the code harder to maintain and understand.
@@ -635,7 +637,7 @@ public function main() {
 }
 ```
 
-### ballerina:12 - Invalid range expression
+### ballerina:12 - Range expressions should not be empty
 
 The update clause of a range expression should ensure the counter moves in the correct direction.
 Incorrect range expression directions can lead to unexpected behavior, making the code harder to understand and debug.

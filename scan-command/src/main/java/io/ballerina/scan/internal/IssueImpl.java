@@ -19,7 +19,9 @@
 package io.ballerina.scan.internal;
 
 import io.ballerina.scan.Issue;
+import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Rule;
+import io.ballerina.scan.RuleText;
 import io.ballerina.scan.Source;
 import io.ballerina.tools.diagnostics.Location;
 import io.ballerina.tools.text.LineRange;
@@ -45,6 +47,8 @@ public class IssueImpl implements Issue {
     private final String filePath;
     // Transient, so the JSON results do not serialize the whole source of the file
     private final transient TextDocument textDocument;
+    private final String message;
+    private final String hint;
     // Transient, so that the JSON report writes it in its own form instead of serializing it
     private transient Finding finding;
 
@@ -53,7 +57,7 @@ public class IssueImpl implements Issue {
               Source source,
               String fileName,
               String filePath) {
-        this(location, rule, source, fileName, filePath, null);
+        this(location, rule, source, fileName, filePath, null, null);
     }
 
     IssueImpl(Location location,
@@ -61,7 +65,8 @@ public class IssueImpl implements Issue {
               Source source,
               String fileName,
               String filePath,
-              TextDocument textDocument) {
+              TextDocument textDocument,
+              IssueDetails details) {
         LineRange lineRange = location.lineRange();
         TextRange textRange = location.textRange();
         this.location = new BLangDiagnosticLocation(lineRange.fileName(), lineRange.startLine().line(),
@@ -72,6 +77,30 @@ public class IssueImpl implements Issue {
         this.fileName = fileName;
         this.filePath = filePath;
         this.textDocument = textDocument;
+        Map<String, String> arguments = details != null ? details.arguments() : Map.of();
+        RuleText ruleMessage = this.rule.message();
+        RuleText ruleHint = this.rule.hintText();
+        this.message = details != null && details.message() != null ? details.message()
+                : ruleMessage != null ? ruleMessage.format(arguments) : this.rule.description();
+        this.hint = details != null && details.hint() != null ? details.hint()
+                : ruleHint != null ? ruleHint.format(arguments) : null;
+    }
+
+    /**
+     * Returns the text that the reports give for an issue: its message, then its hint, after a space. A period ends
+     * the message when the hint follows it and it has no closing punctuation.
+     *
+     * @param issue the issue
+     * @return the message and the hint of the issue, or the message alone when it has no hint
+     */
+    public static String text(Issue issue) {
+        String message = issue.message().strip();
+        String hint = issue.hint();
+        if (hint == null || hint.isBlank()) {
+            return message;
+        }
+        boolean isClosed = message.endsWith(".") || message.endsWith("!") || message.endsWith("?");
+        return message + (isClosed ? " " : ". ") + hint.strip();
     }
 
     @Override
@@ -87,6 +116,16 @@ public class IssueImpl implements Issue {
     @Override
     public Source source() {
         return source;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+
+    @Override
+    public String hint() {
+        return hint;
     }
 
     public String filePath() {

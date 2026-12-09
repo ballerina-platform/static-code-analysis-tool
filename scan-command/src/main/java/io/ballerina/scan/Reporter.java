@@ -44,4 +44,32 @@ public interface Reporter {
      * @param rule             static code analysis rule
      * */
     void reportIssue(Document reportedDocument, Location location, Rule rule);
+
+    /**
+     * Reports an issue with its own message, hint or template values, with the use of the numeric identifier of the
+     * rule. A reporter that does not support details reports the issue without them.
+     *
+     * @param reportedDocument the Ballerina document for which the issue is reported
+     * @param location         location of reported issue
+     * @param ruleId           numeric identifier of the violated static code analysis rule
+     * @param details          the message, hint or template values of this issue
+     * @since 0.11.3
+     */
+    default void reportIssue(Document reportedDocument, Location location, int ruleId, IssueDetails details) {
+        reportIssue(reportedDocument, location, ruleId);
+    }
+
+    /**
+     * Reports an issue with its own message, hint or template values, with the use of the rule. A reporter that does
+     * not support details reports the issue without them.
+     *
+     * @param reportedDocument the Ballerina document for which the issue is reported
+     * @param location         location of reported issue
+     * @param rule             static code analysis rule
+     * @param details          the message, hint or template values of this issue
+     * @since 0.11.3
+     */
+    default void reportIssue(Document reportedDocument, Location location, Rule rule, IssueDetails details) {
+        reportIssue(reportedDocument, location, rule);
+    }
 }

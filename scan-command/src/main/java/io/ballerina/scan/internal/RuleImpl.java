@@ -18,8 +18,11 @@
 
 package io.ballerina.scan.internal;
 
+import io.ballerina.scan.RemediationEffort;
 import io.ballerina.scan.Rule;
+import io.ballerina.scan.RuleExamples;
 import io.ballerina.scan.RuleKind;
+import io.ballerina.scan.RuleText;
 import io.ballerina.scan.Severity;
 import io.ballerina.scan.Standards;
 import io.ballerina.scan.utils.DiagnosticCode;
@@ -45,6 +48,13 @@ public class RuleImpl implements Rule {
     private final Severity severity;
     private final List<String> tags;
     private final Standards standards;
+    // The reports give the message and the hint of each issue as its text, so the rule leaves out both
+    private final transient RuleText hint;
+    private final List<String> exceptions;
+    private final transient RuleText message;
+    private final RemediationEffort remediationEffort;
+    // Every issue of the JSON output holds its rule, so the code examples would repeat for each issue
+    private final transient RuleExamples examples;
     private final RuleKind ruleKind;
 
     private RuleImpl(Builder builder) {
@@ -58,6 +68,11 @@ public class RuleImpl implements Rule {
         this.severity = builder.severity;
         this.tags = builder.tags;
         this.standards = builder.standards;
+        this.hint = builder.hint;
+        this.exceptions = builder.exceptions;
+        this.message = builder.message;
+        this.remediationEffort = builder.remediationEffort;
+        this.examples = builder.examples;
     }
 
     private RuleImpl(RuleImpl staged, String id) {
@@ -71,6 +86,11 @@ public class RuleImpl implements Rule {
         this.severity = staged.severity;
         this.tags = staged.tags;
         this.standards = staged.standards;
+        this.hint = staged.hint;
+        this.exceptions = staged.exceptions;
+        this.message = staged.message;
+        this.remediationEffort = staged.remediationEffort;
+        this.examples = staged.examples;
     }
 
     /**
@@ -136,6 +156,36 @@ public class RuleImpl implements Rule {
         return standards;
     }
 
+    @Override
+    public String hint() {
+        return hint != null ? hint.text() : null;
+    }
+
+    @Override
+    public RuleText hintText() {
+        return hint;
+    }
+
+    @Override
+    public List<String> exceptions() {
+        return exceptions != null ? exceptions : List.of();
+    }
+
+    @Override
+    public RuleText message() {
+        return message;
+    }
+
+    @Override
+    public RemediationEffort remediationEffort() {
+        return remediationEffort;
+    }
+
+    @Override
+    public RuleExamples examples() {
+        return examples;
+    }
+
     static Builder builder() {
         return new Builder();
     }
@@ -164,6 +214,8 @@ public class RuleImpl implements Rule {
                 .description(description).details(description.equals(rule.details()) ? null : rule.details())
                 .helpUri(rule.helpUri())
                 .ruleKind(rule.kind()).severity(rule.severity()).tags(rule.tags()).standards(rule.standards())
+                .hintText(rule.hintText()).exceptions(rule.exceptions()).message(rule.message())
+                .remediationEffort(rule.remediationEffort()).examples(rule.examples())
                 .build();
     }
 
@@ -179,7 +231,11 @@ public class RuleImpl implements Rule {
             return 2;
         }
         List<String> tags = rule.tags();
-        return tags != null && tags.stream().anyMatch(Objects::isNull) ? 3 : -1;
+        if (tags != null && tags.stream().anyMatch(Objects::isNull)) {
+            return 3;
+        }
+        List<String> exceptions = rule.exceptions();
+        return exceptions != null && exceptions.stream().anyMatch(Objects::isNull) ? 4 : -1;
     }
 
     /**
@@ -199,6 +255,11 @@ public class RuleImpl implements Rule {
         private Severity severity;
         private List<String> tags;
         private Standards standards;
+        private RuleText hint;
+        private List<String> exceptions;
+        private RuleText message;
+        private RemediationEffort remediationEffort = RemediationEffort.TRIVIAL;
+        private RuleExamples examples;
 
         Builder id(String id) {
             this.id = id;
@@ -247,6 +308,35 @@ public class RuleImpl implements Rule {
 
         Builder standards(Standards standards) {
             this.standards = standards;
+            return this;
+        }
+
+        Builder hint(String hint) {
+            return hintText(hint == null || hint.isBlank() ? null : RuleText.fixed(hint));
+        }
+
+        Builder hintText(RuleText hint) {
+            this.hint = hint;
+            return this;
+        }
+
+        Builder exceptions(List<String> exceptions) {
+            this.exceptions = exceptions == null || exceptions.isEmpty() ? null : List.copyOf(exceptions);
+            return this;
+        }
+
+        Builder message(RuleText message) {
+            this.message = message;
+            return this;
+        }
+
+        Builder remediationEffort(RemediationEffort remediationEffort) {
+            this.remediationEffort = remediationEffort != null ? remediationEffort : RemediationEffort.TRIVIAL;
+            return this;
+        }
+
+        Builder examples(RuleExamples examples) {
+            this.examples = examples == null || examples.isEmpty() ? null : examples;
             return this;
         }
 

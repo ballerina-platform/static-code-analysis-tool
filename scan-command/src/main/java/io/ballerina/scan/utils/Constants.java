@@ -63,6 +63,7 @@ public class Constants {
     static final String SCAN_REPORT_ISSUE_OWASP_CATEGORIES = "categories";
     static final String SCAN_REPORT_ISSUE_TYPE = "issueType";
     static final String SCAN_REPORT_ISSUE_MESSAGE = "message";
+    static final String SCAN_REPORT_ISSUE_HINT = "hint";
     static final String SCAN_REPORT_ISSUE_TEXT_RANGE = "textRange";
     static final String SCAN_REPORT_ISSUE_SUPPRESSION = "suppression";
     static final String SCAN_REPORT_ISSUE_FINGERPRINT = "fingerprint";
@@ -124,6 +125,10 @@ public class Constants {
     public static final String SARIF_TOOL_NAME = "Ballerina Scan Tool";
     public static final String SARIF_TOOL_ORGANIZATION = "WSO2";
     public static final String SARIF_TOOL_VERSION = getAppVersion();
+    static final String SARIF_REMEDIATION_EFFORT = "remediationEffort";
+    static final String SARIF_SECURITY_SEVERITY = "security-severity";
+    static final String SARIF_PROBLEM_SEVERITY = "problem.severity";
+    static final String SARIF_SECURITY_TAG = "security";
 
     private static String getAppVersion() {
         try (InputStream input = Constants.class.getClassLoader().getResourceAsStream("version.properties")) {
