@@ -1529,7 +1529,7 @@ public final class ScanUtils {
     /**
      * Returns the in-memory representation of the Scan.toml file of a workspace, which is found the same way as the
      * Scan.toml file of a package: at the workspace root, or at the {@code [scan] configPath} of the workspace
-     * Ballerina.toml file. It can set every table a package Scan.toml can, except {@code [[platform]]}.
+     * Ballerina.toml file. It can set every table a package Scan.toml can.
      *
      * @param workspaceProject the workspace
      * @param outputStream     print stream for progress messages
@@ -1708,7 +1708,7 @@ public final class ScanUtils {
     }
 
     /**
-     * Reads the Scan.toml file of the workspace at a root, which cannot set platforms.
+     * Reads the Scan.toml file of the workspace at a root.
      */
     private static Optional<ScanTomlFile> readWorkspaceScanToml(Path sourceRoot, Path targetDir,
                                                                 PrintStream outputStream, Validation validation) {

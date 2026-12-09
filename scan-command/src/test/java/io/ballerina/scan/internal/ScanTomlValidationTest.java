@@ -451,7 +451,7 @@ public class ScanTomlValidationTest extends BaseTest {
                 + "expected " + TABLES));
     }
 
-    @Test(description = "test a workspace Scan.toml rejects unknown tables and does not offer [[platform]]")
+    @Test(description = "test a workspace Scan.toml rejects unknown tables and offers [[platform]]")
     void testWorkspaceUnknownTable() throws IOException {
         Files.writeString(workspaceScanToml, """
                 [gates]

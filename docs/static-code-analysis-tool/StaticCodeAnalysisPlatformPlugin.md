@@ -41,7 +41,7 @@ sequenceDiagram
 
 A Static Code Analysis Platform Plugin is an implementation of the `StaticCodeAnalysisPlatformPlugin` interface that allows the static code analysis tool to pass analysis results to a specific static code analysis platform, such as SonarQube.
 
-To report analysis issues to a platform, the user declares the platform and the path to its plugin JAR in the `[[platform]]` table of the `Scan.toml` file of the package:
+To report analysis issues to a platform, the user declares the platform and the path to its plugin JAR in the `[[platform]]` table of the `Scan.toml` file of the package, or of the workspace for a workspace scan:
 
 ```toml
 [[platform]]
@@ -55,18 +55,18 @@ and names the platform in the `--platforms` option:
 bal scan --platforms=platformName
 ```
 
-A declared platform is reported to only when it is named in `--platforms`; a plain `bal scan` never reports to a platform. The exception is a scan that a platform runs itself with `--platform-triggered`, which reports to every declared platform unless `--platforms` names some; see below. `--platforms` accepts a comma-separated list, such as `--platforms="platformA, platformB"`, and each name in it must be declared in `Scan.toml`. A platform can be declared only in the `Scan.toml` of a package, not of a workspace, and `--platforms` cannot be used with a single Ballerina file. See [Scan File Configurations](ScanFileConfigurations.md#configuration-for-platform-plugins) for how the `path` is resolved and how a workspace scan selects the platforms of each package.
+A declared platform is reported to only when it is named in `--platforms`; a plain `bal scan` never reports to a platform. The exception is a scan that a platform runs itself with `--platform-triggered`, which reports to every declared platform unless `--platforms` names some; see below. `--platforms` accepts a comma-separated list, such as `--platforms="platformA, platformB"`, and each name in it must be declared in `Scan.toml`. A workspace scan reports only to the platforms of the workspace `Scan.toml`, and ignores those of the `Scan.toml` of each package, and `--platforms` cannot be used with a single Ballerina file. See [Scan File Configurations](ScanFileConfigurations.md#configuration-for-platform-plugins) for how the `path` is resolved, and [Configuration for Workspaces](ScanFileConfigurations.md#configuration-for-workspaces) for how a workspace scan selects its platforms.
 
 For each named platform, the scan tool:
 
 1. Loads the plugin JAR, downloading it first when the `path` is a URL, and finds the plugins it provides with the Java `ServiceLoader`. The plugin whose `platform()` returns the declared `name` is used; if the JAR provides none, the scan fails.
-2. Analyzes the package, and prints and saves the results, so that a failed upload does not hide them.
-3. Calls `init` with a `PlatformPluginContext` that holds the platform arguments from `Scan.toml`, and then `onScan` with the issues of the package.
+2. Analyzes the package, or every package of the workspace, and prints and saves the results, so that a failed upload does not hide them.
+3. Calls `init` with a `PlatformPluginContext` that holds the platform arguments from `Scan.toml`, and then `onScanComplete` with the completed scan, whose default implementation calls `onScan` with its issues.
 4. Checks the quality gate, once every platform has run successfully. If a platform fails, the scan fails with the platform failures and the gate is not applied.
 
-The named platforms run one after another. A `RuntimeException` or `LinkageError` thrown from `init` or `onScan` fails that platform without stopping the others, and once all of them have run, the scan lists every failure and exits with code `1`. In a workspace, each package that declares a platform gets its own plugin instance, whose `init` and `onScan` are called once for that package. All the instances of a JAR's plugins are loaded by one class loader for that JAR, which is created once for the whole scan, so static fields of a plugin class are shared by the packages of a workspace; keep the state of a package in instance fields.
+The named platforms run one after another. A `RuntimeException` or `LinkageError` thrown from `init`, `onScanComplete` or `onScan` fails that platform without stopping the others, and once all of them have run, the scan lists every failure and exits with code `1`. A workspace scan reports once for the whole workspace: each selected platform gets one plugin instance, whose `init` and `onScanComplete` are called once, with the issues of every package and the workspace root as the root of the scan. The plugins of a JAR are loaded by one class loader for that JAR, which is created once for the whole scan.
 
-A platform can also run the scan itself, as the SonarQube Ballerina plugin does during a SonarScanner analysis, with the hidden `--platform-triggered` option. The scan then reports to every platform the package declares, unless `--platforms` names some, does not print the results or save the report of each package, and does not apply the quality gate, since the platform applies its own. `PlatformPluginContext.initiatedByPlatform()` returns `true` in such a scan.
+A platform can also run the scan itself, as the SonarQube Ballerina plugin does during a SonarScanner analysis, with the hidden `--platform-triggered` option. The scan then reports to every platform the package, or the workspace in a workspace scan, declares, unless `--platforms` names some, does not print the results or save the report of each package, and does not apply the quality gate, since the platform applies its own. `PlatformPluginContext.initiatedByPlatform()` returns `true` in such a scan.
 
 # Components of the Static Code Analysis Platform Plugin
 
@@ -86,6 +86,10 @@ public interface StaticCodeAnalysisPlatformPlugin {
     String platform();
     void init(PlatformPluginContext platformPluginContext);
     void onScan(List<Issue> issues);
+
+    default void onScanComplete(CompletedScan completedScan) {
+        onScan(completedScan.issues());
+    }
 }
 ```
 
@@ -93,7 +97,8 @@ The `StaticCodeAnalysisPlatformPlugin` interface consists of the following metho
 
 - `platform()` - Returns the name of the platform, which must match the `name` of the `[[platform]]` entry in `Scan.toml`.
 - `init(PlatformPluginContext platformPluginContext)` - Initializes the platform plugin with the arguments in the `PlatformPluginContext`.
-- `onScan(List<Issue> issues)` - Passes the analysis results to the platform plugin. The list holds the issues of the package that are left after rule selection and `@scan:Suppress` annotations, and each plugin gets its own copy. `Issue.location()` is the compiler's `Location`, whose line range is zero-based. `Issue.message()` and `Issue.hint()` give what is wrong at that place and how to fix it: the message and hint the analyzer gave the issue, or the `description` and `hint` of its rule.
+- `onScan(List<Issue> issues)` - Passes the analysis results to the platform plugin. The list holds the issues of the package, or of every package of a workspace, that are left after rule selection and `@scan:Suppress` annotations, and each plugin gets its own copy. `Issue.location()` is the compiler's `Location`, whose line range is zero-based. `Issue.message()` and `Issue.hint()` give what is wrong at that place and how to fix it: the message and hint the analyzer gave the issue, or the `description` and `hint` of its rule.
+- `onScanComplete(CompletedScan completedScan)` - Called once when the scan is complete, after the results are saved. `CompletedScan.issues()` holds the same issues `onScan` gets, in the order the reports list them: for a workspace scan, the issues of every package. `CompletedScan.scanRoot()` is the absolute root of the workspace or package, which the paths in the saved reports are relative to, and `CompletedScan.savedReport(ReportFormat)` gives the `scan_results.json` or `scan_results.sarif` file the scan saved, or is empty when that file was not saved, such as in a platform-triggered scan of a package. The saved file also lists the suppressed issues, marked as suppressed. The default implementation calls `onScan` with `CompletedScan.issues()`, so a plugin that implements only `onScan` keeps working; override it to read the saved SARIF report instead of converting the issues. Scan tools before 0.15.0 do not call it, and call `onScan` for each package.
 
 Anything the plugin prints to `System.out` or `System.err` is written to standard error, as standard output holds only the scan results, which users redirect to a file such as `issues.json`. A child process started by the plugin writes to the streams of the process directly, so it must not inherit standard output: instead of `ProcessBuilder.inheritIO()`, read its output and print it to `System.err`, for example with `redirectErrorStream(true)` and a thread that copies `process.getInputStream()` to `System.err`. Wait for the process to exit and join the copying thread before `onScan` returns, so that no output is printed after the scan has moved on.
 
