@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
+import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Source;
 import org.testng.Assert;
@@ -339,14 +340,15 @@ public class ScanLanguageServerToolTest extends BaseTest {
         }
     }
 
-    @Test(description = "test that the editor gets the message and hint of an issue")
-    void testIssueMessageAndHint() {
+    @Test(description = "test that the editor gets the message and the hint of an issue as one text")
+    void testIssueMessage() {
         BLangDiagnosticLocation location = new BLangDiagnosticLocation("main.bal", 1, 1, 0, 5, 0, 5);
         JsonObject issue = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,
                 CoreRule.AVOID_CHECKPANIC.rule(), Source.BUILT_IN, "main.bal", "main.bal"));
         Assert.assertEquals(issue.get("message").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().name());
-        Assert.assertEquals(issue.get("issueMessage").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().description());
-        Assert.assertEquals(issue.get("hint").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().hint());
+        Rule rule = CoreRule.AVOID_CHECKPANIC.rule();
+        Assert.assertEquals(issue.get("issueMessage").getAsString(), rule.message().text() + " " + rule.hint());
+        Assert.assertFalse(issue.has("hint"));
 
         JsonObject withoutHint = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,
                 RuleFactory.createRule(1, "rule 1", RuleKind.BUG), Source.BUILT_IN, "main.bal", "main.bal"));

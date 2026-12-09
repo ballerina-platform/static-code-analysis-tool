@@ -34,7 +34,7 @@ import java.util.List;
  */
 public class Rule009Test extends StaticCodeAnalyzerTest {
     public static final String OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE =
-            "This operation always evaluates to the same value";
+            "Operations should not always evaluate to the same value";
 
     @Test(description = "test evaluate to the same value")
     void testSelfEvaluates() {

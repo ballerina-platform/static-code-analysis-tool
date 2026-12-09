@@ -32,7 +32,7 @@ import java.util.List;
  * @since 0.1.0
  */
 public class Rule002Test extends StaticCodeAnalyzerTest {
-    public static final String UNUSED_FUNCTION_PARAMETER = "Unused function parameter";
+    public static final String UNUSED_FUNCTION_PARAMETER = "Unused function parameters should be removed";
 
     @Test(description = "test unused function parameters analyzer")
     void testUnusedFunctionParameter() {

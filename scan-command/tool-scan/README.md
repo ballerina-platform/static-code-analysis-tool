@@ -103,12 +103,12 @@ Running `bal scan --list-rules` prints a table of the rules available to the wor
 
 ```
 RuleID       | Rule Kind     | Severity | Rule Name
--------------|---------------|----------|-------------------------------------------------
-ballerina:1  | CODE_SMELL    | LOW      | Avoid checkpanic
-ballerina:2  | CODE_SMELL    | LOW      | Unused function parameter
+-------------|---------------|----------|-------------------------------------------------------
+ballerina:1  | CODE_SMELL    | LOW      | "checkpanic" should not be used
+ballerina:2  | CODE_SMELL    | LOW      | Unused function parameters should be removed
 ...
-ballerina:13 | VULNERABILITY | HIGH     | Hard-coded secrets are security-sensitive
-ballerina:14 | VULNERABILITY | MEDIUM   | Non configurable secrets are security-sensitive
+ballerina:13 | VULNERABILITY | HIGH     | Secrets should not be hard-coded
+ballerina:14 | VULNERABILITY | MEDIUM   | Secrets should be read from configurable variables
 ...
 ```
 
@@ -130,9 +130,9 @@ Running `bal scan` reports each finding as a JSON issue with its location and fu
     "rule": {
       "id": "ballerina:1",
       "numericId": 1,
-      "name": "Avoid checkpanic",
-      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+      "name": "\"checkpanic\" should not be used",
+      "description": "An expression is checked with `checkpanic`, which panics instead of returning the error.",
+      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "severity": "LOW",
       "tags": [
@@ -152,19 +152,18 @@ Running `bal scan` reports each finding as a JSON issue with its location and fu
           }
         ]
       },
-      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+      "remediationEffort": "EASY",
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
     "filePath": "/home/user/bal-scan-demo/main.bal",
-    "message": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
+    "message": "`checkpanic` panics if `parseCount(\"12\")` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
   }
 ]
 ```
 
-The `message` of an issue says what is wrong at that place, and its `hint` how to fix it; the `hint` of an issue or rule is left out when there is none. An analyzer can give an issue a message and hint of its own, such as `Variable 'password' holds a hard-coded secret` and `Make 'password' a configurable variable`; otherwise the issue uses the `description` and `hint` of its rule. The rule's own `hint` applies to every issue of the rule. In the SARIF report, the message is the `message` of the result, the hint of the issue is in its `properties.hint`, and the hint of the rule is the `help` of the rule. The HTML report data holds the message and hint of each issue too.
+The `message` of an issue says what is wrong at that place, followed by how to fix it. It joins the two parts that each rule gives: its message, such as ``Parameter `retries` is never used.``, and its hint, such as ``Remove the unused parameter `retries`, or use it.``. Each part is fixed or a template, such as ``Parameter `{0}` is never used.``, which is filled in with the values that the analyzer gives for the issue. A value that is blank, longer than 60 characters, written over more than one line or holding a backtick leaves the template to its default, such as `This function parameter is never used.` An analyzer can also give an issue a message or hint of its own. A rule without a message uses its `description`, and an issue without a hint gives the message alone. Neither the JSON output nor the SARIF report has a separate hint field: in the SARIF report, the same text is the `message.text` of the result, and the hint of the rule starts "How to fix it" in its `help`.
 
 The `location` gives one-based lines and columns, as the compiler's diagnostics and the SARIF report do, and the path of the file relative to the package root, such as `modules/db/db.bal`, or to the workspace root in the output and combined report of a workspace scan. The `scan_results.json` of each workspace package gives paths relative to the root of that package, and a single Ballerina file gives its file name. The top-level `filePath` is the path of the file as the scan loaded it.
 
@@ -172,9 +171,11 @@ The issues are listed in the same order in every run and every output: by file p
 
 Only the issues are written to standard output, so `bal scan > issues.json` saves valid JSON, or SARIF with the deprecated `--format=sarif`. For SARIF, save it with `--report=sarif` and read `target/report/scan_results.sarif`. Progress messages, warnings, the issue summary, such as `3 issue(s)`, report paths, and the blank lines between sections are written to standard error.
 
-The console output is printed as sections, in this order, with one blank line between them: configuration, warnings, progress, issues, issue summary, report locations, platform output and the gate result. A section that prints nothing is left out, and warnings raised during the scan, such as unmatched suppressions, are printed before the section that follows them.
+The console output is printed as sections, in this order, with one blank line between them: build tool output, configuration, warnings, progress, issues, issue summary, report locations, platform output and the gate result. A section that prints nothing is left out, and warnings raised during the scan, such as unmatched suppressions, are printed before the section that follows them.
 
 The scan uses the dependency versions locked in `Dependencies.toml`, as `bal build --locking-mode=hard` does. A package without `Dependencies.toml` is not scanned, in the command line or the editor, and neither are its rules listed; run `bal build` first to lock its dependencies. An empty package needs none. A package whose `Dependencies.toml` is out of date is not scanned either; run `bal build`, or `bal pack` for a library, to update it. The file is out of date when it does not lock the package itself, such as after the package is renamed, or when `bal build` would change how it locks a dependency the package uses: a dependency it does not lock, such as one imported by code that a build tool generated after the last `bal build`, a dependency the package imports that it locks as a transitive dependency, since `bal build` can then pick a newer version, a dependency locked at another version, or one locked with another scope, such as `testOnly` for a dependency the sources use. The packages of a workspace that a package imports are built from source, so they need no entry. Entries for dependencies the package no longer uses are not checked, since they do not change what the scan compiles against. A package that imports a module of another package that cannot be resolved is reported with each such import, instead of with every compilation error the missing module causes. The scan does not update `Dependencies.toml`. Only the analyzers declared in `Scan.toml` are resolved by the scan, since they are not dependencies of the package. In a workspace, each package needs its own `Dependencies.toml`, and the issues of every package are printed as one document.
+
+Before compiling, `bal scan` runs the build tools of each package, the `[[tool]]` entries of `Ballerina.toml`, as `bal build` does, so that the modules they generate, such as the client of `bal persist`, exist on a clean checkout. Like `bal build`, resolving the build tools can look them up in Ballerina Central and pull a tool that is not in the local repository. A build tool that fails, or that is skipped because of an error such as invalid options, stops the scan with an error that names the package. If the build tools cannot be resolved at all, the task that runs them ends the process with its own error, as it does for `bal build`. For a package with build tools, the scan only checks that `Dependencies.toml` exists before the tools run, and compares it with the dependencies the package uses after they ran, so it must also lock the dependencies that the generated code imports, while generated code left by an earlier build stops counting once the tools replace or remove it; a generated file they leave in place is still checked. `--list-rules` and the scan in the editor do not run build tools, so they need the generated modules, for example from an earlier `bal build`.
 
 ## Scan report
 
@@ -336,20 +337,20 @@ The language-level rules below are defined within this tool.
 
 | Rule ID | Name | Kind | Severity | Description |
 |---------|------|------|----------|-------------|
-| `ballerina:1` | [Avoid checkpanic](https://ballerina.io/learn/scan-rules/#ballerina-1) | Code Smell | Low | Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled. |
-| `ballerina:2` | [Unused function parameter](https://ballerina.io/learn/scan-rules/#ballerina-2) | Code Smell | Low | A function parameter is declared but never used within the function body. |
-| `ballerina:3` | [Non isolated public function](https://ballerina.io/learn/scan-rules/#ballerina-3) | Code Smell | Low | A public function is not marked `isolated`, so it cannot be safely called from concurrently executing code. |
-| `ballerina:4` | [Non isolated public method](https://ballerina.io/learn/scan-rules/#ballerina-4) | Code Smell | Low | A public method is not marked `isolated`, so it cannot be safely called from concurrently executing code. |
-| `ballerina:5` | [Non isolated public class](https://ballerina.io/learn/scan-rules/#ballerina-5) | Code Smell | Low | A public class is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
-| `ballerina:6` | [Non isolated public object](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object is not marked isolated, so its instances cannot be safely shared across concurrently executing code. |
-| `ballerina:7` | [This operation always evaluates to true](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation always evaluates to `true` regardless of its operands' runtime values. |
-| `ballerina:8` | [This operation always evaluates to false](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation always evaluates to `false` regardless of its operands' runtime values. |
-| `ballerina:9` | [This operation always evaluates to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to the same value, either one of its operands or a constant, making the operation itself redundant. |
-| `ballerina:10` | [This variable is assigned to itself](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable is assigned to itself, which has no effect and usually signals a mistake. |
-| `ballerina:11` | [Unused class private fields](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
-| `ballerina:12` | [Invalid range expression](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds never produce any elements, making it dead code. |
-| `ballerina:13` | [Hard-coded secrets are security-sensitive](https://ballerina.io/learn/scan-rules/#ballerina-13) | Vulnerability | High | A secret such as a password, API key, or token is written in source code as a literal or a constant. |
-| `ballerina:14` | [Non configurable secrets are security-sensitive](https://ballerina.io/learn/scan-rules/#ballerina-14) | Vulnerability | Medium | A secret is taken from a non-configurable variable that holds a fixed value. |
+| `ballerina:1` | ["checkpanic" should not be used](https://ballerina.io/learn/scan-rules/#ballerina-1) | Code Smell | Low | An expression is checked with `checkpanic`, which panics instead of returning the error. |
+| `ballerina:2` | [Unused function parameters should be removed](https://ballerina.io/learn/scan-rules/#ballerina-2) | Code Smell | Low | A function parameter is declared but never used within the function body. |
+| `ballerina:3` | [Public functions should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-3) | Code Smell | Low | A public function is not marked `isolated`. |
+| `ballerina:4` | [Public methods should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-4) | Code Smell | Low | A public method is not marked `isolated`. |
+| `ballerina:5` | [Public classes should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-5) | Code Smell | Low | A public class is not marked `isolated`. |
+| `ballerina:6` | [Public objects should be "isolated"](https://ballerina.io/learn/scan-rules/#ballerina-6) | Code Smell | Low | A public object type is not marked `isolated`. |
+| `ballerina:7` | [Conditions should not always evaluate to "true"](https://ballerina.io/learn/scan-rules/#ballerina-7) | Code Smell | Low | An operation evaluates to `true` regardless of the runtime values of its operands. |
+| `ballerina:8` | [Conditions should not always evaluate to "false"](https://ballerina.io/learn/scan-rules/#ballerina-8) | Code Smell | Low | An operation evaluates to `false` regardless of the runtime values of its operands. |
+| `ballerina:9` | [Operations should not always evaluate to the same value](https://ballerina.io/learn/scan-rules/#ballerina-9) | Code Smell | Low | An operation always evaluates to one of its operands. |
+| `ballerina:10` | [Variables should not be assigned to themselves](https://ballerina.io/learn/scan-rules/#ballerina-10) | Code Smell | Low | A variable or field is assigned to itself. |
+| `ballerina:11` | [Unused private class fields should be removed](https://ballerina.io/learn/scan-rules/#ballerina-11) | Code Smell | Low | A private class field is declared but never used. |
+| `ballerina:12` | [Range expressions should not be empty](https://ballerina.io/learn/scan-rules/#ballerina-12) | Code Smell | Low | A range expression's bounds produce no elements. |
+| `ballerina:13` | [Secrets should not be hard-coded](https://ballerina.io/learn/scan-rules/#ballerina-13) | Vulnerability | High | A secret such as a password, API key or token is written in the source as a literal or a constant. |
+| `ballerina:14` | [Secrets should be read from configurable variables](https://ballerina.io/learn/scan-rules/#ballerina-14) | Vulnerability | Medium | A secret is taken from a non-configurable variable that holds a fixed value. |
 
 ### Library tools
 

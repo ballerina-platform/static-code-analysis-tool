@@ -32,7 +32,7 @@ import java.util.List;
  * @since 0.1.0
  */
 public class Rule001Test extends StaticCodeAnalyzerTest {
-    public static final String AVOID_CHECKPANIC = "Avoid checkpanic";
+    public static final String AVOID_CHECKPANIC = "\"checkpanic\" should not be used";
 
     @Test(description = "test checkpanic analyzer")
     void testCheckpanicUsage() {

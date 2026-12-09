@@ -31,7 +31,7 @@ import java.util.List;
  * @since 0.5.0
  */
 public class Rule011Test extends StaticCodeAnalyzerTest {
-    private static final String UNUSED_CLASS_PRIVATE_FIELDS = "Unused class private fields";
+    private static final String UNUSED_CLASS_PRIVATE_FIELDS = "Unused private class fields should be removed";
 
     @Test(description = "test unused private class fields")
     void testUnusedPrivateFieldsAnalyzer() {

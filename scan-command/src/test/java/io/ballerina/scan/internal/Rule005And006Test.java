@@ -39,9 +39,9 @@ import java.util.stream.Stream;
  */
 public class Rule005And006Test extends StaticCodeAnalyzerTest {
     public static final String PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT =
-            "Non isolated public object";
+            "Public objects should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT =
-            "Non isolated public class";
+            "Public classes should be \"isolated\"";
 
     @Test(description = "test non isolated public class or object analyzer")
     void testNonIsolatedPublicClassOrObjectConstructsUsage() {
@@ -90,7 +90,7 @@ public class Rule005And006Test extends StaticCodeAnalyzerTest {
         assertIssue(issueAt(issues, index++), "main.bal", 16, 0, 16, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
         assertIssue(issueAt(issues, index++), "main.bal", 19, 4, 19, 10, "ballerina:4", 4,
-                "Non isolated public method", RuleKind.CODE_SMELL);
+                "Public methods should be \"isolated\"", RuleKind.CODE_SMELL);
         Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

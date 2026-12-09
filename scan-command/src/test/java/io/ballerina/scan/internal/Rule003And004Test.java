@@ -33,11 +33,11 @@ import java.util.List;
  */
 public class Rule003And004Test extends StaticCodeAnalyzerTest {
     public static final String PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT =
-            "Non isolated public function";
+            "Public functions should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT =
-            "Non isolated public method";
+            "Public methods should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT =
-            "Non isolated public class";
+            "Public classes should be \"isolated\"";
 
     @Test(description = "test non isolated public functions analyzer")
     void testNonIsolatedPublicFunctionOrMethodConstructsUsage() {
