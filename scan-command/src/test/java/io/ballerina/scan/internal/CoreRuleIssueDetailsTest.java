@@ -145,6 +145,9 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                 {SECRET_DOCUMENT, 21, 13, "`self.password` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `self.password` from a configurable variable "
                                 + "without a default value, or from a secret store."},
+                {SECRET_DOCUMENT, 34, 13, "`passwords[2]` is set to a hard-coded secret.",
+                        "Remove the secret from the source: read `passwords[2]` from a configurable variable "
+                                + "without a default value, or from a secret store."},
                 {SECRET_DOCUMENT, 7, 13, "`passwords[\"admin\"]` is set to a hard-coded secret.",
                         "Remove the secret from the source: read `passwords[\"admin\"]` from a configurable variable "
                                 + "without a default value, or from a secret store."},
@@ -181,10 +184,12 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
         assertRuleDetails(issuesOf(DETAILS_DOCUMENT, numericId, line), reason);
     }
 
-    @Test(description = "test a secret in a map entry with an empty key uses the default message and hint of its rule")
+    @Test(description = "test a secret whose target cannot be named uses the default message and hint of its rule")
     void testSecretWithoutName() {
         assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 8), "a hard-coded secret in a map entry with an empty key");
         assertRuleDetails(issuesOf(SECRET_DOCUMENT, 14, 13), "a fixed secret in a map entry with an empty key");
+        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 29), "a secret set to a field too long to quote");
+        assertRuleDetails(issuesOf(SECRET_DOCUMENT, 13, 35), "a secret after a spread of unknown length");
     }
 
     @Test(description = "test code is quoted from its own text range, also after an invalid token")

@@ -67,6 +67,7 @@ import io.ballerina.compiler.syntax.tree.RecordFieldWithDefaultValueNode;
 import io.ballerina.compiler.syntax.tree.RemoteMethodCallActionNode;
 import io.ballerina.compiler.syntax.tree.SimpleNameReferenceNode;
 import io.ballerina.compiler.syntax.tree.SpecificFieldNode;
+import io.ballerina.compiler.syntax.tree.SpreadMemberNode;
 import io.ballerina.compiler.syntax.tree.SyntaxKind;
 import io.ballerina.compiler.syntax.tree.SyntaxTree;
 import io.ballerina.compiler.syntax.tree.TemplateExpressionNode;
@@ -84,6 +85,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -276,6 +278,21 @@ public class SecretChecker extends NodeVisitor {
         super.visit(compoundAssignmentStatementNode);
     }
 
+    // The number of members of a fixed-length list value, such as a tuple without a rest type or a sized array
+    private OptionalInt fixedLength(Node expression) {
+        Optional<TypeSymbol> type = semanticModel.typeOf(expression).map(SemanticUtils::unwrap);
+        if (type.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        if (type.get() instanceof TupleTypeSymbol tuple && tuple.restTypeDescriptor().isEmpty()) {
+            return OptionalInt.of(tuple.memberTypeDescriptors().size());
+        }
+        if (type.get() instanceof ArrayTypeSymbol array && array.size().isPresent()) {
+            return OptionalInt.of(array.size().get());
+        }
+        return OptionalInt.empty();
+    }
+
     // A target is named as it is written, such as headers["Authorization"] or self.password, without comments
     private static String targetText(Node target) {
         return StaticCodeAnalyzer.code(target).orElse("");
@@ -285,7 +302,10 @@ public class SecretChecker extends NodeVisitor {
     private static String targetName(Node target) {
         return switch (target) {
             case SimpleNameReferenceNode variable -> variable.name().text();
-            case FieldAccessExpressionNode fieldAccess -> StaticCodeAnalyzer.code(fieldAccess.fieldName()).orElse("");
+            // The whole name decides the kind; only the quoted display of a name has a length limit
+            case FieldAccessExpressionNode fieldAccess ->
+                    fieldAccess.fieldName() instanceof SimpleNameReferenceNode field
+                            ? field.name().text() : fieldAccess.fieldName().toSourceCode().trim();
             case IndexedExpressionNode memberAccess -> SecretValueResolver.memberKey(memberAccess).orElse("");
             default -> "";
         };
@@ -476,9 +496,17 @@ public class SecretChecker extends NodeVisitor {
         if (expressionNode.kind() == SyntaxKind.LIST_CONSTRUCTOR
                 && !type.map(SecretChecker::isByteArray).orElse(false)) {
             int index = 0;
+            boolean isIndexKnown = !name.isBlank();
             for (Node member : ((ListConstructorExpressionNode) expressionNode).expressions()) {
+                if (member instanceof SpreadMemberNode spread) {
+                    // A spread adds as many members as its value has, so later members keep a name only when known
+                    OptionalInt length = fixedLength(spread.expression());
+                    isIndexKnown &= length.isPresent();
+                    index += length.orElse(0);
+                    continue;
+                }
                 if (member instanceof ExpressionNode memberExpression) {
-                    validateExpression(memberExpression, kind, name.isBlank() ? "" : name + "[" + index + "]");
+                    validateExpression(memberExpression, kind, isIndexKnown ? name + "[" + index + "]" : "");
                 }
                 index++;
             }
