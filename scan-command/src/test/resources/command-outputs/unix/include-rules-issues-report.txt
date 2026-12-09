@@ -13,9 +13,9 @@
     "rule": {
       "id": "ballerina:1",
       "numericId": 1,
-      "name": "Avoid checkpanic",
-      "description": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program. Prefer `check` with explicit error handling so callers receive the error and can recover.",
+      "name": "\"checkpanic\" should not be used",
+      "description": "An expression is checked with `checkpanic`, which panics instead of returning the error.",
+      "details": "If the checked expression evaluates to an error, `checkpanic` raises a panic instead of returning the error. Unless a caller traps the panic with `trap`, it unwinds the call stack and can terminate the program.",
       "helpUri": "https://ballerina.io/learn/scan-rules/#ballerina-1",
       "severity": "LOW",
       "tags": [
@@ -35,14 +35,13 @@
           }
         ]
       },
-      "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+      "remediationEffort": "EASY",
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
     "fileName": "main.bal",
     "filePath": "<ABS_SOURCE_ROOT>/main.bal",
-    "message": "Using `checkpanic` lets an unhandled error panic and crash the program instead of being handled.",
-    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+    "message": "`checkpanic` panics if `getResult()` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "abe3e131a18957620e2937b42b1d2079:1"
     }
