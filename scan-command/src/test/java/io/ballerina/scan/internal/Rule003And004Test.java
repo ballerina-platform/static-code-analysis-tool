@@ -33,11 +33,11 @@ import java.util.List;
  */
 public class Rule003And004Test extends StaticCodeAnalyzerTest {
     public static final String PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT =
-            "Non isolated public function";
+            "Public functions should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT =
-            "Non isolated public method";
+            "Public methods should be \"isolated\"";
     public static final String PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT =
-            "Non isolated public class";
+            "Public classes should be \"isolated\"";
 
     @Test(description = "test non isolated public functions analyzer")
     void testNonIsolatedPublicFunctionOrMethodConstructsUsage() {
@@ -52,30 +52,31 @@ public class Rule003And004Test extends StaticCodeAnalyzerTest {
         staticCodeAnalyzer.analyze();
 
         List<Issue> issues = scannerContext.getReporter().getIssues();
-        Assert.assertEquals(issues.size(), 12);
-        assertIssue(issues.get(0), documentName, 16, 0, 16, 6, "ballerina:3", 3,
+        int index = 0;
+        assertIssue(issueAt(issues, index++), documentName, 16, 0, 16, 6, "ballerina:3", 3,
                 PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 63, 4, 63, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 63, 4, 63, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 67, 4, 67, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 67, 4, 67, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 75, 4, 75, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 75, 4, 75, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 89, 4, 89, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 89, 4, 89, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(5), documentName, 97, 4, 97, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 97, 4, 97, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(6), documentName, 102, 0, 102, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 102, 0, 102, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(7), documentName, 111, 4, 111, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 111, 4, 111, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(8), documentName, 133, 4, 133, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 133, 4, 133, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(9), documentName, 146, 0, 146, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 146, 0, 146, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(10), documentName, 155, 4, 155, 10, "ballerina:4", 4,
+        assertIssue(issueAt(issues, index++), documentName, 155, 4, 155, 10, "ballerina:4", 4,
                 PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(11), documentName, 180, 0, 180, 6, "ballerina:5", 5,
+        assertIssue(issueAt(issues, index++), documentName, 180, 0, 180, 6, "ballerina:5", 5,
                 PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

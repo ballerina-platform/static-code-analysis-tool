@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
+import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Source;
 import org.testng.Assert;
@@ -153,6 +154,42 @@ public class ScanLanguageServerToolTest extends BaseTest {
         Assert.assertTrue(response.get("success").getAsBoolean(), "Should succeed");
         Assert.assertEquals(response.get("ruleId").getAsString(), "ballerina:1");
         Assert.assertTrue(response.get("message").getAsString().contains("removed successfully"));
+    }
+
+    @Test(description = "test removeGlobalExclusion fails when a provider:* entry still excludes the rule")
+    void testRemoveGlobalExclusionCoveredByProviderEntry() throws IOException {
+        Path projectDir = testProjectDir.resolve("provider-exclusion");
+        Files.createDirectories(projectDir);
+        Path projectScanToml = projectDir.resolve("Scan.toml");
+        Files.writeString(projectScanToml, "[rule]\nexclude = [\"ballerina:*\", \"ballerina:1\"]\n");
+
+        String result = ScanLanguageServerTool.removeGlobalExclusion(projectDir.toString(), "ballerina:1");
+
+        JsonObject response = JsonParser.parseString(result).getAsJsonObject();
+        Assert.assertFalse(response.get("success").getAsBoolean(), result);
+        Assert.assertTrue(response.get("message").getAsString().contains("'ballerina:*'"), result);
+        String scanToml = Files.readString(projectScanToml);
+        Assert.assertTrue(scanToml.contains("\"ballerina:*\""), scanToml);
+        Assert.assertFalse(scanToml.contains("\"ballerina:1\""), scanToml);
+
+        result = ScanLanguageServerTool.removeGlobalExclusion(projectDir.toString(), "ballerina:*");
+        Assert.assertTrue(JsonParser.parseString(result).getAsJsonObject().get("success").getAsBoolean(), result);
+    }
+
+    @Test(description = "test removeGlobalExclusion finds a provider:* entry in a [rule] table written quoted")
+    void testRemoveGlobalExclusionCoveredByProviderEntryInQuotedTable() throws IOException {
+        Path projectDir = testProjectDir.resolve("quoted-provider-exclusion");
+        Files.createDirectories(projectDir);
+        Path projectScanToml = projectDir.resolve("Scan.toml");
+        String scanToml = "[\"rule\"]\nexclude = [\"ballerina:*\"]\n";
+        Files.writeString(projectScanToml, scanToml);
+
+        String result = ScanLanguageServerTool.removeGlobalExclusion(projectDir.toString(), "ballerina:1");
+
+        JsonObject response = JsonParser.parseString(result).getAsJsonObject();
+        Assert.assertFalse(response.get("success").getAsBoolean(), result);
+        Assert.assertTrue(response.get("message").getAsString().contains("'ballerina:*'"), result);
+        Assert.assertEquals(Files.readString(projectScanToml), scanToml);
     }
 
     @Test(description = "test removeGlobalExclusion with null ruleId returns error")
@@ -303,14 +340,15 @@ public class ScanLanguageServerToolTest extends BaseTest {
         }
     }
 
-    @Test(description = "test that the editor gets the message and hint of an issue")
-    void testIssueMessageAndHint() {
+    @Test(description = "test that the editor gets the message and the hint of an issue as one text")
+    void testIssueMessage() {
         BLangDiagnosticLocation location = new BLangDiagnosticLocation("main.bal", 1, 1, 0, 5, 0, 5);
         JsonObject issue = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,
                 CoreRule.AVOID_CHECKPANIC.rule(), Source.BUILT_IN, "main.bal", "main.bal"));
         Assert.assertEquals(issue.get("message").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().name());
-        Assert.assertEquals(issue.get("issueMessage").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().description());
-        Assert.assertEquals(issue.get("hint").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().hint());
+        Rule rule = CoreRule.AVOID_CHECKPANIC.rule();
+        Assert.assertEquals(issue.get("issueMessage").getAsString(), rule.message().text() + " " + rule.hint());
+        Assert.assertFalse(issue.has("hint"));
 
         JsonObject withoutHint = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,
                 RuleFactory.createRule(1, "rule 1", RuleKind.BUG), Source.BUILT_IN, "main.bal", "main.bal"));

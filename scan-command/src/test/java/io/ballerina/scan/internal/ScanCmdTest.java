@@ -22,9 +22,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.ballerina.cli.launcher.BLauncherException;
+import io.ballerina.cli.launcher.LauncherUtils;
+import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.PackageManifest;
 import io.ballerina.projects.Project;
+import io.ballerina.projects.buildtools.ToolContext;
 import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
+import io.ballerina.projects.environment.PackageLockingMode;
 import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
@@ -37,6 +43,9 @@ import io.ballerina.scan.Source;
 import io.ballerina.scan.Standards;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanUtils;
+import io.ballerina.tools.diagnostics.DiagnosticFactory;
+import io.ballerina.tools.diagnostics.DiagnosticInfo;
+import io.ballerina.tools.diagnostics.DiagnosticSeverity;
 import org.testng.Assert;
 import org.testng.SkipException;
 import org.testng.annotations.AfterTest;
@@ -48,6 +57,7 @@ import picocli.CommandLine;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -68,6 +78,7 @@ import static io.ballerina.scan.TestConstants.LINUX_LINE_SEPARATOR;
 import static io.ballerina.scan.TestConstants.WINDOWS_LINE_SEPARATOR;
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINAX_ORG;
 import static io.ballerina.scan.internal.ScanToolConstants.BALLERINA_ORG;
+import static io.ballerina.scan.utils.DiagnosticCode.BUILD_TOOLS_FAILED;
 import static io.ballerina.scan.utils.DiagnosticCode.COMPILATION_CONTAINS_ERRORS;
 import static io.ballerina.scan.utils.DiagnosticCode.EMPTY_PACKAGE;
 import static io.ballerina.scan.utils.DiagnosticCode.MISSING_DEPENDENCIES_TOML;
@@ -1231,6 +1242,67 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a provider followed by :* in Scan.toml excludes every rule of that provider")
+    void testExcludeAllRulesOfProviderInScanToml() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources")
+                .resolve("bal-project-with-exclude-rule-configurations");
+        Path scanToml = ballerinaProject.resolve("Scan.toml");
+        Path resultsFile = ballerinaProject.resolve("target").resolve("report").resolve("scan_results.json");
+        String original = Files.readString(scanToml);
+        Files.writeString(scanToml, original.replace("\"ballerina:1\"",
+                "\"ballerina:*\", \"ballerinax/example_module_static_code_analyzer:*\""));
+        System.setProperty("user.dir", ballerinaProject.toString());
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            scanCmd.execute();
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            // ballerina:* names the core rules only, not those of the ballerina org's analyzers
+            Assert.assertEquals(reportedRuleIds(resultsFile), List.of(
+                    "ballerina/example_module_static_code_analyzer:1",
+                    "exampleOrg/example_module_static_code_analyzer:1"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.writeString(scanToml, original);
+            Files.deleteIfExists(resultsFile);
+        }
+    }
+
+    @Test(description = "test a provider followed by :* in --include-rules includes every rule of that provider")
+    void testIncludeAllRulesOfProviderOption() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources")
+                .resolve("bal-project-with-analyzer-configurations");
+        Path resultsFile = ballerinaProject.resolve("target").resolve("report").resolve("scan_results.json");
+        System.setProperty("user.dir", ballerinaProject.toString());
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs("--include-rules=exampleOrg/example_module_static_code_analyzer:*");
+            scanCmd.execute();
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertEquals(reportedRuleIds(resultsFile),
+                    List.of("exampleOrg/example_module_static_code_analyzer:1"));
+
+            scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs("--include-rules=unknownOrg/unknown_analyzer:*");
+            scanCmd.execute();
+            output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 2, output);
+            Assert.assertTrue(output.contains("unknown rule 'unknownOrg/unknown_analyzer:*'"), output);
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.deleteIfExists(resultsFile);
+        }
+    }
+
+    private static List<String> reportedRuleIds(Path resultsFile) throws IOException {
+        List<String> ruleIds = new ArrayList<>();
+        JsonParser.parseString(Files.readString(resultsFile, StandardCharsets.UTF_8)).getAsJsonArray()
+                .forEach(issue -> ruleIds.add(issue.getAsJsonObject().getAsJsonObject("rule").get("id")
+                        .getAsString()));
+        return ruleIds.stream().sorted().toList();
+    }
+
     @Test(description = "test scan command with include and exclude rules Scan.toml configurations")
     void testScanCommandWithIncludeAndExcludeRulesScanTomlConfigurations() throws IOException {
         Path ballerinaProject = testResources.resolve("test-resources")
@@ -1622,6 +1694,393 @@ public class ScanCmdTest extends BaseTest {
         } finally {
             ProjectUtils.deleteDirectory(root);
         }
+    }
+
+    @Test(description = "test the message of a launcher exception is read from its messages, or is its class name")
+    void testDescribeLauncherException() {
+        Assert.assertEquals(ScanFailure.describe(
+                LauncherUtils.createLauncherException("build tool execution contains errors")),
+                "build tool execution contains errors");
+        Assert.assertEquals(ScanFailure.describe(new BLauncherException()), "no error message was given");
+        Assert.assertEquals(ScanFailure.describe(new LauncherMessagesException("error: first", "error: second")),
+                "first" + System.lineSeparator() + "second");
+        // A tool that throws an exception without a message is wrapped as 'error: null'
+        Assert.assertEquals(ScanFailure.describe(new LauncherMessagesException("error: null")),
+                "no error message was given");
+    }
+
+    private static final class LauncherMessagesException extends BLauncherException {
+        private final List<String> messages;
+
+        LauncherMessagesException(String... messages) {
+            this.messages = List.of(messages);
+        }
+
+        @Override
+        public List<String> getMessages() {
+            return messages;
+        }
+    }
+
+    @Test(description = "test the build tools of a package run before the scan, and a tool that fails stops it",
+            dataProvider = "build-tool-targets")
+    void testScanCommandRunsBuildTools(boolean workspace, String header) throws IOException {
+        Path root = Files.createTempDirectory("scan-build-tools");
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.nonexistenttool]]
+                    id = "generate"
+                    targetModule = "tools.generated"
+                    """, StandardOpenOption.APPEND);
+            if (workspace) {
+                Files.writeString(root.resolve("Ballerina.toml"), """
+                        [workspace]
+                        packages = ["tools"]
+                        """);
+            }
+            System.setProperty("user.dir", (workspace ? root : ballerinaProject).toString());
+            // Offline, so that the tool is not looked up in Ballerina Central
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                BuildOptions buildOptions() {
+                    return BuildOptions.builder().setLockingMode(PackageLockingMode.HARD).setOffline(true).build();
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.startsWith(header), output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "build tool execution contains errors")), output);
+            Assert.assertSame(Thread.currentThread().getContextClassLoader(), contextClassLoader);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test the modules a build tool generates are scanned, and the context class loader the "
+            + "tool changes is restored")
+    void testScanCommandScansGeneratedModules() throws IOException {
+        Path root = Files.createTempDirectory("scan-generated-modules");
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.generator]]
+                    id = "generate"
+                    targetModule = "tools.gen"
+                    """, StandardOpenOption.APPEND);
+            Files.writeString(ballerinaProject.resolve("generated.bal"), """
+                    import tools.gen;
+
+                    function useGenerated() returns int => gen:value();
+                    """);
+            List<Path> generatedFor = new ArrayList<>();
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    generatedFor.add(buildProject.sourceRoot());
+                    Path module = buildProject.sourceRoot().resolve("generated").resolve("gen");
+                    try {
+                        Files.createDirectories(module);
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    // The task starts with a blank line, which ends with \r\n on Windows
+                    toolStream.print("\r\n");
+                    toolStream.println("\tgenerator(generate)");
+                    Thread.currentThread().setContextClassLoader(ClassLoader.getSystemClassLoader());
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertEquals(generatedFor, List.of(ballerinaProject));
+            Assert.assertTrue(output.startsWith("\tgenerator(generate)\n\nRunning Scans\n"), output);
+            Assert.assertSame(Thread.currentThread().getContextClassLoader(), contextClassLoader);
+        } finally {
+            Thread.currentThread().setContextClassLoader(contextClassLoader);
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test --list-rules does not run the build tools of a package")
+    void testListRulesDoesNotRunBuildTools() throws IOException {
+        Path root = Files.createTempDirectory("list-rules-build-tools");
+        try {
+            Path ballerinaProject = createToolPackage(root, "nonexistenttool", true);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream);
+            try {
+                new CommandLine(scanCmd).parseArgs("--list-rules");
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertFalse(output.contains("Executing Build Tools"), output);
+            Assert.assertTrue(output.contains("ballerina:1"), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a package whose modules are all generated needs Dependencies.toml once they are")
+    void testGeneratedPackageRequiresDependenciesToml() throws IOException {
+        Path root = Files.createTempDirectory("generated-package");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator", false);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    Path module = buildProject.sourceRoot().resolve("generated").resolve("gen");
+                    try {
+                        Files.createDirectories(module);
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(MISSING_DEPENDENCIES_TOML,
+                    "demo/tools")), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a build tool that fails to load stops the scan with an error that names the package")
+    void testBuildToolLinkageError() throws IOException {
+        Path root = Files.createTempDirectory("build-tool-linkage-error");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator", true);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    throw new NoClassDefFoundError("io/example/Missing");
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "io/example/Missing")), output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    // A package with a [[tool]] entry of the given tool for tools.gen; with sources, main.bal and Dependencies.toml
+    private static Path createToolPackage(Path root, String tool, boolean withSources) throws IOException {
+        Path pkg = Files.createDirectories(root.resolve("tools"));
+        Files.writeString(pkg.resolve("Ballerina.toml"), """
+                [package]
+                org = "demo"
+                name = "tools"
+                version = "0.1.0"
+
+                [[tool.TOOL]]
+                id = "generate"
+                targetModule = "tools.gen"
+                """.replace("TOOL", tool));
+        if (withSources) {
+            Files.writeString(pkg.resolve("main.bal"), """
+                    public function main() {
+                    }
+                    """);
+            Files.writeString(pkg.resolve("Dependencies.toml"), """
+                    [ballerina]
+                    dependencies-toml-version = "2"
+
+                    [[package]]
+                    org = "demo"
+                    name = "tools"
+                    version = "0.1.0"
+                    modules = [
+                    \t{org = "demo", packageName = "tools", moduleName = "tools"}
+                    ]
+                    """);
+        }
+        return pkg;
+    }
+
+    @Test(description = "test a package whose build tools generate code that imports a dependency its "
+            + "Dependencies.toml does not lock is not scanned, after the tool output, and Dependencies.toml is not "
+            + "changed")
+    void testUnlockedDependenciesOfGeneratedModules() throws IOException {
+        Path root = Files.createTempDirectory("generated-unlocked-dependencies");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.generator]]
+                    id = "generate"
+                    targetModule = "tools.gen"
+                    """, StandardOpenOption.APPEND);
+            // The module an earlier build generated, which imports only dependencies that are locked
+            Path module = Files.createDirectories(ballerinaProject.resolve("generated").resolve("gen"));
+            Files.writeString(module.resolve("value.bal"), """
+                    import ballerina/lang.regexp as _;
+
+                    public function value() returns int => 1;
+                    """);
+            String dependenciesToml = Files.readString(ballerinaProject.resolve("Dependencies.toml"));
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    try {
+                        Files.writeString(module.resolve("value.bal"), """
+                                import ballerina/lang.regexp as _;
+                                import ballerina/lang.array as _;
+
+                                public function value() returns int => 1;
+                                """);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    toolStream.println("\tgenerator(generate)");
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.startsWith("\tgenerator(generate)\n\nbal scan: error: cannot scan package "
+                    + "'demo/tools': its Dependencies.toml is out of date, as it does not lock "), output);
+            String error = output.lines().filter(line -> line.contains("does not lock")).findFirst().orElseThrow();
+            Assert.assertTrue(error.contains("'ballerina/lang.array'") && !error.contains("'ballerina/lang.regexp'"),
+                    error);
+            Assert.assertEquals(Files.readString(ballerinaProject.resolve("Dependencies.toml")), dependenciesToml);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test generated code that an earlier build left, which imports a dependency that "
+            + "Dependencies.toml does not lock, does not fail the scan when the build tools regenerate it without "
+            + "that import")
+    void testStaleGeneratedModuleIsRegeneratedBeforeTheLockCheck() throws IOException {
+        Path root = Files.createTempDirectory("stale-generated-module");
+        try {
+            Path ballerinaProject = LockedPackages.create(root, "tools", true);
+            Files.writeString(ballerinaProject.resolve("Ballerina.toml"), """
+
+                    [[tool.generator]]
+                    id = "generate"
+                    targetModule = "tools.gen"
+                    """, StandardOpenOption.APPEND);
+            Path module = Files.createDirectories(ballerinaProject.resolve("generated").resolve("gen"));
+            Files.writeString(module.resolve("value.bal"), """
+                    import ballerina/lang.array as _;
+
+                    public function value() returns int => 1;
+                    """);
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    try {
+                        Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a build tool that the task skips for an error, such as invalid options, stops the "
+            + "scan instead of leaving the modules an earlier build generated to be scanned")
+    void testSkippedBuildToolFailsTheScan() throws IOException {
+        Path root = Files.createTempDirectory("skipped-build-tool");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator", true);
+            // The module an earlier build generated, which the skipped tool would have replaced
+            Path module = Files.createDirectories(ballerinaProject.resolve("generated").resolve("gen"));
+            Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream, boolean workspace) {
+                    // As the task reports invalid options on the tool's context and skips the tool
+                    PackageManifest.Tool tool = buildProject.currentPackage().manifest().tools().getFirst();
+                    ToolContext toolContext = ToolContext.from(tool, buildProject.currentPackage(), toolStream);
+                    toolContext.reportDiagnostic(DiagnosticFactory.createDiagnostic(new DiagnosticInfo("BCE5303",
+                            "tool options validation failed", DiagnosticSeverity.ERROR), tool.type().location()));
+                    buildProject.setToolContextMap(Map.of(tool.id(), toolContext));
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "build tool execution contains errors")), output);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @DataProvider(name = "build-tool-targets")
+    Object[][] buildToolTargets() {
+        return new Object[][]{
+                {false, "Executing Build Tools\n"},
+                {true, "Executing Build Tools\n\tdemo/tools:0.1.0\n"},
+        };
     }
 
     @Test(description = "test a workspace prints the issues of all its packages as one document on standard output")

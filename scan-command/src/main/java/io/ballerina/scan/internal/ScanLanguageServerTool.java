@@ -190,6 +190,11 @@ public class ScanLanguageServerTool {
             copyWorkspaceScanToml(projectPath, scanTomlPath.get(),
                     workspaceFile -> workspaceFile.getRulesToExclude().contains(rule));
             ScanTomlWriter.removeGlobalExclusion(scanTomlPath.get(), normalizedRuleId);
+            Optional<String> providerExclusion = providerExclusion(projectPath, scanTomlPath.get(), normalizedRuleId);
+            if (providerExclusion.isPresent()) {
+                return GSON.toJson(new ScanMutationResponse(false, normalizedRuleId, "Rule '" + normalizedRuleId
+                        + "' is still excluded by '" + providerExclusion.get() + "' in " + Constants.SCAN_FILE));
+            }
 
             return GSON.toJson(new ScanMutationResponse(true, normalizedRuleId,
                     "Global exclusion removed successfully."));
@@ -200,6 +205,31 @@ public class ScanLanguageServerTool {
             return GSON.toJson(new ScanMutationResponse(false, null,
                     "Failed to remove global exclusion due to unexpected error: " + e.getMessage()));
         }
+    }
+
+    /**
+     * Returns the entry, such as {@code ballerina:*}, that excludes every rule of the provider of a rule in the
+     * Scan.toml file that applies to a package: its own file, or else the file of its workspace.
+     *
+     * @param projectPath  the root of the package
+     * @param scanTomlPath the Scan.toml file of the package
+     * @param ruleId       the ID of the rule
+     * @return the entry, or empty if no such entry excludes the rule
+     * @throws IOException if the Scan.toml file of the package cannot be read
+     */
+    private static Optional<String> providerExclusion(Path projectPath, Path scanTomlPath, String ruleId)
+            throws IOException {
+        String providerEntry = RuleSelection.allRulesOfProvider(ruleId);
+        if (providerEntry == null || providerEntry.equals(ruleId)) {
+            return Optional.empty();
+        }
+        ScanTomlFile.RuleToFilter providerRule = new ScanTomlFile.RuleToFilter(providerEntry);
+        boolean excluded = Files.exists(scanTomlPath)
+                ? ScanTomlWriter.excludes(scanTomlPath, providerEntry)
+                : ScanUtils.readEnclosingWorkspaceScanToml(projectPath)
+                        .map(workspaceFile -> workspaceFile.getRulesToExclude().contains(providerRule))
+                        .orElse(false);
+        return excluded ? Optional.of(providerEntry) : Optional.empty();
     }
 
     /**
@@ -469,10 +499,7 @@ public class ScanLanguageServerTool {
         if (issue.rule() != null) {
             obj.addProperty("ruleId", issue.rule().id());
             obj.addProperty("message", issue.rule().name());
-            obj.addProperty("issueMessage", issue.message());
-            if (issue.hint() != null) {
-                obj.addProperty("hint", issue.hint());
-            }
+            obj.addProperty("issueMessage", IssueImpl.text(issue));
             String ruleKind = issue.rule().kind() != null ? issue.rule().kind().name() : "UNKNOWN";
             obj.addProperty("severity", issue.rule().kind() != null ? issue.rule().kind().toString() : "MEDIUM");
             obj.addProperty("ruleKind", ruleKind);

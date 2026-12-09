@@ -55,8 +55,8 @@ public interface Rule {
     RuleKind kind();
 
     /**
-     * Returns the human-readable name of the rule. Defaults to {@link #description()} when not
-     * overridden.
+     * Returns the title of the rule, which says what should or should not be done, such as
+     * {@code "checkpanic" should not be used}. Defaults to {@link #description()} when not overridden.
      *
      * @return name of the rule
      */
@@ -112,12 +112,68 @@ public interface Rule {
 
     /**
      * Returns a short instruction on how to fix an issue of the rule, which applies to every issue of the rule, or
-     * {@code null} when the rule has none. An issue can give its own hint through {@link IssueDetails}.
+     * {@code null} when the rule has none: the fixed hint, or the default of the {@link #hintText()} template. An
+     * issue can give its own hint through {@link IssueDetails}.
      *
      * @return hint of the rule, or {@code null}
      * @since 0.15.0
      */
     default String hint() {
+        return null;
+    }
+
+    /**
+     * Returns the hint of the issues of the rule: a fixed hint, or a template that names the code of each issue,
+     * filled in with the values the analyzer gives through {@link IssueDetails.Builder#argument(String, String)}.
+     * Defaults to the {@link #hint()} of the rule as a fixed hint.
+     *
+     * @return the hint of the rule, or {@code null} when it has none
+     * @since 0.15.0
+     */
+    default RuleText hintText() {
+        String hint = hint();
+        return hint == null || hint.isBlank() ? null : RuleText.fixed(hint);
+    }
+
+    /**
+     * Returns what the rule does not report, and why, one exception per entry.
+     *
+     * @return the exceptions of the rule, or an empty list when it has none
+     * @since 0.15.0
+     */
+    default List<String> exceptions() {
+        return List.of();
+    }
+
+    /**
+     * Returns what is wrong at the spot of each issue of the rule: a fixed message, or a template filled in with the
+     * values the analyzer gives through {@link IssueDetails.Builder#argument(String, String)}. An issue of a rule
+     * without a message uses the {@link #description()} of the rule.
+     *
+     * @return the message of the rule, or {@code null} when it has none
+     * @since 0.15.0
+     */
+    default RuleText message() {
+        return null;
+    }
+
+    /**
+     * Returns the effort a typical fix of an issue of the rule takes.
+     *
+     * @return the remediation effort of the rule, {@link RemediationEffort#TRIVIAL} unless the rule gives one
+     * @since 0.15.0
+     */
+    default RemediationEffort remediationEffort() {
+        return RemediationEffort.TRIVIAL;
+    }
+
+    /**
+     * Returns the code examples of the rule.
+     *
+     * @return the examples, or {@code null} when the rule has none
+     * @since 0.15.0
+     */
+    default RuleExamples examples() {
         return null;
     }
 }

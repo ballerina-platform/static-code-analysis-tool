@@ -18,12 +18,11 @@
 
 package io.ballerina.scan.internal;
 
-import com.google.gson.Gson;
 import io.ballerina.scan.Rule;
+import io.ballerina.scan.utils.ScanToolException;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -77,6 +76,9 @@ enum CoreRule {
 
     private static final class CoreRulesEngine {
 
+        // Names the core rules in the diagnostics of RulesFile, where an analyzer has its package name
+        private static final String CORE_RULES_SOURCE = "ballerina";
+
         private static final Map<Integer, Rule> RULES_BY_ID = loadRules();
 
         private static Rule getRule(int numericId) {
@@ -93,15 +95,13 @@ enum CoreRule {
                 if (input == null) {
                     throw new IllegalStateException("Missing core rules metadata resource: " + resourcePath);
                 }
-                String content = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-                CoreRuleDefinition[] definitions = new Gson().fromJson(content, CoreRuleDefinition[].class);
                 Map<Integer, Rule> rulesById = new HashMap<>();
-                for (CoreRuleDefinition definition : definitions) {
-                    Rule rule = RuleFactory.createCoreRule(definition.toRuleBuilder());
+                for (RuleImpl.Builder builder : RulesFile.loadRules(CORE_RULES_SOURCE, RulesFile.read(input))) {
+                    Rule rule = RuleFactory.createCoreRule(builder);
                     rulesById.put(rule.numericId(), rule);
                 }
                 return rulesById;
-            } catch (IOException ex) {
+            } catch (IOException | ScanToolException ex) {
                 throw new IllegalStateException("Failed to load core rules metadata: " + resourcePath, ex);
             }
         }
