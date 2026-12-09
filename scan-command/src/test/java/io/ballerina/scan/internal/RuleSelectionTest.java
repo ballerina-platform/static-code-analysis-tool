@@ -56,4 +56,20 @@ public class RuleSelectionTest {
         Assert.assertFalse(RuleSelection.matchesAnyRule("exampleOrg/other:*", ruleIds));
         Assert.assertFalse(RuleSelection.matchesAnyRule("exampleOrg/examplePlugin:1", ruleIds));
     }
+
+    @Test(description = "test an entry matches a rule by its ID or by its provider followed by :*")
+    void testMatches() {
+        Assert.assertTrue(RuleSelection.matches("exampleOrg/examplePlugin:1", "exampleOrg/examplePlugin:1"));
+        Assert.assertTrue(RuleSelection.matches("exampleOrg/examplePlugin:*", "exampleOrg/examplePlugin:1"));
+        Assert.assertFalse(RuleSelection.matches("exampleOrg/examplePlugin:2", "exampleOrg/examplePlugin:1"));
+        Assert.assertFalse(RuleSelection.matches("exampleOrg/examplePlugin:*", "noProvider"));
+    }
+
+    @Test(description = "test a rule ID without a provider is matched only by itself")
+    void testRuleIdWithoutProvider() {
+        Assert.assertNull(RuleSelection.allRulesOfProvider("noProvider"));
+        RuleSelection selection = new RuleSelection(List.of(), List.of("exampleOrg/examplePlugin:*"));
+        Assert.assertTrue(selection.selects("noProvider"));
+        Assert.assertFalse(new RuleSelection(List.of(), List.of("noProvider")).selects("noProvider"));
+    }
 }
