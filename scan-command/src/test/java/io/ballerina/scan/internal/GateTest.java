@@ -400,6 +400,17 @@ public class GateTest extends BaseTest {
             Assert.assertTrue(run.errorReport().contains("error: unknown rule 'ballerina:999'; it is not a rule of "
                     + "the scan tool"), run.output());
             Assert.assertFalse(run.output().contains("Running Scans"), run.output());
+
+            // A provider followed by :* is known when the provider has a rule
+            Files.writeString(shared, """
+                    [rule]
+                    exclude = ["ballerina:*", "ballerina:2", "exampleOrg/example_module_static_code_analyzer:*"]
+                    """);
+            run = scan(gateConfigProject);
+            Assert.assertEquals(run.exitCode(), 0, run.output());
+            Assert.assertFalse(run.output().contains("'ballerina:"), run.output());
+            Assert.assertTrue(run.output().contains("'exampleOrg/example_module_static_code_analyzer:*' in [rule] "
+                    + "of "), run.output());
         } finally {
             Files.writeString(ballerinaToml, original);
             Files.deleteIfExists(shared);

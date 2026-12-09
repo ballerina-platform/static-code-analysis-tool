@@ -341,18 +341,34 @@ public final class ScanUtils {
      * @since 0.11.1
      */
     public static void requireLockedDependencies(Project project) {
+        requireDependenciesToml(project);
         if (project.kind() != ProjectKind.BUILD_PROJECT) {
             return;
         }
         Package currentPackage = project.currentPackage();
         String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
-        if (currentPackage.dependenciesToml().isEmpty()) {
-            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
-        }
         List<String> changes = dependenciesTomlChanges(currentPackage);
         if (!changes.isEmpty()) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.OUTDATED_DEPENDENCIES_TOML, packageName,
                     joinWith(changes, "and")));
+        }
+    }
+
+    /**
+     * Fails when a package has no Dependencies.toml, without comparing it with the dependencies the package uses.
+     * Report an empty package as empty before this check, since it needs none.
+     *
+     * @param project the project to scan
+     * @throws ScanToolException if the project is a package without a Dependencies.toml
+     */
+    public static void requireDependenciesToml(Project project) {
+        if (project.kind() != ProjectKind.BUILD_PROJECT) {
+            return;
+        }
+        Package currentPackage = project.currentPackage();
+        if (currentPackage.dependenciesToml().isEmpty()) {
+            String packageName = currentPackage.packageOrg().value() + "/" + currentPackage.packageName().value();
+            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.MISSING_DEPENDENCIES_TOML, packageName));
         }
     }
 

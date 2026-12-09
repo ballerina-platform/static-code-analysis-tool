@@ -115,6 +115,13 @@ Define the rules to exclude in the analysis:
 exclude = ["ballerina:1", "ballerina/io:1"]
 ```
 
+To include or exclude every rule of a provider, give the provider followed by `:*`, such as `exampleOrg/examplePlugin:*` for every rule of an analyzer, or `ballerina:*` for every core rule. `ballerina:*` does not name the rules of analyzers of the `ballerina` organization, such as `ballerina/io:2`. The same form can be given to `--include-rules` and `--exclude-rules`.
+
+```toml
+[rule]
+exclude = ["exampleOrg/examplePlugin:*"]
+```
+
 Rules can be either included or excluded, not both: a `[rule]` table that sets both stops the scan with an error that gives its location, and so does using `--include-rules` together with `--exclude-rules`. A value that is not an array of rule IDs, or an unknown key in the `[rule]` table, also stops the scan with an error that gives its location.
 
 Each rule ID in a package's own `Scan.toml` must be a rule of the package: a core rule, or a rule of an analyzer the package uses. An ID that is not, such as a mistyped one, stops the scan with an error that gives its location, exit code `1`, as an unknown ID in `--include-rules` or `--exclude-rules` does with exit code `2`, which is reported first. A `Scan.toml` shared by several packages, such as a remote one or a `configPath` outside the package, may name a rule of an analyzer that only some of them use, so such a rule is a warning for a package that lacks it. A core rule ID, such as `ballerina:999`, that is not a rule of the scan tool is an error in any `Scan.toml`, reported before the package is scanned. Run `bal scan --list-rules` to see the rules of the package.
