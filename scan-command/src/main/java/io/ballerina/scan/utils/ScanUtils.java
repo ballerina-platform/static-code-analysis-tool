@@ -49,6 +49,7 @@ import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Severity;
+import io.ballerina.scan.Source;
 import io.ballerina.scan.Standards;
 import io.ballerina.scan.SuppressedIssue;
 import io.ballerina.scan.internal.IssueImpl;
@@ -87,6 +88,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -136,6 +138,7 @@ import static io.ballerina.scan.utils.Constants.RULES_TABLE;
 import static io.ballerina.scan.utils.Constants.SARIF_PROBLEM_SEVERITY;
 import static io.ballerina.scan.utils.Constants.SARIF_REMEDIATION_EFFORT;
 import static io.ballerina.scan.utils.Constants.SARIF_SCHEMA;
+import static io.ballerina.scan.utils.Constants.SARIF_SRCROOT;
 import static io.ballerina.scan.utils.Constants.SARIF_SECURITY_SEVERITY;
 import static io.ballerina.scan.utils.Constants.SARIF_SECURITY_TAG;
 import static io.ballerina.scan.utils.Constants.SARIF_TOOL_NAME;
@@ -217,9 +220,6 @@ public final class ScanUtils {
     private static final Map<String, String> TOP_LEVEL_TABLES = tableForms(List.of(ANALYZER_TABLE, PLATFORM_TABLE),
             List.of(RULES_TABLE, SUPPRESSION_TABLE, GATE_TABLE, ANALYSIS_TABLE));
     private static final String TABLE_VALUES = joinWith(TOP_LEVEL_TABLES.values(), "or");
-    // A workspace Scan.toml cannot set platforms
-    private static final String WORKSPACE_TABLE_VALUES = joinWith(TOP_LEVEL_TABLES.entrySet().stream()
-            .filter(table -> !table.getKey().equals(PLATFORM_TABLE)).map(Map.Entry::getValue).toList(), "or");
     // Sorts after any root, so that a file with no path on disk comes after the files on disk
     private static final String NO_ROOT = "\uffff";
     private static final Comparator<Issue> LOCATION_AND_RULE_ORDER = Comparator
@@ -528,9 +528,18 @@ public final class ScanUtils {
      * and for a document with no path on disk, whose path is only its name.
      */
     private static String toReportPath(IssueImpl issue, Path root) {
+        String relativePath = toRelativeReportPath(issue, root);
+        return relativePath == null ? issue.location().lineRange().fileName() : relativePath;
+    }
+
+    /**
+     * Returns the path of the file of an issue relative to the root, with forward slashes, or null when the file has
+     * no path under the root.
+     */
+    private static String toRelativeReportPath(IssueImpl issue, Path root) {
         Path path = Paths.get(issue.filePath());
         String relativePath = path.isAbsolute() ? toRelativePath(root, path) : null;
-        return relativePath == null || relativePath.isEmpty() ? issue.location().lineRange().fileName() : relativePath;
+        return relativePath == null || relativePath.isEmpty() ? null : relativePath;
     }
 
     private static void addPartialFingerprints(JsonObject result, Issue issue) {
@@ -577,9 +586,25 @@ public final class ScanUtils {
      */
     public static String convertIssuesToSarifString(List<Issue> issues, Project project,
                                                     Map<Issue, SuppressedIssue> suppressions) {
+        return convertIssuesToSarifString(issues, project.sourceRoot(), suppressions);
+    }
+
+    /**
+     * Returns the SARIF (Static Analysis Results Interchange Format) {@link String} representation of generated
+     * issues, with the path of each file under the root given relative to {@value Constants#SARIF_SRCROOT}, which the
+     * run maps to the root.
+     *
+     * @param issues       generated issues, including suppressed ones
+     * @param root         the directory the paths of the files are given relative to
+     * @param suppressions the suppressed issues, keyed by the issue they suppress
+     * @return SARIF string representation of generated issues, in the order of {@link #inReportOrder}
+     * @since 0.15.0
+     */
+    public static String convertIssuesToSarifString(List<Issue> issues, Path root,
+                                                    Map<Issue, SuppressedIssue> suppressions) {
         List<Issue> sortedIssues = inReportOrder(issues);
         Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-        Path root = project.sourceRoot().toAbsolutePath().normalize();
+        Path sourceRoot = root.toAbsolutePath().normalize();
 
         // Create SARIF root object
         JsonObject sarif = new JsonObject();
@@ -602,6 +627,7 @@ public final class ScanUtils {
         Map<String, JsonObject> ruleMap = new HashMap<>();
         Map<String, Integer> ruleIndexMap = new HashMap<>();
         Set<String> addedRuleIds = new HashSet<>();
+        Map<Issue, String> relativePaths = new IdentityHashMap<>();
 
         // Collect unique rules from issues
         for (Issue issue : sortedIssues) {
@@ -609,16 +635,29 @@ public final class ScanUtils {
             Rule rule = issueImpl.rule();
             String ruleId = rule.id();
 
-            JsonObject ruleObject = ruleMap.computeIfAbsent(ruleId, id -> buildSarifRuleObject(rule));
+            JsonObject ruleObject = ruleMap.computeIfAbsent(ruleId,
+                    id -> buildSarifRuleObject(rule, issueImpl.source()));
             if (addedRuleIds.add(ruleId)) {
                 ruleIndexMap.put(ruleId, rules.size());
                 rules.add(ruleObject);
+            }
+            String relativePath = toRelativeReportPath(issueImpl, sourceRoot);
+            if (relativePath != null) {
+                relativePaths.put(issue, relativePath);
             }
         }
 
         driver.add("rules", rules);
         tool.add("driver", driver);
         run.add("tool", tool);
+
+        if (!relativePaths.isEmpty()) {
+            JsonObject srcRoot = new JsonObject();
+            srcRoot.addProperty("uri", toDirectoryUri(sourceRoot));
+            JsonObject originalUriBaseIds = new JsonObject();
+            originalUriBaseIds.add(SARIF_SRCROOT, srcRoot);
+            run.add("originalUriBaseIds", originalUriBaseIds);
+        }
 
         // Create results array
         JsonArray results = new JsonArray();
@@ -643,7 +682,13 @@ public final class ScanUtils {
             JsonObject physicalLocation = new JsonObject();
 
             JsonObject artifactLocation = new JsonObject();
-            artifactLocation.addProperty("uri", toReportPath(issueImpl, root));
+            String relativePath = relativePaths.get(issue);
+            if (relativePath != null) {
+                artifactLocation.addProperty("uri", toUriReference(relativePath));
+                artifactLocation.addProperty("uriBaseId", SARIF_SRCROOT);
+            } else {
+                artifactLocation.addProperty("uri", issueImpl.location().lineRange().fileName());
+            }
             physicalLocation.add("artifactLocation", artifactLocation);
 
             JsonObject region = new JsonObject();
@@ -687,6 +732,30 @@ public final class ScanUtils {
         sarif.add("runs", runs);
 
         return gson.toJson(sarif);
+    }
+
+    /**
+     * Returns a relative path with forward slashes as a relative URI reference, percent-encoding every character
+     * that is not allowed in a path segment. A colon is encoded too, so that a first segment such as {@code a:b} is
+     * not read as a URI scheme.
+     */
+    private static String toUriReference(String relativePath) {
+        StringBuilder uri = new StringBuilder();
+        for (byte b : relativePath.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xFF);
+            if (c < 0x80 && (Character.isLetterOrDigit(c) || "-._~/!$&'()*+,;=@".indexOf(c) >= 0)) {
+                uri.append(c);
+            } else {
+                uri.append('%').append(String.format("%02X", b & 0xFF));
+            }
+        }
+        return uri.toString();
+    }
+
+    // SARIF resolves a relative URI against a base URI only when the base ends with a slash
+    private static String toDirectoryUri(Path directory) {
+        String uri = directory.toUri().toASCIIString();
+        return uri.endsWith("/") ? uri : uri + "/";
     }
 
     /**
@@ -789,12 +858,16 @@ public final class ScanUtils {
      * Builds the SARIF rule object for a single {@link Rule}, including the enriched metadata
      * (full description, tags, CWE/OWASP coverage, ruleKind) when the rule carries it.
      *
-     * @param rule the rule to build a SARIF rule object for
+     * @param rule   the rule to build a SARIF rule object for
+     * @param source the source of the issues of the rule
      * @return the SARIF rule object
      */
-    private static JsonObject buildSarifRuleObject(Rule rule) {
+    private static JsonObject buildSarifRuleObject(Rule rule, Source source) {
         JsonObject obj = new JsonObject();
         obj.addProperty("id", rule.id());
+        if (rule.name() != null && !rule.name().equals(rule.description())) {
+            obj.addProperty("name", rule.name());
+        }
 
         // Only rules whose metadata authors a helpUri get one; older plugin rules.json files omit it.
         if (rule.helpUri() != null) {
@@ -824,6 +897,7 @@ public final class ScanUtils {
 
         JsonObject properties = new JsonObject();
         properties.addProperty("ruleKind", rule.kind().toString());
+        properties.addProperty("source", source.toString());
         properties.addProperty(SARIF_REMEDIATION_EFFORT, rule.remediationEffort().name());
         if (rule.kind() == RuleKind.VULNERABILITY) {
             properties.addProperty(SARIF_SECURITY_SEVERITY, securitySeverity(effectiveSeverity(rule)));
@@ -1496,7 +1570,7 @@ public final class ScanUtils {
     /**
      * Returns the in-memory representation of the Scan.toml file of a workspace, which is found the same way as the
      * Scan.toml file of a package: at the workspace root, or at the {@code [scan] configPath} of the workspace
-     * Ballerina.toml file. It can set every table a package Scan.toml can, except {@code [[platform]]}.
+     * Ballerina.toml file. It can set every table a package Scan.toml can.
      *
      * @param workspaceProject the workspace
      * @param outputStream     print stream for progress messages
@@ -1620,27 +1694,62 @@ public final class ScanUtils {
      */
     public static Optional<Path> packageScanTomlPath(Path packageRoot) {
         Path root = packageRoot.toAbsolutePath().normalize();
-        Path ballerinaTomlPath = root.resolve(ProjectConstants.BALLERINA_TOML);
-        if (Files.isRegularFile(ballerinaTomlPath)) {
-            Toml ballerinaToml;
-            try {
-                ballerinaToml = Toml.read(ballerinaTomlPath);
-            } catch (IOException ex) {
-                throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.READING_CONFIG_FILE, ex.getMessage()));
-            }
-            Optional<String> configPath = ballerinaToml.getTable(SCAN_TABLE)
-                    .flatMap(scanTable -> scanTable.<TomlValueNode>get(SCAN_FILE_FIELD))
-                    .map(value -> value.toNativeValue().toString());
-            if (configPath.isPresent()) {
-                return isUrl(configPath.get()) ? Optional.empty()
-                        : convertConfigurationPath(configPath.get()).map(path -> root.resolve(path).normalize());
-            }
+        Optional<String> configPath = configPath(root);
+        if (configPath.isPresent()) {
+            return isUrl(configPath.get()) ? Optional.empty()
+                    : convertConfigurationPath(configPath.get()).map(path -> root.resolve(path).normalize());
         }
         return Optional.of(root.resolve(SCAN_FILE));
     }
 
     /**
-     * Reads the Scan.toml file of the workspace at a root, which cannot set platforms.
+     * Returns whether the Scan.toml file a package uses is the Scan.toml file of the workspace that lists it: read as
+     * the workspace file, or through a {@code configPath} that names the same file or URL as the workspace's.
+     *
+     * @param packageRoot  the root of the package
+     * @param scanTomlFile the Scan.toml file the package uses
+     * @return true when the file is the workspace's
+     * @throws ScanToolException if a Ballerina.toml file cannot be read
+     * @since 0.15.0
+     */
+    public static boolean isEnclosingWorkspaceScanToml(Path packageRoot, ScanTomlFile scanTomlFile) {
+        if (scanTomlFile.isWorkspaceFile()) {
+            return true;
+        }
+        if (scanTomlFile.getPath().isEmpty()) {
+            return false;
+        }
+        Optional<Path> workspaceRoot = enclosingWorkspaceRoot(packageRoot);
+        if (workspaceRoot.isEmpty()) {
+            return false;
+        }
+        Optional<String> remoteLocation = scanTomlFile.getRemoteLocation();
+        if (remoteLocation.isPresent()) {
+            return configPath(workspaceRoot.get()).map(remoteLocation.get()::equals).orElse(false);
+        }
+        Path file = scanTomlFile.getPath().get().toAbsolutePath().normalize();
+        return packageScanTomlPath(workspaceRoot.get()).map(file::equals).orElse(false);
+    }
+
+    // The [scan] configPath of the Ballerina.toml file at a root, as written
+    private static Optional<String> configPath(Path root) {
+        Path ballerinaTomlPath = root.resolve(ProjectConstants.BALLERINA_TOML);
+        if (!Files.isRegularFile(ballerinaTomlPath)) {
+            return Optional.empty();
+        }
+        Toml ballerinaToml;
+        try {
+            ballerinaToml = Toml.read(ballerinaTomlPath);
+        } catch (IOException ex) {
+            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.READING_CONFIG_FILE, ex.getMessage()));
+        }
+        return ballerinaToml.getTable(SCAN_TABLE)
+                .flatMap(scanTable -> scanTable.<TomlValueNode>get(SCAN_FILE_FIELD))
+                .map(value -> value.toNativeValue().toString());
+    }
+
+    /**
+     * Reads the Scan.toml file of the workspace at a root.
      */
     private static Optional<ScanTomlFile> readWorkspaceScanToml(Path sourceRoot, Path targetDir,
                                                                 PrintStream outputStream, Validation validation) {
@@ -1769,7 +1878,7 @@ public final class ScanUtils {
      * @param baseDir          the directory relative paths in the file are resolved against
      * @param outputStream     the print stream
      * @param validation       the errors that fail the load
-     * @param workspace        whether the file configures a workspace, which cannot set platforms
+     * @param workspace        whether the file configures a workspace
      * @return the in-memory representation of the Scan.toml file
      */
     private static ScanTomlFile loadScanFile(Path targetDir, Path scanTomlFilePath, String displayPath, Path baseDir,
@@ -1777,18 +1886,13 @@ public final class ScanUtils {
         Toml scanTomlDocumentContent = readTomlFile(scanTomlFilePath, displayPath, validation);
         ScanTomlFile scanTomlFile = new ScanTomlFile();
         scanTomlFile.setPath(scanTomlFilePath);
+        scanTomlFile.setWorkspaceFile(workspace);
         Map<String, TopLevelNode> entries = scanTomlDocumentContent.rootNode().entries();
         List<ConfigError> errors = new ArrayList<>();
         List<ConfigError> analyzerErrors = new ArrayList<>();
 
         TopLevelNode platformNode = entries.get(PLATFORM_TABLE);
-        if (workspace) {
-            // Each package reports to its own platform project, so a workspace cannot set one for all of them
-            if (platformNode != null && !isEmptyArray(platformNode)) {
-                errors.add(new ConfigError(platformNode.location().lineRange(),
-                        DiagnosticLog.error(DiagnosticCode.WORKSPACE_PLATFORM_NOT_ALLOWED)));
-            }
-        } else if (platformNode instanceof TomlTableArrayNode) {
+        if (platformNode instanceof TomlTableArrayNode) {
             for (Toml platformTable : scanTomlDocumentContent.getTables(PLATFORM_TABLE)) {
                 loadPlatform(platformTable, scanTomlFile, baseDir, errors);
             }
@@ -1853,8 +1957,7 @@ public final class ScanUtils {
                 boolean isKey = node instanceof TomlKeyValueNode || node.externalTreeNode() instanceof KeyValueNode;
                 int entryKind = isKey ? 0 : 1;
                 errors.add(new ConfigError(node.location().lineRange(),
-                        DiagnosticLog.error(DiagnosticCode.UNKNOWN_CONFIG_ENTRY, entryKind, key,
-                                workspace ? WORKSPACE_TABLE_VALUES : TABLE_VALUES)));
+                        DiagnosticLog.error(DiagnosticCode.UNKNOWN_CONFIG_ENTRY, entryKind, key, TABLE_VALUES)));
             }
         });
         errors.sort(ConfigError.BY_POSITION);

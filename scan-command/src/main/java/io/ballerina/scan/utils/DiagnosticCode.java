@@ -67,7 +67,6 @@ public enum DiagnosticCode {
     GATE_FAILED("STATIC_ANALYSIS_ERROR_041", "gate.failed"),
     PACKAGES_FAILED_GATE("STATIC_ANALYSIS_ERROR_042", "packages.failed.gate"),
     PACKAGES_FAILED("STATIC_ANALYSIS_ERROR_043", "packages.failed"),
-    WORKSPACE_PLATFORM_NOT_ALLOWED("STATIC_ANALYSIS_ERROR_044", "workspace.platform.not.allowed"),
     INVALID_CONFIG_TABLE("STATIC_ANALYSIS_ERROR_045", "invalid.config.table"),
     INVALID_ANALYZER_LIST("STATIC_ANALYSIS_ERROR_046", "invalid.analyzer.list"),
     PLATFORMS_FAILED("STATIC_ANALYSIS_ERROR_047", "platforms.failed"),
@@ -98,6 +97,8 @@ public enum DiagnosticCode {
     INVALID_JSON_RULES_FILE("STATIC_ANALYSIS_ERROR_072", "invalid.json.rules.file"),
     BUILD_TOOLS_FAILED("STATIC_ANALYSIS_ERROR_073", "build.tools.failed"),
     INVALID_JSON_FORMAT_RULE_MESSAGE("STATIC_ANALYSIS_ERROR_074", "invalid.json.format.rule.message"),
+    NO_WORKSPACE_PLATFORMS("STATIC_ANALYSIS_ERROR_075", "no.workspace.platforms"),
+    WORKSPACE_PLATFORMS_IN_PACKAGE_SCAN("STATIC_ANALYSIS_ERROR_076", "workspace.platforms.in.package.scan"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),
     UNMATCHED_BLANKET_SUPPRESSION("STATIC_ANALYSIS_WARNING_004", "unmatched.blanket.suppression"),
     UNKNOWN_RULE_PROVIDER("STATIC_ANALYSIS_WARNING_006", "unknown.rule.provider"),
@@ -109,10 +110,10 @@ public enum DiagnosticCode {
     GATE_COUNT_IGNORED("STATIC_ANALYSIS_WARNING_012", "gate.count.ignored"),
     EXCLUDE_TESTS_NOT_SUPPORTED("STATIC_ANALYSIS_WARNING_013", "exclude.tests.not.supported"),
     WORKSPACE_RULE_NOT_AVAILABLE("STATIC_ANALYSIS_WARNING_014", "workspace.rule.not.available"),
-    PLATFORM_NOT_DECLARED("STATIC_ANALYSIS_WARNING_015", "platform.not.declared"),
     SCAN_FILE_OVERRIDDEN("STATIC_ANALYSIS_WARNING_016", "scan.file.overridden"),
-    PLATFORM_PATH_MISSING_SKIPPED("STATIC_ANALYSIS_WARNING_017", "platform.path.missing.skipped"),
-    DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option");
+    DEPRECATED_OPTION("STATIC_ANALYSIS_WARNING_018", "deprecated.option"),
+    PACKAGE_PLATFORMS_IGNORED("STATIC_ANALYSIS_WARNING_019", "package.platforms.ignored"),
+    WORKSPACE_PLATFORMS_NOT_REPORTED("STATIC_ANALYSIS_WARNING_020", "workspace.platforms.not.reported");
 
     private final String diagnosticId;
     private final String messageKey;

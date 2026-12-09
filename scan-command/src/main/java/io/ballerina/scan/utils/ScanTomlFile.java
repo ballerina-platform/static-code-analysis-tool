@@ -63,12 +63,31 @@ public class ScanTomlFile {
     private boolean excludeTests;
     private Path path;
     private String remoteLocation;
+    private boolean workspaceFile;
 
     ScanTomlFile() {
     }
 
+    void setWorkspaceFile(boolean workspaceFile) {
+        this.workspaceFile = workspaceFile;
+    }
+
+    /**
+     * Returns whether the file is the Scan.toml file of a workspace, whose platforms only a workspace scan reports to.
+     *
+     * @return true for the Scan.toml file of a workspace
+     * @since 0.15.0
+     */
+    public boolean isWorkspaceFile() {
+        return workspaceFile;
+    }
+
     void setRemoteLocation(String remoteLocation) {
         this.remoteLocation = remoteLocation;
+    }
+
+    Optional<String> getRemoteLocation() {
+        return Optional.ofNullable(remoteLocation);
     }
 
     void setFailOnSeverity(GateSeverity severity) {

@@ -113,6 +113,8 @@ public class Constants {
     public static final String MAIN_FUNCTION = "main";
     public static final String INIT_FUNCTION = "init";
     public static final String SARIF_VERSION = "2.1.0";
+    // The base ID of the paths in a SARIF report, which the run maps to the root of the scan
+    public static final String SARIF_SRCROOT = "%SRCROOT%";
     public static final String SARIF_SCHEMA = "https://www.schemastore.org/schemas/json/" +
             "sarif-2.1.0.json";
     public static final String SARIF_TOOL_NAME = "Ballerina Scan Tool";
