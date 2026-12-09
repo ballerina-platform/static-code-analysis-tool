@@ -102,7 +102,9 @@ public final class ScanTomlWriter {
         if (!Files.exists(scanTomlPath)) {
             return false;
         }
-        return Toml.read(scanTomlPath).toMap().get(Constants.RULES_TABLE) instanceof Map<?, ?> ruleMap
+        Toml toml = Toml.read(scanTomlPath);
+        TomlKeys.normalize(toml);
+        return toml.toMap().get(Constants.RULES_TABLE) instanceof Map<?, ?> ruleMap
                 && ruleMap.get(Constants.EXCLUDE_KEY) instanceof List<?> excludeList
                 && excludeList.contains(entry);
     }
