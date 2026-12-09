@@ -156,6 +156,42 @@ public class ScanLanguageServerToolTest extends BaseTest {
         Assert.assertTrue(response.get("message").getAsString().contains("removed successfully"));
     }
 
+    @Test(description = "test removeGlobalExclusion fails when a provider:* entry still excludes the rule")
+    void testRemoveGlobalExclusionCoveredByProviderEntry() throws IOException {
+        Path projectDir = testProjectDir.resolve("provider-exclusion");
+        Files.createDirectories(projectDir);
+        Path projectScanToml = projectDir.resolve("Scan.toml");
+        Files.writeString(projectScanToml, "[rule]\nexclude = [\"ballerina:*\", \"ballerina:1\"]\n");
+
+        String result = ScanLanguageServerTool.removeGlobalExclusion(projectDir.toString(), "ballerina:1");
+
+        JsonObject response = JsonParser.parseString(result).getAsJsonObject();
+        Assert.assertFalse(response.get("success").getAsBoolean(), result);
+        Assert.assertTrue(response.get("message").getAsString().contains("'ballerina:*'"), result);
+        String scanToml = Files.readString(projectScanToml);
+        Assert.assertTrue(scanToml.contains("\"ballerina:*\""), scanToml);
+        Assert.assertFalse(scanToml.contains("\"ballerina:1\""), scanToml);
+
+        result = ScanLanguageServerTool.removeGlobalExclusion(projectDir.toString(), "ballerina:*");
+        Assert.assertTrue(JsonParser.parseString(result).getAsJsonObject().get("success").getAsBoolean(), result);
+    }
+
+    @Test(description = "test removeGlobalExclusion finds a provider:* entry in a [rule] table written quoted")
+    void testRemoveGlobalExclusionCoveredByProviderEntryInQuotedTable() throws IOException {
+        Path projectDir = testProjectDir.resolve("quoted-provider-exclusion");
+        Files.createDirectories(projectDir);
+        Path projectScanToml = projectDir.resolve("Scan.toml");
+        String scanToml = "[\"rule\"]\nexclude = [\"ballerina:*\"]\n";
+        Files.writeString(projectScanToml, scanToml);
+
+        String result = ScanLanguageServerTool.removeGlobalExclusion(projectDir.toString(), "ballerina:1");
+
+        JsonObject response = JsonParser.parseString(result).getAsJsonObject();
+        Assert.assertFalse(response.get("success").getAsBoolean(), result);
+        Assert.assertTrue(response.get("message").getAsString().contains("'ballerina:*'"), result);
+        Assert.assertEquals(Files.readString(projectScanToml), scanToml);
+    }
+
     @Test(description = "test removeGlobalExclusion with null ruleId returns error")
     void testRemoveGlobalExclusionNullRuleId() {
         String result = ScanLanguageServerTool.removeGlobalExclusion(

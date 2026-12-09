@@ -26,7 +26,7 @@ All options are optional. Rule filters and platforms can also be configured in a
 | `--report=<json\|sarif\|html>[,...]` | Reports to save in the `report` folder of the target directory: `scan_results.json`, `scan_results.sarif` or `index.html`, the HTML report. Can be given more than once, and the values are combined. Default is `json`. The issues printed to standard output are JSON, or SARIF with the deprecated `--format=sarif`. See [Report locations](#report-locations). |
 | `--list-rules` | List the rules available to the workspace, package or source file, along with their kind and severity. Lists only the core rules and the rules contributed by the dependencies (library tools and static code analyzer plugins), and for a package or workspace, by the analyzers declared in `Scan.toml`. |
 | `--include-rules=<rule1, ...>` | Run analysis for a specific set of rules. By default, all available rules are included. A rule that is not available to the project is an error. |
-| `--exclude-rules=<rule1, ...>` | Exclude analysis for a specific set of rules. By default, no rules are excluded. A rule that is not available to the project is an error. |
+| `--exclude-rules=<rule1, ...>` | Exclude analysis for a specific set of rules. By default, no rules are excluded. A rule that is not available to the project is an error. A provider followed by `:*`, such as `exampleOrg/examplePlugin:*`, names every rule of that provider, here and in `--include-rules`. |
 | `--platforms=<platformName1, ...>` | Define platform(s) to report results to. More than one platform can be defined. By default, results are not reported to any platform. Not supported for a single Ballerina file. |
 | `--ignore-suppressions` | Disregard `@scan:Suppress` annotations and report every issue, to audit the unsuppressed results. Rule inclusion and exclusion still apply. Same as `enabled = false` in `Scan.toml`. See [Suppressing issues](#suppressing-issues). |
 | `--require-suppression-reason` | Fail the scan when a `@scan:Suppress` annotation does not give a reason. Same as `requireReason = true` in `Scan.toml`. Has no effect with `--ignore-suppressions` or `enabled = false`. |
@@ -74,6 +74,9 @@ bal scan --exclude-rules="ballerina:2"
 
 # Exclude analysis for a specific set of rules.
 bal scan --exclude-rules="ballerina:1, ballerina:2"
+
+# Exclude the issues reported by every rule of an analyzer; the analyzer still runs.
+bal scan --exclude-rules="exampleOrg/examplePlugin:*"
 
 # Run analysis and report to sonarqube.
 bal scan --platforms=sonarqube

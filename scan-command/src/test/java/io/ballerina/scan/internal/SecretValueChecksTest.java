@@ -20,7 +20,6 @@ package io.ballerina.scan.internal;
 
 import io.ballerina.scan.Issue;
 import io.ballerina.scan.Rule;
-import io.ballerina.tools.text.LineRange;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -172,14 +171,6 @@ public class SecretValueChecksTest extends StaticCodeAnalyzerTest {
         for (int i = 0; i < issues.size(); i++) {
             assertIssue(issues.get(i), documentName, expectedLocations.get(i), expectedRules.get(i));
         }
-    }
-
-    private static String describe(List<Issue> issues) {
-        return issues.stream().map(issue -> {
-            LineRange range = issue.location().lineRange();
-            return issue.rule().id() + "@" + range.startLine().line() + ":" + range.startLine().offset() + "-"
-                    + range.endLine().line() + ":" + range.endLine().offset();
-        }).toList().toString();
     }
 
     private static Location hardCoded(int startLine, int startOffset, int endLine, int endOffset) {

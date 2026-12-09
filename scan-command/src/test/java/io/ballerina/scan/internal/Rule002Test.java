@@ -43,53 +43,54 @@ public class Rule002Test extends StaticCodeAnalyzerTest {
                 scannerContext, document.module().getCompilation().getSemanticModel());
         staticCodeAnalyzer.analyze();
         List<Issue> issues = scannerContext.getReporter().getIssues();
-        Assert.assertEquals(issues.size(), 20);
 
         boolean externalFunctionParamFlagged = issues.stream()
                 .anyMatch(issue -> issue.location().lineRange().startLine().line() == 94);
         Assert.assertFalse(externalFunctionParamFlagged,
                 "parameter 'key' of external function 'externHasKey' must not be reported as unused");
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 29, 29, 29, 34, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 29, 29, 29, 34, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 37, 29, 37, 38, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 37, 29, 37, 38, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 41, 29, 41, 38, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 41, 29, 41, 38, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 43, 22, 43, 27, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 43, 22, 43, 27, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 43, 29, 43, 37, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 43, 29, 43, 37, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(5), documentName, 45, 22, 45, 27, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 45, 22, 45, 27, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(6), documentName, 45, 29, 45, 37, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 45, 29, 45, 37, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(7), documentName, 54, 33, 54, 38, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 54, 33, 54, 38, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(8), documentName, 58, 33, 58, 42, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 58, 33, 58, 42, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(9), documentName, 62, 26, 62, 31, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 62, 26, 62, 31, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(10), documentName, 62, 33, 62, 41, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 62, 33, 62, 41, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(11), documentName, 73, 19, 73, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 73, 19, 73, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(12), documentName, 77, 11, 77, 16, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 77, 11, 77, 16, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(13), documentName, 77, 25, 77, 30, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 77, 25, 77, 30, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(14), documentName, 78, 22, 78, 28, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 78, 22, 78, 28, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(15), documentName, 78, 30, 78, 36, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 78, 30, 78, 36, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(16), documentName, 84, 44, 84, 63, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 84, 44, 84, 63, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(17), documentName, 104, 41, 104, 46, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 104, 41, 104, 46, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(18), documentName, 104, 66, 104, 75, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 104, 66, 104, 75, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(19), documentName, 104, 95, 104, 103, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 104, 95, 104, 103, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test unused anonymous function parameters analyzer")
@@ -101,22 +102,23 @@ public class Rule002Test extends StaticCodeAnalyzerTest {
                 scannerContext, document.module().getCompilation().getSemanticModel());
         staticCodeAnalyzer.analyze();
         List<Issue> issues = scannerContext.getReporter().getIssues();
-        Assert.assertEquals(issues.size(), 7);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 19, 27, 19, 32, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 19, 27, 19, 32, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 19, 34, 19, 39, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 19, 34, 19, 39, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 28, 19, 28, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 28, 19, 28, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 36, 19, 36, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 36, 19, 36, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 56, 21, 56, 26, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 56, 21, 56, 26, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(5), documentName, 63, 19, 63, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 63, 19, 63, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(6), documentName, 78, 24, 78, 29, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 78, 24, 78, 29, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test parameters whose signature is fixed by an included type or an expected function type")
@@ -128,50 +130,52 @@ public class Rule002Test extends StaticCodeAnalyzerTest {
                 scannerContext, document.module().getCompilation().getSemanticModel());
         staticCodeAnalyzer.analyze();
         List<Issue> issues = scannerContext.getReporter().getIssues();
-        Assert.assertEquals(issues.size(), 14);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 37, 31, 37, 44, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 37, 31, 37, 44, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 65, 35, 65, 46, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 65, 35, 65, 46, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 79, 28, 79, 37, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 79, 28, 79, 37, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 81, 27, 81, 36, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 81, 27, 81, 36, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 83, 36, 83, 45, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 83, 36, 83, 45, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(5), documentName, 125, 50, 125, 55, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 125, 50, 125, 55, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(6), documentName, 181, 31, 181, 40, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 181, 31, 181, 40, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(7), documentName, 185, 44, 185, 53, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 185, 44, 185, 53, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(8), documentName, 189, 59, 189, 64, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 189, 59, 189, 64, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(9), documentName, 192, 31, 192, 40, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 192, 31, 192, 40, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(10), documentName, 209, 30, 209, 39, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 209, 30, 209, 39, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(11), documentName, 211, 34, 211, 43, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 211, 34, 211, 43, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(12), documentName, 213, 42, 213, 51, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 213, 42, 213, 51, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(13), documentName, 226, 39, 226, 50, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 226, 39, 226, 50, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test anonymous functions typed by calls, patterns, spreads and untyped values")
     void testContextualTypeEdgeCases() {
         String documentName = "rule002_contextual_type_edge_cases.bal";
         List<Issue> issues = analyze(documentName, List.of(CoreRule.UNUSED_FUNCTION_PARAMETER.rule()));
-        Assert.assertEquals(issues.size(), 3);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 104, 20, 104, 25, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 104, 20, 104, 25, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 114, 25, 114, 34, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 114, 25, 114, 34, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 116, 31, 116, 40, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 116, 31, 116, 40, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test unused parameters of object constructor methods in a module without anonymous "
@@ -179,36 +183,37 @@ public class Rule002Test extends StaticCodeAnalyzerTest {
     void testObjectConstructorParameters() {
         String documentName = "rule002_object_constructor_parameters.bal";
         List<Issue> issues = analyze(documentName, List.of(CoreRule.UNUSED_FUNCTION_PARAMETER.rule()));
-        Assert.assertEquals(issues.size(), 14);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 28, 15, 28, 20, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 28, 15, 28, 20, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 33, 19, 33, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 33, 19, 33, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 38, 19, 38, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 38, 19, 38, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 41, 39, 41, 50, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 41, 39, 41, 50, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 49, 40, 49, 50, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 49, 40, 49, 50, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(5), documentName, 51, 19, 51, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 51, 19, 51, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(6), documentName, 63, 15, 63, 20, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 63, 15, 63, 20, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(7), documentName, 81, 19, 81, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 81, 19, 81, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(8), documentName, 84, 19, 84, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 84, 19, 84, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(9), documentName, 93, 19, 93, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 93, 19, 93, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(10), documentName, 100, 23, 100, 28, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 100, 23, 100, 28, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(11), documentName, 109, 23, 109, 28, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 109, 23, 109, 28, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(12), documentName, 139, 24, 139, 29, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 139, 24, 139, 29, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(13), documentName, 154, 19, 154, 24, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 154, 19, 154, 24, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test methods of an object constructor that initializes a typed class field")
@@ -228,33 +233,35 @@ public class Rule002Test extends StaticCodeAnalyzerTest {
                 scannerContext, document.module().getCompilation().getSemanticModel());
         staticCodeAnalyzer.analyze();
         List<Issue> issues = scannerContext.getReporter().getIssues();
-        Assert.assertEquals(issues.size(), 2);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 17, 20, 17, 25, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 17, 20, 17, 25, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 24, 24, 24, 29, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 24, 24, 24, 29, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 
     @Test(description = "test anonymous functions typed by a type cast, a field, a default value or a let variable")
     void testTypeCastsAndInitializers() {
         String documentName = "rule002_type_casts_and_initializers.bal";
         List<Issue> issues = analyze(documentName, List.of(CoreRule.UNUSED_FUNCTION_PARAMETER.rule()));
-        Assert.assertEquals(issues.size(), 7);
+        int index = 0;
 
-        assertIssue(issues.get(0), documentName, 42, 37, 42, 42, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 42, 37, 42, 42, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(1), documentName, 43, 49, 43, 54, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 43, 49, 43, 54, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(2), documentName, 49, 38, 49, 43, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 49, 38, 49, 43, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(3), documentName, 59, 38, 59, 43, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 59, 38, 59, 43, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(4), documentName, 74, 34, 74, 39, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 74, 34, 74, 39, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(5), documentName, 81, 25, 81, 30, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 81, 25, 81, 30, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
-        assertIssue(issues.get(6), documentName, 85, 47, 85, 52, "ballerina:2", 2,
+        assertIssue(issueAt(issues, index++), documentName, 85, 47, 85, 52, "ballerina:2", 2,
                 UNUSED_FUNCTION_PARAMETER, RuleKind.CODE_SMELL);
+        Assert.assertEquals(issues.size(), index, describe(issues));
     }
 }

@@ -119,6 +119,12 @@ bal scan --exclude-rules="ballerina:1"
 bal scan --exclude-rules="ballerina:1, ballerina:2"
 ```
 
+A provider followed by `:*` names every rule of that provider, such as every rule of an analyzer. The analyzer still runs, and the issues it reports are left out:
+
+```bash
+bal scan --exclude-rules="exampleOrg/examplePlugin:*"
+```
+
 11. Run analysis and report to a static analysis platform (e.g., SonarQube).
 
 ```bash

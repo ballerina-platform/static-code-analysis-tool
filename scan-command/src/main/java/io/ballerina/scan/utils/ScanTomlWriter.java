@@ -89,6 +89,26 @@ public final class ScanTomlWriter {
         });
     }
 
+    /**
+     * Returns whether the global [rule] exclude array in Scan.toml holds an entry.
+     *
+     * @param scanTomlPath the path to the Scan.toml file
+     * @param entry        a rule ID, or a provider followed by {@code :*}
+     * @return true if the exclude array holds the entry
+     * @throws IOException if an I/O error occurs
+     * @since 0.15.0
+     */
+    public static boolean excludes(Path scanTomlPath, String entry) throws IOException {
+        if (!Files.exists(scanTomlPath)) {
+            return false;
+        }
+        Toml toml = Toml.read(scanTomlPath);
+        TomlKeys.normalize(toml);
+        return toml.toMap().get(Constants.RULES_TABLE) instanceof Map<?, ?> ruleMap
+                && ruleMap.get(Constants.EXCLUDE_KEY) instanceof List<?> excludeList
+                && excludeList.contains(entry);
+    }
+
     // --- Core Modification Logic ---
 
     private interface Modifier {

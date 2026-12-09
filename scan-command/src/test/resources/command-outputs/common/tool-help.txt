@@ -24,11 +24,12 @@ DESCRIPTION
 
         --include-rules and --exclude-rules cannot be used together. They add to
         'include' and 'exclude' in the [rule] table of Scan.toml, and cannot be
-        used when Scan.toml sets the other one. --list-rules lists the core
-        rules, the rules of the dependencies and, for a package or workspace, of
-        the analyzers in Scan.toml, with their kind, severity and name; a rule
-        that declares no severity is listed with that of its kind, such as
-        'HIGH (kind)'.
+        used when Scan.toml sets the other one. A provider followed by ':*',
+        such as 'exampleOrg/examplePlugin:*', names every rule of that provider.
+        --list-rules lists the core rules, the rules of the dependencies and,
+        for a package or workspace, of the analyzers in Scan.toml, with their
+        kind, severity and name; a rule that declares no severity is listed with
+        that of its kind, such as 'HIGH (kind)'.
 
         --exclude-tests leaves the test sources of each package out of the scan,
         so that their issues and @scan:Suppress annotations are not reported.
@@ -104,6 +105,9 @@ EXAMPLES
 
         # Skip a set of rules.
         $ bal scan --exclude-rules="ballerina:1, ballerina:2"
+
+        # Leave out the issues of every rule of an analyzer.
+        $ bal scan --exclude-rules="exampleOrg/examplePlugin:*"
 
         # Report the results to SonarQube.
         $ bal scan --platforms=sonarqube
