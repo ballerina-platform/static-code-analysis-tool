@@ -25,7 +25,9 @@ import com.google.gson.JsonParser;
 import io.ballerina.cli.launcher.BLauncherException;
 import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.PackageManifest;
 import io.ballerina.projects.Project;
+import io.ballerina.projects.buildtools.ToolContext;
 import io.ballerina.projects.directory.BuildProject;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.util.ProjectUtils;
@@ -37,6 +39,9 @@ import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Source;
 import io.ballerina.scan.utils.ScanTomlFile;
 import io.ballerina.scan.utils.ScanUtils;
+import io.ballerina.tools.diagnostics.DiagnosticFactory;
+import io.ballerina.tools.diagnostics.DiagnosticInfo;
+import io.ballerina.tools.diagnostics.DiagnosticSeverity;
 import org.testng.Assert;
 import org.testng.SkipException;
 import org.testng.annotations.AfterTest;
@@ -1765,6 +1770,43 @@ public class ScanCmdTest extends BaseTest {
             }
             String output = readOutput(true);
             Assert.assertEquals(scanCmd.exitCode(), 0, output);
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @Test(description = "test a build tool that the task skips for an error, such as invalid options, stops the "
+            + "scan instead of leaving the modules an earlier build generated to be scanned")
+    void testSkippedBuildToolFailsTheScan() throws IOException {
+        Path root = Files.createTempDirectory("skipped-build-tool");
+        try {
+            Path ballerinaProject = createToolPackage(root, "generator");
+            // The module an earlier build generated, which the skipped tool would have replaced
+            Path module = Files.createDirectories(ballerinaProject.resolve("generated").resolve("gen"));
+            Files.writeString(module.resolve("value.bal"), "public function value() returns int => 1;\n");
+            System.setProperty("user.dir", ballerinaProject.toString());
+            ScanCmd scanCmd = new ScanCmd(printStream) {
+                @Override
+                void executeBuildTools(BuildProject buildProject, PrintStream toolStream) {
+                    // As the task reports invalid options on the tool's context and skips the tool
+                    PackageManifest.Tool tool = buildProject.currentPackage().manifest().tools().getFirst();
+                    ToolContext toolContext = ToolContext.from(tool, buildProject.currentPackage(), toolStream);
+                    toolContext.reportDiagnostic(DiagnosticFactory.createDiagnostic(new DiagnosticInfo("BCE5303",
+                            "tool options validation failed", DiagnosticSeverity.ERROR), tool.type().location()));
+                    buildProject.setToolContextMap(Map.of(tool.id(), toolContext));
+                }
+            };
+            try {
+                scanCmd.execute();
+            } finally {
+                System.setProperty("user.dir", userDir);
+            }
+            String output = readOutput(true);
+
+            Assert.assertEquals(scanCmd.exitCode(), 1, output);
+            Assert.assertTrue(output.strip().endsWith("bal scan: error: " + error(BUILD_TOOLS_FAILED, "demo/tools",
+                    "build tool execution contains errors")), output);
+            Assert.assertFalse(Files.exists(ballerinaProject.resolve("target").resolve("report")));
         } finally {
             ProjectUtils.deleteDirectory(root);
         }
