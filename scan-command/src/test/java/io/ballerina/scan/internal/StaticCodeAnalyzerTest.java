@@ -31,6 +31,7 @@ import io.ballerina.tools.text.LineRange;
 import org.testng.Assert;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Static code analyzer test.
@@ -44,6 +45,33 @@ public class StaticCodeAnalyzerTest extends BaseTest {
         Project project = SingleFileProject.load(coreRuleBalFiles.resolve(documentName));
         Module defaultModule = project.currentPackage().getDefaultModule();
         return defaultModule.document(defaultModule.documentIds().iterator().next());
+    }
+
+    /**
+     * Returns the issue at an index, failing with the reported issues when there are too few of them.
+     *
+     * @param issues the reported issues
+     * @param index  the index of the issue
+     * @return the issue at the index
+     */
+    static Issue issueAt(List<Issue> issues, int index) {
+        Assert.assertTrue(index < issues.size(),
+                "expected more than " + index + " issues but found " + issues.size() + ": " + describe(issues));
+        return issues.get(index);
+    }
+
+    /**
+     * Describes reported issues by rule ID and location, for assertion messages.
+     *
+     * @param issues the reported issues
+     * @return the rule ID and line range of each issue
+     */
+    static String describe(List<Issue> issues) {
+        return issues.stream().map(issue -> {
+            LineRange range = issue.location().lineRange();
+            return issue.rule().id() + "@" + range.startLine().line() + ":" + range.startLine().offset() + "-"
+                    + range.endLine().line() + ":" + range.endLine().offset();
+        }).toList().toString();
     }
 
     void assertIssue(Issue issue, String documentName, int startLine, int startOffset, int endLine, int endOffset,

@@ -912,6 +912,67 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a provider followed by :* in Scan.toml excludes every rule of that provider")
+    void testExcludeAllRulesOfProviderInScanToml() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources")
+                .resolve("bal-project-with-exclude-rule-configurations");
+        Path scanToml = ballerinaProject.resolve("Scan.toml");
+        Path resultsFile = ballerinaProject.resolve("target").resolve("report").resolve("scan_results.json");
+        String original = Files.readString(scanToml);
+        Files.writeString(scanToml, original.replace("\"ballerina:1\"",
+                "\"ballerina:*\", \"ballerinax/example_module_static_code_analyzer:*\""));
+        System.setProperty("user.dir", ballerinaProject.toString());
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            scanCmd.execute();
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            // ballerina:* names the core rules only, not those of the ballerina org's analyzers
+            Assert.assertEquals(reportedRuleIds(resultsFile), List.of(
+                    "ballerina/example_module_static_code_analyzer:1",
+                    "exampleOrg/example_module_static_code_analyzer:1"));
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.writeString(scanToml, original);
+            Files.deleteIfExists(resultsFile);
+        }
+    }
+
+    @Test(description = "test a provider followed by :* in --include-rules includes every rule of that provider")
+    void testIncludeAllRulesOfProviderOption() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources")
+                .resolve("bal-project-with-analyzer-configurations");
+        Path resultsFile = ballerinaProject.resolve("target").resolve("report").resolve("scan_results.json");
+        System.setProperty("user.dir", ballerinaProject.toString());
+        try {
+            ScanCmd scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs("--include-rules=exampleOrg/example_module_static_code_analyzer:*");
+            scanCmd.execute();
+            String output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 0, output);
+            Assert.assertEquals(reportedRuleIds(resultsFile),
+                    List.of("exampleOrg/example_module_static_code_analyzer:1"));
+
+            scanCmd = new ScanCmd(printStream, printStream);
+            new CommandLine(scanCmd).parseArgs("--include-rules=unknownOrg/unknown_analyzer:*");
+            scanCmd.execute();
+            output = readOutput(true);
+            Assert.assertEquals(scanCmd.exitCode(), 2, output);
+            Assert.assertTrue(output.contains("unknown rule 'unknownOrg/unknown_analyzer:*'"), output);
+        } finally {
+            System.setProperty("user.dir", userDir);
+            Files.deleteIfExists(resultsFile);
+        }
+    }
+
+    private static List<String> reportedRuleIds(Path resultsFile) throws IOException {
+        List<String> ruleIds = new ArrayList<>();
+        JsonParser.parseString(Files.readString(resultsFile, StandardCharsets.UTF_8)).getAsJsonArray()
+                .forEach(issue -> ruleIds.add(issue.getAsJsonObject().getAsJsonObject("rule").get("id")
+                        .getAsString()));
+        return ruleIds.stream().sorted().toList();
+    }
+
     @Test(description = "test scan command with include and exclude rules Scan.toml configurations")
     void testScanCommandWithIncludeAndExcludeRulesScanTomlConfigurations() throws IOException {
         Path ballerinaProject = testResources.resolve("test-resources")
