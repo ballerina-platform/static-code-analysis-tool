@@ -719,7 +719,6 @@ public final class ScanUtils {
         return gson.toJson(sarif);
     }
 
-    // SARIF resolves a relative URI against a base URI only when the base ends with a slash
     /**
      * Returns a relative path with forward slashes as a relative URI reference, percent-encoding every character
      * that is not allowed in a path segment. A colon is encoded too, so that a first segment such as {@code a:b} is
@@ -738,6 +737,7 @@ public final class ScanUtils {
         return uri.toString();
     }
 
+    // SARIF resolves a relative URI against a base URI only when the base ends with a slash
     private static String toDirectoryUri(Path directory) {
         String uri = directory.toUri().toASCIIString();
         return uri.endsWith("/") ? uri : uri + "/";
