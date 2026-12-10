@@ -230,7 +230,7 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     private static void assertRuleDetails(List<Issue> issues, String reason) {
         Assert.assertEquals(issues.size(), 1, reason);
         Issue issue = issues.get(0);
-        Assert.assertEquals(issue.message(), issue.rule().message().text(), reason);
+        Assert.assertEquals(issue.message(), issue.rule().message(), reason);
         Assert.assertEquals(issue.hint(), issue.rule().hint(), reason);
     }
 

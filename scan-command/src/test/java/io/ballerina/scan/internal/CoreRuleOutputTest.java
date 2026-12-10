@@ -152,9 +152,9 @@ public final class CoreRuleOutputTest extends BaseTest {
     }
 
     @Test(description = "test that a rule created via the basic (no rich metadata) API does not duplicate its "
-            + "description into a redundant SARIF fullDescription, nor into a \"name\" field in the Ballerina "
-            + "JSON output")
-    void testBasicRuleOmitsFullDescriptionAndNameWhenNotAuthored() {
+            + "description into a redundant SARIF fullDescription or JSON details, and gets its description as its "
+            + "name")
+    void testBasicRuleOmitsFullDescriptionWhenNotAuthored() {
         Project project = ProjectLoader.load(balProject).project();
         Rule externalRule = RuleFactory.createRule(101, "external rule 101", RuleKind.BUG, "exampleOrg",
                 "exampleModule");
@@ -169,21 +169,20 @@ public final class CoreRuleOutputTest extends BaseTest {
 
         String json = ScanUtils.convertIssuesToJsonString(List.of(issue), ProjectLoader.load(balProject).project(),
                 Map.of());
-        Assert.assertFalse(json.contains("\"name\""),
-                "a rule with no authored name should not duplicate description into a redundant \"name\" "
-                        + "field in the Ballerina JSON output");
+        Assert.assertTrue(json.contains("\"name\": \"external rule 101\""), json);
+        Assert.assertTrue(sarif.contains("\"name\": \"external rule 101\""), sarif);
         Assert.assertFalse(json.contains("\"details\""),
                 "a rule with no authored full description should not duplicate description into a "
                         + "redundant \"details\" field in the Ballerina JSON output");
     }
-    @Test(description = "test that a rule implemented by an analyzer with only a description reports no name or "
-            + "details, while one that overrides them reports both")
-    void testAnalyzerImplementedRuleReportsOnlyAuthoredNameAndDetails() {
+    @Test(description = "test that a rule implemented by an analyzer with only a description reports it as its name "
+            + "and no details, while one that overrides them reports both")
+    void testAnalyzerImplementedRuleReportsOnlyAuthoredDetails() {
         Project project = ProjectLoader.load(balProject).project();
         Issue plainIssue = new IssueImpl(location, new AnalyzerRule(null, null), Source.EXTERNAL, "main.bal",
                 balProject.resolve("main.bal").toString());
         String json = ScanUtils.convertIssuesToJsonString(List.of(plainIssue), project, Map.of());
-        Assert.assertFalse(json.contains("\"name\""), json);
+        Assert.assertTrue(json.contains("\"name\": \"analyzer rule 1\""), json);
         Assert.assertFalse(json.contains("\"details\""), json);
         Assert.assertEquals(plainIssue.rule().name(), "analyzer rule 1");
 

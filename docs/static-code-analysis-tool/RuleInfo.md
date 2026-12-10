@@ -37,7 +37,7 @@ The file is platform-neutral. Each rule carries the fields of its `rules.json` e
 
 `schemaVersion` is a string, `1.x`. Within version 1, changes to the schema only add optional fields, and readers ignore fields and extensions they do not know. A change that a reader of an earlier version cannot read takes the next major version. The rules in the file change independently of the schema: rules are added, and the metadata of a rule is updated, but its key never changes.
 
-The `message` and `hint` of a rule are plain text. A `rules.json` entry can give either as a template that the scan tool fills in with the values of each issue; `rule-info.json` gives the `default` of such a template, the text of an issue without values, since tools that read this file do not have the values of an issue.
+The `message` and `hint` of a rule are plain text, as in `rules.json`: the text of an issue whose analyzer gives it no text of its own. The text that names the code of an issue is written by its analyzer and is in the reports only.
 
 ## Generic fields
 
@@ -51,8 +51,8 @@ The `message` and `hint` of a rule are plain text. A `rules.json` entry can give
 | `description` | Yes | As in `rules.json`. |
 | `fullDescription` | No | As in `rules.json`. Explains why the rule reports an issue. |
 | `exceptions` | No | As in `rules.json`. What the rule does not report, and why, one exception per entry. Added in schema version `1.2`. |
-| `message` | No | What is wrong at the spot of an issue of the rule: the `message` of `rules.json`, or the `default` of its template. Added in schema version `1.2`. |
-| `hint` | No | How to fix an issue of the rule: the `hint` of `rules.json`, or the `default` of its template. Added in schema version `1.1`. |
+| `message` | No | What is wrong at the spot of an issue of the rule: as in `rules.json`. Added in schema version `1.2`. |
+| `hint` | No | How to fix an issue of the rule: as in `rules.json`. Added in schema version `1.1`. |
 | `remediationEffort` | No | As in `rules.json`. `TRIVIAL`, `EASY`, `MEDIUM`, `MAJOR`, `HIGH` or `COMPLEX`; `TRIVIAL` when left out. Added in schema version `1.2`. |
 | `helpUri` | No | As in `rules.json`. |
 | `tags` | No | As in `rules.json`, without tags for the security standards, which readers derive from `standards`. |

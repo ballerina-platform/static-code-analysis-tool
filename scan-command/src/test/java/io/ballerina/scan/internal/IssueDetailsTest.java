@@ -35,7 +35,6 @@ import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Reporter;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
-import io.ballerina.scan.RuleText;
 import io.ballerina.scan.ScannerContext;
 import io.ballerina.scan.Source;
 import io.ballerina.scan.utils.ScanToolException;
@@ -88,28 +87,9 @@ public class IssueDetailsTest extends BaseTest {
         Assert.assertNotEquals(IssueDetails.builder().message(DETAILS.message()).build(), DETAILS);
         Assert.assertNotEquals(IssueDetails.builder().message("Another message").hint(DETAILS.hint()).build(), DETAILS);
         Assert.assertNotEquals(IssueDetails.builder().message(DETAILS.message()).hint("Another hint").build(), DETAILS);
-        Assert.assertNotEquals(IssueDetails.builder().message(DETAILS.message()).hint(DETAILS.hint())
-                .argument("variable", "password").build(), DETAILS);
         Assert.assertNotEquals(DETAILS, "not details");
         Assert.assertEquals(DETAILS.toString(), "IssueDetails[message=Variable 'password' holds a hard-coded "
-                + "secret, hint=Make 'password' a configurable variable, arguments={}]");
-    }
-
-    @Test(description = "test that the values of an issue are kept by name, and a later or null value replaces one")
-    void testIssueDetailsArguments() {
-        IssueDetails details = IssueDetails.builder()
-                .argument("variable", "token")
-                .argument("function", "connect")
-                .argument("variable", "password")
-                .argument("removed", "x")
-                .argument("removed", null)
-                .build();
-        Assert.assertEquals(details.arguments(), Map.of("variable", "password", "function", "connect"));
-        Assert.assertEquals(List.copyOf(details.arguments().keySet()), List.of("variable", "function"));
-        Assert.expectThrows(UnsupportedOperationException.class, () -> details.arguments().put("a", "b"));
-        Assert.expectThrows(NullPointerException.class, () -> IssueDetails.builder().argument(null, "x"));
-        Assert.assertEquals(details, IssueDetails.builder().argument("variable", "password")
-                .argument("function", "connect").build());
+                + "secret, hint=Make 'password' a configurable variable]");
     }
 
     @Test(description = "test that the details given with a numeric rule ID and with a rule reach the issue")
@@ -147,49 +127,32 @@ public class IssueDetailsTest extends BaseTest {
         Assert.assertNull(issues.get(2).hint());
     }
 
-    @Test(description = "test that the templates of a rule are filled in with the values of an issue, or give "
-            + "their defaults")
-    void testIssueFillsInTemplates() {
-        Rule templated = RuleFactory.createRule(RuleImpl.builder()
+    @Test(description = "test that an issue uses its own text, then the message and the hint of its rule")
+    void testIssueUsesRuleMessage() {
+        Rule rule = RuleFactory.createRule(RuleImpl.builder()
                 .numericId(3)
                 .description("A secret is written in the source.")
                 .ruleKind(RuleKind.VULNERABILITY)
-                .message(RuleText.template("`{0}` holds a hard-coded secret.", List.of("variable"),
-                        "This value is a hard-coded secret."))
-                .hintText(RuleText.template("Read `{1}` in `{0}` from a configurable variable.",
-                        List.of("function", "variable"), HINT)), "exampleOrg", "exampleName");
-        ReporterImpl reporter = new ReporterImpl(List.of(templated));
+                .message("This value is a hard-coded secret.")
+                .hint(HINT), "exampleOrg", "exampleName");
+        ReporterImpl reporter = new ReporterImpl(List.of(rule));
         Document document = mainDocument();
-        List<IssueDetails> reports = List.of(
-                IssueDetails.builder().argument("variable", "token").argument("function", "connect").build(),
-                IssueDetails.builder().argument("variable", "token").build(),
-                IssueDetails.builder().build(),
-                IssueDetails.builder().argument("variable", "a".repeat(61)).argument("function", "connect").build(),
-                IssueDetails.builder().argument("variable", "a`b").build(),
-                IssueDetails.builder().argument("variable", "a\nb").build(),
-                IssueDetails.builder().argument("variable", " ").build(),
-                IssueDetails.builder().argument("variable", "token").message("Own message.").hint("Own hint.")
-                        .build());
-        reports.forEach(details -> reporter.reportIssue(document, location(document), templated, details));
-        reporter.reportIssue(document, location(document), templated);
+        reporter.reportIssue(document, location(document), rule, IssueDetails.builder()
+                .message("`token` holds a hard-coded secret.").hint("Read `token` from a configurable variable.")
+                .build());
+        reporter.reportIssue(document, location(document), rule, IssueDetails.builder()
+                .message("`token` holds a hard-coded secret.").build());
+        reporter.reportIssue(document, location(document), rule, IssueDetails.builder().message(" ").build());
+        reporter.reportIssue(document, location(document), rule);
 
         List<String> texts = reporter.getIssues().stream().map(IssueImpl::text).toList();
         Assert.assertEquals(texts, List.of(
-                "`token` holds a hard-coded secret. Read `token` in `connect` from a configurable variable.",
+                "`token` holds a hard-coded secret. Read `token` from a configurable variable.",
                 "`token` holds a hard-coded secret. " + HINT,
                 "This value is a hard-coded secret. " + HINT,
-                "This value is a hard-coded secret. " + HINT,
-                "This value is a hard-coded secret. " + HINT,
-                "This value is a hard-coded secret. " + HINT,
-                "This value is a hard-coded secret. " + HINT,
-                "Own message. Own hint.",
                 "This value is a hard-coded secret. " + HINT));
-        Assert.assertEquals(templated.hint(), HINT);
-        Assert.assertEquals(RuleText.template("`{0}` is `{0}`, not {{{1}}}.", List.of("a", "b"), "d")
-                .format(Map.of("a", "x", "b", "y", "c", "z")), "`x` is `x`, not {y}.");
-        Assert.assertEquals(RuleText.fixed("Use {} or {0} as it is.").format(Map.of("0", "x")),
-                "Use {} or {0} as it is.");
-        Assert.assertEquals(RuleText.template("{0}", List.of("a"), "d").format(Map.of("a", "it's")), "it's");
+        Assert.assertEquals(rule.message(), "This value is a hard-coded secret.");
+        Assert.assertEquals(rule.hint(), HINT);
     }
 
     @Test(description = "test that the reports end the message with a period before the hint")
@@ -323,36 +286,18 @@ public class IssueDetailsTest extends BaseTest {
         Rule rule = RuleFactory.createRule(new Gson().fromJson(withHint, CoreRuleDefinition.class).toRuleBuilder(),
                 "exampleOrg", "exampleName");
         Assert.assertEquals(rule.hint(), "Fix it.");
-        Assert.assertEquals(rule.hintText(), RuleText.fixed("Fix it."));
-
-        JsonObject withTemplate = JsonParser.parseString("{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", "
-                + "\"hint\": {\"template\": \"Fix `{0}`.\", \"parameters\": [\"name\"], \"default\": \"Fix it.\"}}")
-                .getAsJsonObject();
-        RulesFile.requireValidRule(PLUGIN, withTemplate);
-        Rule templated = RuleFactory.createRule(new Gson().fromJson(withTemplate, CoreRuleDefinition.class)
-                .toRuleBuilder(), "exampleOrg", "exampleName");
-        Assert.assertEquals(templated.hint(), "Fix it.");
-        Assert.assertEquals(templated.hintText(), RuleText.template("Fix `{0}`.", List.of("name"), "Fix it."));
 
         RulesFile.requireValidRule(PLUGIN, JsonParser.parseString(
                 "{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", \"hint\": null}"));
         for (String hint : List.of("1", "true", "[\"Fix it.\"]", "{}",
-                "{\"template\": \"Fix `{0}`.\", \"parameters\": [\"name\"]}")) {
+                "{\"template\": \"Fix `{0}`.\", \"parameters\": [\"name\"], \"default\": \"Fix it.\"}")) {
             JsonObject invalid = JsonParser.parseString("{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", "
                     + "\"hint\": " + hint + "}").getAsJsonObject();
             ScanToolException exception = Assert.expectThrows(ScanToolException.class,
                     () -> RulesFile.requireValidRule(PLUGIN, invalid));
             Assert.assertEquals(exception.getMessage(), "invalid 'hint' for rule 1 in plugin '" + PLUGIN
-                    + "'. Expected a string, or an object with a 'template' string, a 'parameters' array of strings "
-                    + "and a 'default' string, but found: " + JsonParser.parseString(hint), hint);
+                    + "'. Expected a string, but found: " + JsonParser.parseString(hint), hint);
         }
-        JsonObject unused = JsonParser.parseString("{\"id\": 1, \"kind\": \"BUG\", \"description\": \"d\", "
-                + "\"hint\": {\"template\": \"Fix it.\", \"parameters\": [\"name\"], \"default\": \"Fix it.\"}}")
-                .getAsJsonObject();
-        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
-                () -> RulesFile.requireValidRule(PLUGIN, unused));
-        Assert.assertEquals(exception.getMessage(), "invalid 'hint' for rule 1 in plugin '" + PLUGIN
-                + "': the parameter at index 0 has no placeholder {0}");
     }
 
     @Test(description = "test that every core rule has a hint, and that a copied rule keeps its hint")

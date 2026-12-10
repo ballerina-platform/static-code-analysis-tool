@@ -154,9 +154,9 @@ public class ReporterImplTest {
                     "rule": {
                       "id": "exampleOrg/exampleName:7",
                       "numericId": 7,
+                      "name": "rule implemented by an analyzer",
                       "description": "rule implemented by an analyzer",
                 """), json);
-        Assert.assertFalse(json.contains("\"name\""), json);
         Assert.assertTrue(json.contains("\"ruleKind\": \"BUG\""), json);
         Assert.assertTrue(ScanUtils.convertIssuesToSarifString(List.of(issue), project)
                 .contains("\"ruleId\": \"exampleOrg/exampleName:7\""));

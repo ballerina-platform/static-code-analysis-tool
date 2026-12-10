@@ -72,7 +72,7 @@ public class RuleHelpTest {
         Assert.assertTrue(markdown.contains("A value such as \\<x\\> is \\*wrong\\*."), markdown);
         Assert.assertTrue(markdown.contains("- Not \\<this\\> one."), markdown);
         Assert.assertTrue(markdown.contains("Not \\<this\\>."), markdown);
-        Assert.assertEquals(RuleHelp.fullDescriptionMarkdown(rule), "A value such as \\<x\\> is \\*wrong\\*.");
+        Assert.assertNull(RuleHelp.fullDescriptionMarkdown(rule));
         String text = RuleHelp.text(rule);
         Assert.assertTrue(text.contains("A value such as <x> is *wrong*."), text);
         Assert.assertTrue(text.contains(code), text);
@@ -87,7 +87,7 @@ public class RuleHelpTest {
     @Test(description = "test the help of a rule with no details, exceptions, hint or examples")
     void testMinimalHelp() {
         Rule rule = new MinimalRule(null, null, null);
-        Assert.assertEquals(RuleHelp.fullDescription(rule), "A value is wrong.");
+        Assert.assertNull(RuleHelp.fullDescription(rule));
         Assert.assertEquals(RuleHelp.markdown(rule), "## Why is this an issue?\n\nA value is wrong.");
         Assert.assertEquals(RuleHelp.text(rule), "Why is this an issue?\n\nA value is wrong.");
         Rule withEmptyLists = new MinimalRule(null, List.of(), new RuleExamples(null, null));
@@ -102,7 +102,8 @@ public class RuleHelpTest {
                 return "Fix *it*.";
             }
         };
-        Assert.assertEquals(RuleHelp.fullDescription(rule), "A value is wrong.\n\nUse <b>.");
+        Assert.assertEquals(RuleHelp.fullDescription(rule), "Use <b>.");
+        Assert.assertEquals(RuleHelp.fullDescriptionMarkdown(rule), "Use \\<b\\>.");
         Assert.assertEquals(RuleHelp.markdown(rule), "## Why is this an issue?\n\nUse \\<b\\>.\n\n"
                 + "## How to fix it\n\nFix \\*it\\*.");
     }

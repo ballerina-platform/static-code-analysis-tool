@@ -347,7 +347,7 @@ public class ScanLanguageServerToolTest extends BaseTest {
                 CoreRule.AVOID_CHECKPANIC.rule(), Source.BUILT_IN, "main.bal", "main.bal"));
         Assert.assertEquals(issue.get("message").getAsString(), CoreRule.AVOID_CHECKPANIC.rule().name());
         Rule rule = CoreRule.AVOID_CHECKPANIC.rule();
-        Assert.assertEquals(issue.get("issueMessage").getAsString(), rule.message().text() + " " + rule.hint());
+        Assert.assertEquals(issue.get("issueMessage").getAsString(), rule.message() + " " + rule.hint());
         Assert.assertFalse(issue.has("hint"));
 
         JsonObject withoutHint = ScanLanguageServerTool.issueToJsonObject(new IssueImpl(location,

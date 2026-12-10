@@ -66,21 +66,21 @@ public interface Issue {
 
     /**
      * Returns what is wrong at the spot of the issue: the message the analyzer gave this issue through
-     * {@link IssueDetails}, or the {@link Rule#message()} of its rule, filled in with the values the analyzer gave,
-     * or the {@link Rule#description()} of its rule when it has no message.
+     * {@link IssueDetails}, or the {@link Rule#message()} of its rule, or the {@link Rule#description()} of its rule
+     * when it has no message.
      *
      * @return message of the issue
      * @since 1.0.0
      */
     default String message() {
-        RuleText message = rule().message();
-        return message != null ? message.text() : rule().description();
+        String message = rule().message();
+        return message != null ? message : rule().description();
     }
 
     /**
      * Returns a short instruction on how to fix the issue: the hint the analyzer gave this issue through
-     * {@link IssueDetails}, or the {@link Rule#hintText()} of its rule, filled in with the values the analyzer gave.
-     * The reports give the message and the hint of an issue as one text.
+     * {@link IssueDetails}, or the {@link Rule#hint()} of its rule. The reports give the message and the hint of an
+     * issue as one text.
      *
      * @return hint of the issue, or {@code null} when neither the issue nor its rule has one
      * @since 1.0.0

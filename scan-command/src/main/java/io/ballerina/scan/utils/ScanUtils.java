@@ -865,9 +865,7 @@ public final class ScanUtils {
     private static JsonObject buildSarifRuleObject(Rule rule, Source source) {
         JsonObject obj = new JsonObject();
         obj.addProperty("id", rule.id());
-        if (rule.name() != null && !rule.name().equals(rule.description())) {
-            obj.addProperty("name", rule.name());
-        }
+        obj.addProperty("name", rule.name());
 
         // Only rules whose metadata authors a helpUri get one; older plugin rules.json files omit it.
         if (rule.helpUri() != null) {
@@ -875,11 +873,11 @@ public final class ScanUtils {
         }
 
         JsonObject shortDescription = new JsonObject();
-        shortDescription.addProperty("text", rule.name());
+        shortDescription.addProperty("text", rule.description());
         obj.add("shortDescription", shortDescription);
 
         String fullDescriptionText = RuleHelp.fullDescription(rule);
-        if (!fullDescriptionText.equals(rule.name())) {
+        if (fullDescriptionText != null) {
             JsonObject fullDescription = new JsonObject();
             fullDescription.addProperty("text", fullDescriptionText);
             fullDescription.addProperty("markdown", RuleHelp.fullDescriptionMarkdown(rule));
