@@ -88,6 +88,7 @@ public class IssueDetailsTest extends BaseTest {
         Assert.assertNotEquals(IssueDetails.builder().message("Another message").hint(DETAILS.hint()).build(), DETAILS);
         Assert.assertNotEquals(IssueDetails.builder().message(DETAILS.message()).hint("Another hint").build(), DETAILS);
         Assert.assertNotEquals(DETAILS, "not details");
+        Assert.assertFalse(DETAILS.equals(null));
         Assert.assertEquals(DETAILS.toString(), "IssueDetails[message=Variable 'password' holds a hard-coded "
                 + "secret, hint=Make 'password' a configurable variable]");
     }
@@ -213,6 +214,27 @@ public class IssueDetailsTest extends BaseTest {
         };
         Assert.assertEquals(issue.message(), "A rule of its own");
         Assert.assertNull(issue.hint());
+        Issue issueOfRuleWithMessage = new Issue() {
+            @Override
+            public Location location() {
+                return null;
+            }
+
+            @Override
+            public Rule rule() {
+                return RuleFactory.createRule(RuleImpl.builder()
+                        .numericId(3)
+                        .description("A rule of its own")
+                        .ruleKind(RuleKind.CODE_SMELL)
+                        .message("This is wrong here."), "exampleOrg", "exampleName");
+            }
+
+            @Override
+            public Source source() {
+                return Source.EXTERNAL;
+            }
+        };
+        Assert.assertEquals(issueOfRuleWithMessage.message(), "This is wrong here.");
 
         List<String> reports = new ArrayList<>();
         Reporter reporter = new Reporter() {

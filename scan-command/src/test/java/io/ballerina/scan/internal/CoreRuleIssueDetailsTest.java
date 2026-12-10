@@ -212,6 +212,38 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
                 Optional.empty());
     }
 
+    @Test(description = "test the values that an issue can quote")
+    void testQuotable() {
+        Assert.assertEquals(CoreIssueText.quotable("x"), Optional.of("x"));
+        Assert.assertEquals(CoreIssueText.quotable("x".repeat(CoreIssueText.MAX_QUOTED_LENGTH)),
+                Optional.of("x".repeat(CoreIssueText.MAX_QUOTED_LENGTH)));
+        for (String value : Arrays.asList(null, "", " ", "x".repeat(CoreIssueText.MAX_QUOTED_LENGTH + 1), "a`b",
+                "a\nb", "a\rb")) {
+            Assert.assertEquals(CoreIssueText.quotable(value), Optional.empty(), String.valueOf(value));
+        }
+    }
+
+    @Test(description = "test that the rules naming an operation and its result are not given the text of one value")
+    void testOperationRulesNameOneValue() {
+        for (CoreRule rule : List.of(CoreRule.OPERATION_ALWAYS_EVALUATES_TO_TRUE,
+                CoreRule.OPERATION_ALWAYS_EVALUATES_TO_FALSE, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE)) {
+            IllegalArgumentException exception = Assert.expectThrows(IllegalArgumentException.class,
+                    () -> CoreIssueText.of(rule, Optional.of("x")));
+            Assert.assertEquals(exception.getMessage(), rule + " names an operation and its result");
+            Assert.assertNull(CoreIssueText.of(rule, Optional.empty()).message());
+        }
+    }
+
+    @Test(description = "test that an operation or an operand that cannot be quoted gives the issue no text")
+    void testOperationNotQuoted() {
+        Assert.assertNull(CoreIssueText.constantResult(Optional.empty(), "true", false).message());
+        Assert.assertEquals(CoreIssueText.constantResult(Optional.of("f() || true"), "true", true).hint(),
+                "Fix `f() || true` so that its result depends on its operands, or replace it with `true`, keeping "
+                        + "any call in it that must still run.");
+        Assert.assertNull(CoreIssueText.operandResult(Optional.of("x && true"), Optional.empty()).message());
+        Assert.assertNull(CoreIssueText.operandResult(Optional.empty(), Optional.of("x")).message());
+    }
+
     private static Optional<BinaryExpressionNode> findBinaryExpression(Node node) {
         if (node instanceof BinaryExpressionNode binaryExpression) {
             return Optional.of(binaryExpression);
