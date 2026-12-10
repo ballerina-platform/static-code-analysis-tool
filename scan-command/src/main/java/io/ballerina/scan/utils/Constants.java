@@ -127,6 +127,13 @@ public class Constants {
     public static final String SARIF_TOOL_NAME = "Ballerina Scan Tool";
     public static final String SARIF_TOOL_ORGANIZATION = "WSO2";
     public static final String SARIF_TOOL_VERSION = getAppVersion();
+    /**
+     * The information URI of the tool in earlier SARIF reports.
+     *
+     * @deprecated The SARIF report no longer gives the tool's information URI.
+     */
+    @Deprecated(since = "1.0.0")
+    public static final String SARIF_TOOL_URI = "https://central.ballerina.io/ballerina/tool_scan/";
     static final String SARIF_REMEDIATION_EFFORT = "remediationEffort";
     static final String SARIF_SECURITY_SEVERITY = "security-severity";
     static final String SARIF_PROBLEM_SEVERITY = "problem.severity";
