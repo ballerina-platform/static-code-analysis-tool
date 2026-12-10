@@ -83,9 +83,8 @@ public interface Rule {
    default List<String> tags() { return List.of(); }
    default Standards standards() { return null; }
    default String hint() { return null; }
-   default RuleText hintText() { /* the hint() as a fixed text, or null */ }
    default List<String> exceptions() { return List.of(); }
-   default RuleText message() { return null; }
+   default String message() { return null; }
    default RemediationEffort remediationEffort() { return RemediationEffort.TRIVIAL; }
    default RuleExamples examples() { return null; }
 }
@@ -103,10 +102,9 @@ The `Rule` interface consists of the following methods:
 - `severity()` - Returns the `Severity` of the rule (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`), or `null`.
 - `tags()` - Returns the tags of the rule.
 - `standards()` - Returns the CWE and OWASP Top 10 coverage of the rule, or `null`.
-- `hint()` - Returns a short instruction on how to fix an issue of the rule, or `null`: the fixed hint, or the default of the hint template. SARIF shows it at the start of "How to fix it" in the help of the rule.
-- `hintText()` - Returns the hint of the issues of the rule, a `RuleText`, or `null`. See [Messages and hints](#messages-and-hints).
+- `hint()` - Returns a short instruction on how to fix an issue of the rule, or `null`, which an issue uses when the analyzer gives it no hint of its own. SARIF shows it at the start of "How to fix it" in the help of the rule. See [Messages and hints](#messages-and-hints).
 - `exceptions()` - Returns what the rule does not report, and why, one exception per entry.
-- `message()` - Returns the message of the issues of the rule, a `RuleText`, or `null`. See [Messages and hints](#messages-and-hints).
+- `message()` - Returns what is wrong at the spot of an issue of the rule, or `null`, which an issue uses when the analyzer gives it no message of its own. See [Messages and hints](#messages-and-hints).
 - `remediationEffort()` - Returns the `RemediationEffort` of a typical fix: `TRIVIAL`, `EASY`, `MEDIUM`, `MAJOR`, `HIGH` or `COMPLEX`.
 - `examples()` - Returns the noncompliant and compliant code examples of the rule, a `RuleExamples`, or `null`.
 
@@ -180,30 +178,25 @@ It consists of the following methods:
 - `reportIssue(Document, Location, Rule)` - allows reporting static analysis issues by accepting a programmatically created rule.
 - `reportIssue(Document, Location, int, IssueDetails)` and `reportIssue(Document, Location, Rule, IssueDetails)` - report an issue with details of its own, built from where the issue is, such as the name of the variable that holds a hard-coded secret.
 
-`IssueDetails` holds what the analyzer says about one issue: the values that fill in the message and hint templates of its rule, by parameter name, and, for wording a template cannot express, a message or a hint of its own. Each is optional, and a blank message or hint counts as none.
+`IssueDetails` holds the message and the hint that the analyzer writes for one issue, naming the code it is about. Each is optional, and a blank message or hint counts as none, so the issue uses the message or the hint of its rule.
 
 ```java
-// The rule's message is {"template": "Parameter `{0}` is never used.", "parameters": ["parameter"], "default": "..."}
 reporter.reportIssue(document, location, 1, IssueDetails.builder()
-        .argument("parameter", "retries")
+        .message("Parameter `retries` is never used.")
+        .hint("Remove the unused parameter `retries`, or use it.")
         .build());
 ```
 
 ### Messages and hints
 
-Each issue has a message, which says what is wrong where the issue is, and a hint, which says how to fix it. The message and the hint of a rule, `Rule.message()` and `Rule.hintText()`, are each a `RuleText`, which is fixed or a template:
+Each issue has a message, which says what is wrong where the issue is, and a hint, which says how to fix it. The `message` and the `hint` of a rule are plain strings, the same for every issue of the rule. The analyzer writes the text of an issue that names its code, such as ``Parameter `retries` is never used.``, and passes it with `IssueDetails`. When it cannot name the code, such as code that is too long to quote, it passes no text, and the issue uses the text of its rule, such as `This function parameter is never used.` The core rules quote a value only when it is not blank, has at most 60 characters, is on one line and holds no backtick.
 
-- A fixed text, `RuleText.fixed(...)`, is used as it is for every issue of the rule. Braces in it are never placeholders, so Ballerina code such as `{}` is safe.
-- A template, `RuleText.template(template, parameters, default)`, has a placeholder `{0}` to `{n-1}` for each of its `n` parameters, where `{i}` stands for the i-th name in its own `parameters`, and `{{` and `}}` for literal braces. Every placeholder must have a parameter, and every parameter a placeholder. Its `default` is the text of an issue whose values cannot fill it, so it has no placeholder.
-
-The analyzer passes the value of each parameter by name with `IssueDetails.Builder.argument(name, value)`, and the scan tool fills each template with the values its `parameters` name. Values that no template names are ignored, so the message and the hint can use different parameters. A template is filled in only when each of its parameters has a value that can be quoted: one that is not blank, has at most 60 characters, is on one line and holds no backtick. Otherwise it gives its `default`. A single quote is an ordinary character, unlike in `java.text.MessageFormat`.
-
-- The message of an issue is the message the analyzer gave it, then the filled-in message template of its rule, then its default, then the `description` of its rule.
-- The hint of an issue is the hint the analyzer gave it, then the filled-in hint template of its rule, then the fixed hint of its rule, then none.
+- The message of an issue is the message the analyzer gave it, then the `message` of its rule, then the `description` of its rule.
+- The hint of an issue is the hint the analyzer gave it, then the `hint` of its rule, then none.
 
 The reports give the two as one text: the message, with a period added when it has no closing punctuation, a space, then the hint, or the message alone when there is no hint. It is the `message.text` of each SARIF result and the `message` of each issue in the JSON output, and neither report has a separate hint field. Platform plugins get the two parts through `Issue.message()` and `Issue.hint()`.
 
-`IssueDetails`, its `argument` method, `RuleText`, the new methods of `Rule` and the `reportIssue` overloads that take `IssueDetails` are new in this release of the scan tool. An analyzer that calls them fails with a `NoClassDefFoundError` or `NoSuchMethodError` under an older scan tool, so use them only when the analyzer needs this scan tool version or later. A `Reporter` implemented outside the scan tool, such as one used in the analyzer's own tests, reports an issue without its details unless it overrides both overloads.
+`IssueDetails`, the new methods of `Rule` and the `reportIssue` overloads that take `IssueDetails` are new in this release of the scan tool. An analyzer that calls them fails with a `NoClassDefFoundError` or `NoSuchMethodError` under an older scan tool, so use them only when the analyzer needs this scan tool version or later. A `Reporter` implemented outside the scan tool, such as one used in the analyzer's own tests, reports an issue without its details unless it overrides both overloads.
 
 The reporters’ `reportIssue` method accepts the numeric identifier of a rule, matches it to the fully qualified identifier of the corresponding in-memory rule, and reports the `Issue` associated with that rule. 
 
@@ -229,8 +222,8 @@ It consists of the following methods:
 - `rule()` - Returns the `Rule` associated with the issue.
 - `source()` - Returns the `Source` of the issue.
 - `partialFingerprints()` - Returns the fingerprints that let a platform track the issue across scans.
-- `message()` - Returns what is wrong at the spot of the issue: the message the analyzer gave it, or the message of its rule filled in with the values the analyzer gave it, or the default of that template, or the description of its rule.
-- `hint()` - Returns how to fix the issue: the hint the analyzer gave it, or the hint of its rule filled in with the values the analyzer gave it, or the fixed hint of its rule, or `null`.
+- `message()` - Returns what is wrong at the spot of the issue: the message the analyzer gave it, or the message of its rule, or the description of its rule.
+- `hint()` - Returns how to fix the issue: the hint the analyzer gave it, or the hint of its rule, or `null`.
 
 The `Source` interface represents the source of the issue.
 
@@ -295,16 +288,8 @@ Create a `rules.json` file in the resources directory with static analysis rules
       "description": "A token is written in the source as a literal.",
       "fullDescription": "A token in source code is exposed to anyone with access to the code or its history.",
       "exceptions": ["An empty token is not reported, as it is a placeholder."],
-      "message": {
-        "template": "`{0}` is set to a hard-coded token.",
-        "parameters": ["variable"],
-        "default": "This value is a hard-coded token."
-      },
-      "hint": {
-        "template": "Read `{0}` from a configurable variable.",
-        "parameters": ["variable"],
-        "default": "Read the token from a configurable variable."
-      },
+      "message": "This value is a hard-coded token.",
+      "hint": "Read the token from a configurable variable.",
       "remediationEffort": "EASY",
       "helpUri": "https://example.com/rules/2",
       "tags": ["security"],
@@ -345,8 +330,8 @@ The following fields are optional. `bal scan --list-rules` prints only the rule 
 - `name` - The title of the rule, which says what should or should not be done, such as `"checkpanic" should not be used`: at most 80 characters, code in double quotes, and no trailing period. Defaults to the description.
 - `fullDescription` - Why the issue is a problem, in one to three short paragraphs. Fix advice belongs in `hint`, and what is not reported in `exceptions`. The description and the full description together should stay within 1,024 characters, which GitHub code scanning shows.
 - `exceptions` - What the rule does not report, and why, as an array of strings with one exception each: one sentence of at most 200 characters per exception, and at most 600 for all of them.
-- `message` - What is wrong at the spot of an issue, in one sentence of at most 150 characters that describes the finding and does not instruct, since the hint follows it, with code and values in backticks: a string, the same for every issue, or an object with a `template`, its `parameters` and a `default` without placeholders, as described in [Messages and hints](#messages-and-hints). An issue of a rule without a message uses the description.
-- `hint` - How to fix an issue of the rule, in one or two imperative sentences of at most 250 characters, such as `Read the token from a configurable variable.`: a string, `null` for no hint, or an object with a `template`, its `parameters` and a `default`, which is the fixed hint, without placeholders. A `message` or `hint` that is neither a string, `null` nor such an object fails the scan with `invalid '<field>' for rule <id> in plugin '<plugin>'`, and so does a template whose placeholders do not match its parameters, with the reason.
+- `message` - What is wrong at the spot of an issue, in one sentence of at most 150 characters that describes the finding and does not instruct, since the hint follows it, with code and values in backticks: a string, the same for every issue, which an issue uses when the analyzer gives it no message of its own, as described in [Messages and hints](#messages-and-hints). An issue of a rule without a message uses the description.
+- `hint` - How to fix an issue of the rule, in one or two imperative sentences of at most 250 characters, such as `Read the token from a configurable variable.`: a string, or `null` for no hint. A `message` or `hint` that is neither a string nor `null` fails the scan with `invalid '<field>' for rule <id> in plugin '<plugin>'`, except a `message` in a bare array of rules, which is ignored as described above.
 - `remediationEffort` - The effort of a typical fix by someone who knows the code: `TRIVIAL` (5 minutes, the default) to delete or change one token or value, `EASY` (10 minutes) to rewrite one expression or statement, `MEDIUM` (20 minutes) to change a function and its callers or add validation, `MAJOR` (1 hour) to restructure a class or a flow, `HIGH` (3 hours) to change several modules or migrate data or secrets, and `COMPLEX` (1 day) to redesign.
 - `helpUri` - Link to the documentation of the rule.
 - `severity` - One of `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. A rule without a severity is counted by its kind, `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`, in the quality gate, the SARIF level and the HTML report, and `bal scan --list-rules` shows that severity followed by `(kind)`, such as `HIGH (kind)`.
@@ -358,15 +343,15 @@ The following fields are optional. `bal scan --list-rules` prints only the rule 
 
 The text fields, `name`, `description`, `fullDescription`, `exceptions`, `hint`, `message` and the descriptions of the examples, are plain text where inline code in backticks is the only formatting, and are not Markdown. The scan tool builds the headings, lists and code blocks of the reports from the separate fields.
 
-The `id` must be a whole number of 1 or more, and `kind`, `description`, `name`, `fullDescription`, `helpUri` and `severity` must be strings. An optional field can be left out or set to `null`. A `rules.json` that is not a JSON array or an object with a `rules` array, an entry that is not an object or lacks a required field, or a field of the wrong type, such as `"tags": "security"`, fails the scan with an error that names the plugin, and once the entry has a valid `id`, the rule ID. The file is read leniently, as Gson reads JSON: comments, single-quoted and unquoted strings, and line breaks inside strings, which are kept, are accepted. A syntax error, such as a missing `:`, fails the scan with its line and column, and so does content after the rules. An extra comma, such as a trailing one, leaves an empty entry, which fails the scan with its index.
+The `id` must be a whole number of 1 or more, and `kind`, `description`, `name`, `fullDescription`, `helpUri`, `severity`, `message` and `hint` must be strings. An optional field can be left out or set to `null`. A `rules.json` that is not a JSON array or an object with a `rules` array, an entry that is not an object or lacks a required field, or a field of the wrong type, such as `"tags": "security"`, fails the scan with an error that names the plugin, and once the entry has a valid `id`, the rule ID. The file is read leniently, as Gson reads JSON: comments, single-quoted and unquoted strings, and line breaks inside strings, which are kept, are accepted. A syntax error, such as a missing `:`, fails the scan with its line and column, and so does content after the rules. An extra comma, such as a trailing one, leaves an empty entry, which fails the scan with its index.
 
 ### Where each field goes
 
 | Field | SARIF report | JSON output |
 |-------|--------------|-------------|
-| `name` | `shortDescription` of the rule | `rule.name` |
-| `description` | First paragraph of the `fullDescription` of the rule | `rule.description` |
-| `fullDescription` | `fullDescription` of the rule, and "Why is this an issue?" in its `help` | `rule.details` |
+| `name` | `name` of the rule, or its `description` when it has none | `rule.name`, or its `description` when it has none |
+| `description` | `shortDescription` of the rule | `rule.description` |
+| `fullDescription` | `fullDescription` of the rule, only when given, and "Why is this an issue?" in its `help` | `rule.details`, only when given |
 | `exceptions` | "Exceptions" in the `help` of the rule | `rule.exceptions` |
 | `message` | `message.text` of each result, followed by the hint | `message` of each issue, followed by the hint |
 | `hint` | The start of "How to fix it" in the `help` of the rule, and the end of the `message.text` of each result | The end of the `message` of each issue |

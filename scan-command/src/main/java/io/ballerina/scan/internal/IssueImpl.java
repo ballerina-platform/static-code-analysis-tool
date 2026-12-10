@@ -21,7 +21,6 @@ package io.ballerina.scan.internal;
 import io.ballerina.scan.Issue;
 import io.ballerina.scan.IssueDetails;
 import io.ballerina.scan.Rule;
-import io.ballerina.scan.RuleText;
 import io.ballerina.scan.Source;
 import io.ballerina.tools.diagnostics.Location;
 import io.ballerina.tools.text.LineRange;
@@ -71,13 +70,9 @@ public class IssueImpl implements Issue {
         this.source = source;
         this.fileName = fileName;
         this.filePath = filePath;
-        Map<String, String> arguments = details != null ? details.arguments() : Map.of();
-        RuleText ruleMessage = this.rule.message();
-        RuleText ruleHint = this.rule.hintText();
         this.message = details != null && details.message() != null ? details.message()
-                : ruleMessage != null ? ruleMessage.format(arguments) : this.rule.description();
-        this.hint = details != null && details.hint() != null ? details.hint()
-                : ruleHint != null ? ruleHint.format(arguments) : null;
+                : this.rule.message() != null ? this.rule.message() : this.rule.description();
+        this.hint = details != null && details.hint() != null ? details.hint() : this.rule.hint();
     }
 
     /**

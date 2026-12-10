@@ -618,15 +618,15 @@ public class SecretChecker extends NodeVisitor {
                 IssueDetails.builder().message("The URL holds a hard-coded password.").build());
     }
 
-    // A secret without a name that can be quoted uses the defaults of the templates of its rule
+    // A secret without a name that can be quoted uses the message and the hint of its rule
     private void reportHardCodedSecret(Node node, String secretName) {
         reportIssueOnce(node, HARD_CODED_SECRET.rule(),
-                IssueDetails.builder().argument("secret", displayName(secretName)).build());
+                CoreIssueText.of(HARD_CODED_SECRET, Optional.of(displayName(secretName))));
     }
 
     private void reportNonConfigurableSecret(Node node, String secretName) {
         reportIssueOnce(node, NON_CONFIGURABLE_SECRET.rule(),
-                IssueDetails.builder().argument("secret", displayName(secretName)).build());
+                CoreIssueText.of(NON_CONFIGURABLE_SECRET, Optional.of(displayName(secretName))));
     }
 
     // A map key written as a string literal is named without its quotes

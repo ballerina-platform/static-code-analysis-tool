@@ -96,7 +96,6 @@ public enum DiagnosticCode {
     INVALID_JSON_FORMAT_RULE_FIELD("STATIC_ANALYSIS_ERROR_071", "invalid.json.format.rule.field"),
     INVALID_JSON_RULES_FILE("STATIC_ANALYSIS_ERROR_072", "invalid.json.rules.file"),
     BUILD_TOOLS_FAILED("STATIC_ANALYSIS_ERROR_073", "build.tools.failed"),
-    INVALID_JSON_FORMAT_RULE_MESSAGE("STATIC_ANALYSIS_ERROR_074", "invalid.json.format.rule.message"),
     NO_WORKSPACE_PLATFORMS("STATIC_ANALYSIS_ERROR_075", "no.workspace.platforms"),
     WORKSPACE_PLATFORMS_IN_PACKAGE_SCAN("STATIC_ANALYSIS_ERROR_076", "workspace.platforms.in.package.scan"),
     UNMATCHED_SUPPRESSION("STATIC_ANALYSIS_WARNING_003", "unmatched.suppression"),

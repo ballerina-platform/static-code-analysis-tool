@@ -85,7 +85,8 @@ public class SarifRuleTest {
         Assert.assertEquals(properties.get("remediationEffort").getAsString(), RemediationEffort.TRIVIAL.name());
     }
 
-    @Test(description = "test that a rule whose full description is its name gives no full description")
+    @Test(description = "test that a rule gives its name and description, and its full description only when "
+            + "authored")
     void testFullDescription() {
         RuleImpl sameAsName = RuleImpl.builder().id("ballerina:1").numericId(1).ruleKind(RuleKind.BUG)
                 .description("A value is wrong").build();
@@ -95,8 +96,14 @@ public class SarifRuleTest {
         List<JsonObject> rules = sarifRules(sameAsName, withDetails);
         Assert.assertFalse(rules.get(0).has("fullDescription"));
         JsonObject fullDescription = rules.get(1).getAsJsonObject("fullDescription");
-        Assert.assertEquals(fullDescription.get("text").getAsString(), "A value is wrong.\n\nUse <b> instead.");
-        Assert.assertEquals(fullDescription.get("markdown").getAsString(), "A value is wrong.\n\nUse \\<b\\> instead.");
+        Assert.assertEquals(fullDescription.get("text").getAsString(), "Use <b> instead.");
+        Assert.assertEquals(fullDescription.get("markdown").getAsString(), "Use \\<b\\> instead.");
+        Assert.assertEquals(rules.get(0).get("name").getAsString(), "A value is wrong");
+        Assert.assertEquals(rules.get(0).getAsJsonObject("shortDescription").get("text").getAsString(),
+                "A value is wrong");
+        Assert.assertEquals(rules.get(1).get("name").getAsString(), "Values should be right");
+        Assert.assertEquals(rules.get(1).getAsJsonObject("shortDescription").get("text").getAsString(),
+                "A value is wrong.");
     }
 
     private static RuleImpl rule(int numericId, RuleKind kind, Severity severity, List<String> tags) {

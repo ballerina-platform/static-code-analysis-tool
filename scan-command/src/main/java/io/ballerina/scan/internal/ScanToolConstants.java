@@ -46,9 +46,6 @@ public class ScanToolConstants {
     static final String RULE_TAGS = "tags";
     static final String RULE_EXCEPTIONS = "exceptions";
     static final String RULE_MESSAGE = "message";
-    static final String RULE_MESSAGE_TEMPLATE = "template";
-    static final String RULE_MESSAGE_PARAMETERS = "parameters";
-    static final String RULE_MESSAGE_DEFAULT = "default";
     static final String RULE_REMEDIATION_EFFORT = "remediationEffort";
     static final String RULE_EXAMPLES = "examples";
     static final String RULE_EXAMPLE_NONCOMPLIANT = "noncompliant";

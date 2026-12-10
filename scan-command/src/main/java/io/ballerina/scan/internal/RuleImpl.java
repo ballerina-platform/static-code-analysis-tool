@@ -22,7 +22,6 @@ import io.ballerina.scan.RemediationEffort;
 import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleExamples;
 import io.ballerina.scan.RuleKind;
-import io.ballerina.scan.RuleText;
 import io.ballerina.scan.Severity;
 import io.ballerina.scan.Standards;
 import io.ballerina.scan.utils.DiagnosticCode;
@@ -49,9 +48,9 @@ public class RuleImpl implements Rule {
     private final List<String> tags;
     private final Standards standards;
     // The reports give the message and the hint of each issue as its text, so the rule leaves out both
-    private final transient RuleText hint;
+    private final transient String hint;
     private final List<String> exceptions;
-    private final transient RuleText message;
+    private final transient String message;
     private final RemediationEffort remediationEffort;
     // Every issue of the JSON output holds its rule, so the code examples would repeat for each issue
     private final transient RuleExamples examples;
@@ -62,7 +61,8 @@ public class RuleImpl implements Rule {
         this.numericId = builder.numericId;
         this.description = builder.description;
         this.ruleKind = builder.ruleKind;
-        this.name = builder.name;
+        // Held with its fallback, so that the JSON report always writes a name
+        this.name = builder.name != null ? builder.name : builder.description;
         this.details = builder.details;
         this.helpUri = builder.helpUri;
         this.severity = builder.severity;
@@ -128,7 +128,7 @@ public class RuleImpl implements Rule {
 
     @Override
     public String name() {
-        return name != null ? name : description;
+        return name;
     }
 
     @Override
@@ -158,11 +158,6 @@ public class RuleImpl implements Rule {
 
     @Override
     public String hint() {
-        return hint != null ? hint.text() : null;
-    }
-
-    @Override
-    public RuleText hintText() {
         return hint;
     }
 
@@ -172,7 +167,7 @@ public class RuleImpl implements Rule {
     }
 
     @Override
-    public RuleText message() {
+    public String message() {
         return message;
     }
 
@@ -214,7 +209,7 @@ public class RuleImpl implements Rule {
                 .description(description).details(description.equals(rule.details()) ? null : rule.details())
                 .helpUri(rule.helpUri())
                 .ruleKind(rule.kind()).severity(rule.severity()).tags(rule.tags()).standards(rule.standards())
-                .hintText(rule.hintText()).exceptions(rule.exceptions()).message(rule.message())
+                .hint(rule.hint()).exceptions(rule.exceptions()).message(rule.message())
                 .remediationEffort(rule.remediationEffort()).examples(rule.examples())
                 .build();
     }
@@ -255,9 +250,9 @@ public class RuleImpl implements Rule {
         private Severity severity;
         private List<String> tags;
         private Standards standards;
-        private RuleText hint;
+        private String hint;
         private List<String> exceptions;
-        private RuleText message;
+        private String message;
         private RemediationEffort remediationEffort = RemediationEffort.TRIVIAL;
         private RuleExamples examples;
 
@@ -312,11 +307,7 @@ public class RuleImpl implements Rule {
         }
 
         Builder hint(String hint) {
-            return hintText(hint == null || hint.isBlank() ? null : RuleText.fixed(hint));
-        }
-
-        Builder hintText(RuleText hint) {
-            this.hint = hint;
+            this.hint = blankToNull(hint);
             return this;
         }
 
@@ -325,8 +316,8 @@ public class RuleImpl implements Rule {
             return this;
         }
 
-        Builder message(RuleText message) {
-            this.message = message;
+        Builder message(String message) {
+            this.message = blankToNull(message);
             return this;
         }
 
@@ -342,6 +333,10 @@ public class RuleImpl implements Rule {
 
         RuleImpl build() {
             return new RuleImpl(this);
+        }
+
+        private static String blankToNull(String text) {
+            return text == null || text.isBlank() ? null : text;
         }
     }
 }

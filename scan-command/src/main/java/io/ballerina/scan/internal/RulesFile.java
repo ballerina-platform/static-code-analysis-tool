@@ -29,7 +29,6 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import io.ballerina.scan.RemediationEffort;
 import io.ballerina.scan.RuleKind;
-import io.ballerina.scan.RuleText;
 import io.ballerina.scan.Severity;
 import io.ballerina.scan.utils.DiagnosticCode;
 import io.ballerina.scan.utils.DiagnosticLog;
@@ -67,9 +66,6 @@ import static io.ballerina.scan.internal.ScanToolConstants.RULE_LIFECYCLE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_LIFECYCLE_ADDED;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_LIFECYCLE_REMOVED;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_MESSAGE;
-import static io.ballerina.scan.internal.ScanToolConstants.RULE_MESSAGE_DEFAULT;
-import static io.ballerina.scan.internal.ScanToolConstants.RULE_MESSAGE_PARAMETERS;
-import static io.ballerina.scan.internal.ScanToolConstants.RULE_MESSAGE_TEMPLATE;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_NAME;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_CATEGORIES;
 import static io.ballerina.scan.internal.ScanToolConstants.RULE_OWASP_YEAR;
@@ -97,8 +93,6 @@ final class RulesFile {
     private static final Pattern READER_POSITION = Pattern.compile("at line \\d+ column \\d+");
     private static final Pattern SCHEMA_VERSION = Pattern.compile("2\\.\\d+");
     private static final String STRING_LIST = "an array of strings";
-    private static final String TEXT = "a string, or an object with a 'template' string, a 'parameters' array of "
-            + "strings and a 'default' string";
     private static final String EXAMPLES = "an object with 'noncompliant' and 'compliant' arrays of objects with "
             + "a 'code' string and an optional 'description' string";
     private static final String LIFECYCLE = "an object whose 'added', 'deprecated' and 'removed' stages are objects";
@@ -147,7 +141,7 @@ final class RulesFile {
                 RULE_REMEDIATION_EFFORT, RulesFile::isRemediationEffort,
                 RULE_EXAMPLES, RulesFile::isExamples,
                 RULE_LIFECYCLE, RulesFile::isLifecycle,
-                RULE_MESSAGE, RulesFile::isValidText);
+                RULE_MESSAGE, RulesFile::isString);
         newFields.forEach((field, hasType) -> {
             JsonElement value = ruleObject.get(field);
             if (isPresent(value) && !hasType.test(value)) {
@@ -251,7 +245,8 @@ final class RulesFile {
             getSeverity(pluginName, ruleId(ruleObject),
                     isString(severity) ? severity.getAsString() : severity.toString());
         }
-        for (String field : List.of(RULE_DESCRIPTION, RULE_NAME, RULE_FULL_DESCRIPTION, RULE_HELP_URI)) {
+        for (String field : List.of(RULE_DESCRIPTION, RULE_NAME, RULE_FULL_DESCRIPTION, RULE_HELP_URI, RULE_MESSAGE,
+                RULE_HINT)) {
             requireFieldType(pluginName, ruleObject, field, RulesFile::isString, "a string");
         }
         requireFieldType(pluginName, ruleObject, RULE_TAGS, RulesFile::isStringList, STRING_LIST);
@@ -261,8 +256,6 @@ final class RulesFile {
         requireFieldType(pluginName, ruleObject, RULE_EXAMPLES, RulesFile::isExamples, EXAMPLES);
         requireFieldType(pluginName, ruleObject, RULE_LIFECYCLE, RulesFile::isLifecycle, LIFECYCLE);
         requireValidStandards(pluginName, ruleObject);
-        requireValidText(pluginName, ruleObject, RULE_MESSAGE);
-        requireValidText(pluginName, ruleObject, RULE_HINT);
         return ruleObject;
     }
 
@@ -312,58 +305,6 @@ final class RulesFile {
         if (value != null && !value.isJsonNull() && !hasType.test(value)) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_FIELD,
                     pluginName, ruleId(ruleObject), field, type, GSON.toJson(value)));
-        }
-    }
-
-    // The message and the hint of a rule have the same shape
-    private static void requireValidText(String pluginName, JsonObject ruleObject, String field) {
-        requireFieldType(pluginName, ruleObject, field, RulesFile::isText, TEXT);
-        try {
-            toRuleText(ruleObject.get(field));
-        } catch (IllegalArgumentException ex) {
-            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.INVALID_JSON_FORMAT_RULE_MESSAGE,
-                    pluginName, ruleId(ruleObject), field, ex.getMessage()));
-        }
-    }
-
-    /**
-     * Returns the message or the hint of a rule as rules.json gives it: a string for a fixed text, or an object with
-     * a template, its parameters and its default. A blank fixed text counts as none.
-     *
-     * @param text the message or the hint, as validated by {@link #requireValidRule}
-     * @return the text, or {@code null} when the rule has none
-     */
-    static RuleText toRuleText(JsonElement text) {
-        if (text == null || text.isJsonNull()) {
-            return null;
-        }
-        if (isString(text)) {
-            return text.getAsString().isBlank() ? null : RuleText.fixed(text.getAsString());
-        }
-        JsonObject template = text.getAsJsonObject();
-        List<String> parameters = new ArrayList<>();
-        template.getAsJsonArray(RULE_MESSAGE_PARAMETERS).forEach(parameter -> parameters.add(parameter.getAsString()));
-        return RuleText.template(template.get(RULE_MESSAGE_TEMPLATE).getAsString(), parameters,
-                template.get(RULE_MESSAGE_DEFAULT).getAsString());
-    }
-
-    private static boolean isText(JsonElement text) {
-        return isString(text) || text.isJsonObject()
-                && isString(text.getAsJsonObject().get(RULE_MESSAGE_TEMPLATE))
-                && text.getAsJsonObject().get(RULE_MESSAGE_PARAMETERS) != null
-                && isStringList(text.getAsJsonObject().get(RULE_MESSAGE_PARAMETERS))
-                && isString(text.getAsJsonObject().get(RULE_MESSAGE_DEFAULT));
-    }
-
-    private static boolean isValidText(JsonElement text) {
-        if (!isText(text)) {
-            return false;
-        }
-        try {
-            toRuleText(text);
-            return true;
-        } catch (IllegalArgumentException ex) {
-            return false;
         }
     }
 

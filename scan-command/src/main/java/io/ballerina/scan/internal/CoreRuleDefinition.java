@@ -18,7 +18,6 @@
 
 package io.ballerina.scan.internal;
 
-import com.google.gson.JsonElement;
 import io.ballerina.scan.CodeExample;
 import io.ballerina.scan.OwaspCoverage;
 import io.ballerina.scan.RemediationEffort;
@@ -49,9 +48,9 @@ final class CoreRuleDefinition {
     private String severity;
     private List<String> tags;
     private Standards standards;
-    private JsonElement hint;
+    private String hint;
     private List<String> exceptions;
-    private JsonElement message;
+    private String message;
     private String remediationEffort;
     private ExamplesDefinition examples;
 
@@ -66,9 +65,9 @@ final class CoreRuleDefinition {
                 .severity(severity != null ? Severity.valueOf(severity) : null)
                 .tags(tags != null ? tags : List.of())
                 .standards(standards != null ? copyOf(standards) : null)
-                .hintText(RulesFile.toRuleText(hint))
+                .hint(hint)
                 .exceptions(exceptions)
-                .message(RulesFile.toRuleText(message))
+                .message(message)
                 .remediationEffort(remediationEffort != null ? RemediationEffort.valueOf(remediationEffort) : null)
                 .examples(examples != null ? examples.toRuleExamples() : null);
     }

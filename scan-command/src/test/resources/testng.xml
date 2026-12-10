@@ -73,7 +73,7 @@ under the License.
             <class name="io.ballerina.scan.internal.FingerprintsTest"/>
             <class name="io.ballerina.scan.utils.ScanUtilsTest"/>
             <class name="io.ballerina.scan.utils.RuleHelpTest"/>
-            <class name="io.ballerina.scan.RuleTextTest"/>
+            <class name="io.ballerina.scan.RuleExamplesTest"/>
             <class name="io.ballerina.scan.utils.PathOrderTest"/>
             <class name="io.ballerina.scan.utils.RuleIdOrderTest"/>
             <class name="io.ballerina.scan.utils.ScanTomlWriterTest"/>
