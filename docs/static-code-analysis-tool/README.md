@@ -247,5 +247,6 @@ cd static-code-analysis-tool
 
 # References
 
+- [Scan Tool Reference](ScanToolReference.md): the options, output, reports, configuration, exit codes, suppressions and rules of `bal scan`
 - [Static Code Analysis Support for Ballerina](https://docs.google.com/document/d/1J9Un9zJ05ISLnO1x1olhBqEjmMXqzcfzHnUPoyWwKXQ/edit?usp=sharing)
 - [Ballerina Scan Tool](https://docs.google.com/document/d/1l_XvRGPaTJ7YOnn-HQ07erjJQDKjilFRE_mtyga3C-I/edit?usp=sharing)
