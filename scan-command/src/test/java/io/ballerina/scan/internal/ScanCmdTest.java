@@ -403,7 +403,8 @@ public class ScanCmdTest extends BaseTest {
         }
     }
 
-    @Test(description = "test the root of a workspace package is scanned as the workspace, as the loader loads it")
+    @Test(description = "test the root of a workspace package scans only that package, although the loader loads the "
+            + "workspace")
     void testScanCommandWorkspacePackageArgument() throws IOException {
         Path workspacePath = testResources.resolve("test-resources").resolve("workspace-project");
         Path report = workspacePath.resolve("target").resolve("report");
@@ -412,6 +413,7 @@ public class ScanCmdTest extends BaseTest {
                 workspacePath.resolve("bal-project-with-include-rule-configurations").resolve("target")
                         .resolve("report"));
         ProjectUtils.deleteDirectory(report);
+        packageReports.forEach(ProjectUtils::deleteDirectory);
         Path packageRoot = workspacePath.resolve("bal-project-with-analyzer-configurations");
         try {
             ScanCmd scanCmd = new ScanCmd(printStream);
@@ -419,7 +421,9 @@ public class ScanCmdTest extends BaseTest {
             scanCmd.execute();
             String output = readOutput(true);
             Assert.assertEquals(scanCmd.exitCode(), 0, output);
-            Assert.assertTrue(Files.exists(report.resolve("scan_results.json")), output);
+            Assert.assertTrue(Files.exists(packageReports.get(0).resolve("scan_results.json")), output);
+            Assert.assertFalse(Files.exists(packageReports.get(1)), output);
+            Assert.assertFalse(Files.exists(report), output);
         } finally {
             ProjectUtils.deleteDirectory(report);
             packageReports.forEach(ProjectUtils::deleteDirectory);
@@ -2167,6 +2171,47 @@ public class ScanCmdTest extends BaseTest {
             Files.deleteIfExists(secondScanToml);
             Files.deleteIfExists(workspacePath.resolve("analysis-issues.json"));
             Files.deleteIfExists(workspacePath.resolve("platform-arguments.json"));
+        }
+    }
+
+    @Test(description = "test the root of a workspace package scans only that package, as bal build builds it, and "
+            + "reports it to the platforms of its own Scan.toml")
+    void testWorkspacePackageRootScansOnlyThatPackage() throws IOException {
+        Path workspacePath = testResources.resolve("test-resources").resolve("workspace-with-platforms");
+        Path packageRoot = workspacePath.resolve("first-package").toAbsolutePath();
+        Path packageScanToml = packageRoot.resolve("Scan.toml");
+        Path workspaceScanToml = workspacePath.resolve("Scan.toml");
+        Path packageReport = packageRoot.resolve("target").resolve("report");
+        Path workspaceReport = workspacePath.resolve("target").resolve("report");
+        ProjectUtils.deleteDirectory(packageReport);
+        ProjectUtils.deleteDirectory(workspaceReport);
+        try {
+            Files.writeString(packageScanToml, platformConfiguration(""));
+            String[] streams = scanWorkspace(packageRoot, "--platforms=examplePlatform");
+            Assert.assertFalse(streams[1].contains("error"), streams[1]);
+            Assert.assertEquals(streams[1].split("Reporting issues to: examplePlatform\n", -1).length - 1, 1,
+                    streams[1]);
+            JsonArray printed = JsonParser.parseString(streams[0]).getAsJsonArray();
+            Assert.assertFalse(printed.isEmpty(), streams[0]);
+            Assert.assertFalse(streams[0].contains("second-package"), streams[0]);
+            Assert.assertEquals(JsonParser.parseString(Files.readString(packageRoot.resolve("analysis-issues.json"),
+                    StandardCharsets.UTF_8)).getAsJsonArray().size(), printed.size());
+            Assert.assertTrue(Files.exists(packageReport.resolve("scan_results.json")), streams[1]);
+            Assert.assertFalse(Files.exists(workspaceReport), streams[1]);
+
+            // Without a Scan.toml of its own, the package uses the workspace one, whose platforms hold the whole
+            // workspace, as when the package is scanned on its own
+            Files.delete(packageScanToml);
+            Files.writeString(workspaceScanToml, platformConfiguration(""));
+            streams = scanWorkspace(packageRoot, "--platforms=examplePlatform");
+            Assert.assertTrue(streams[1].contains(workspacePlatformsInPackageScan(workspaceScanToml)), streams[1]);
+            Assert.assertFalse(streams[1].contains("Reporting issues to"), streams[1]);
+        } finally {
+            Files.deleteIfExists(packageScanToml);
+            Files.deleteIfExists(workspaceScanToml);
+            Files.deleteIfExists(packageRoot.resolve("analysis-issues.json"));
+            Files.deleteIfExists(packageRoot.resolve("platform-arguments.json"));
+            ProjectUtils.deleteDirectory(packageReport);
         }
     }
 

@@ -638,10 +638,10 @@ public class GateTest extends BaseTest {
                     failOnSeverity = "LOW"
                     """);
             Files.delete(packageScanToml);
-            // Scanning from inside a package loads its whole workspace
+            // The root of the package scans only that package, which uses the workspace file
             ScanRun run = scan(packageRoot);
             Assert.assertEquals(run.exitCode(), 1, run.output());
-            Assert.assertTrue(run.errorReport().endsWith("pkg-b: error: 2 issues at or above LOW, limit 1 (LOW: 2)"),
+            Assert.assertTrue(run.errorReport().endsWith("bal scan: error: 2 issues at or above LOW, limit 1 (LOW: 2)"),
                     run.output());
 
             // A package loaded on its own finds the workspace file from its root
