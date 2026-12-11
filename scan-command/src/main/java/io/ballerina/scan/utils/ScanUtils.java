@@ -267,7 +267,9 @@ public final class ScanUtils {
      * {@code bal build} would write it. The scan uses the locked versions and does not resolve the dependencies of a
      * package itself. A dependency that is not locked resolves to the version bundled with the distribution, and one
      * locked as a transitive dependency keeps its locked version when the package starts to import it, while
-     * {@code bal build} can pick newer versions for both, so the scan would compile against other versions.
+     * {@code bal build} can pick newer versions for both, so the scan would compile against other versions. A
+     * dependency that resolves to an older version of the same major than the locked one is accepted, as HARD
+     * locking can resolve one that {@code bal build} does not write (ballerina-platform/ballerina-lang#45008).
      *
      * @param project the project to scan
      */
@@ -315,8 +317,9 @@ public final class ScanUtils {
 
     /**
      * Returns what {@code bal build} would change in the Dependencies.toml of a package for the dependencies it
-     * resolves: a package that is not locked, a direct import locked as a transitive dependency, another version, or
-     * another scope. Each is a clause such as {@code does not lock 'ballerina/persist'}.
+     * resolves: a package that is not locked, a direct import locked as a transitive dependency, a version other
+     * than an older one of the same major, or another scope. Each is a clause such as
+     * {@code does not lock 'ballerina/persist'}.
      */
     private static List<String> dependenciesTomlChanges(Package currentPackage) {
         DependencyGraph<ResolvedPackageDependency> graph = currentPackage.getResolution().dependencyGraph();
@@ -347,9 +350,14 @@ public final class ScanUtils {
             if (directDependencies.contains(dependency) && locked.get().isTransitive()) {
                 lockedAsTransitive.add(name);
             }
-            String version = dependencyPackage.packageVersion().toString();
-            if (!version.equals(locked.get().version().toString())) {
-                otherVersions.put(name, "at version " + locked.get().version() + " instead of " + version);
+            SemanticVersion resolvedVersion = dependencyPackage.packageVersion().value();
+            SemanticVersion lockedVersion = locked.get().version().value();
+            // TODO(ballerina-platform/ballerina-lang#45008): also report an older version of the same major once HARD
+            //  locking no longer resolves a locked dependency to an older version, which bal build does not write
+            boolean olderThanLocked = resolvedVersion.major() == lockedVersion.major()
+                    && resolvedVersion.lessThan(lockedVersion);
+            if (!olderThanLocked && !resolvedVersion.equals(lockedVersion)) {
+                otherVersions.put(name, "at version " + lockedVersion + " instead of " + resolvedVersion);
             }
             // The default scope is written as no scope, and its value is empty
             String scope = dependency.scope().getValue();
