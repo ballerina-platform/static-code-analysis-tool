@@ -2,7 +2,7 @@
 
 Static Code Analysis (SCA) uses tools to examine code without executing it. It is used for identifying potential issues like bugs, vulnerabilities, and code smells early, improving software quality, maintainability, and security. Ballerina supports SCA using the Ballerina scan tool.
 
-The scan tool compiles and performs static code analysis, prints results to the console, and reports results. It analyzes the source code defined in each module when compiling a package, analyzes each package in dependency order when compiling a workspace, or analyzes the given source file when compiling a single Ballerina file.
+The scan tool compiles and performs static code analysis, prints results to the console, and reports results. It analyzes the source code defined in each module when compiling a package, analyzes each package in dependency order when compiling a workspace, or analyzes the given source file when compiling a single Ballerina file. Given the root of a package of a workspace, it scans only that package, as `bal build` builds only that package and the workspace packages it imports: the imports of other workspace packages are resolved in the workspace, and the package is reported as a package, with its own `Scan.toml` and platforms and its results in its own `target/report`. When the package has no `Scan.toml` of its own, it uses the workspace one, whose platforms only a workspace scan reports to.
 
 > **Note**: Analyzing individual Ballerina files of a package is not allowed.
 
