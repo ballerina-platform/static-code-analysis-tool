@@ -2,15 +2,19 @@
 
 `bal scan` checks Ballerina code for bugs, vulnerabilities and code smells without running it. It scans a package, a workspace or a single Ballerina file against the core rules and the rules of the libraries and analyzers the code uses, prints the issues, saves them as JSON, SARIF or an HTML report, and can report them to platforms such as SonarQube.
 
-For every option and behaviour, see the [scan tool reference](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md).
-
 ## Install
 
 ```bash
 bal tool pull scan
 ```
 
-The scan uses the dependency versions locked in `Dependencies.toml`, so run `bal build` on a package once before scanning it.
+## Before you scan
+
+- **Lock the dependencies.** The scan compiles against the versions locked in `Dependencies.toml` and never updates the file. Run `bal build`, or `bal pack` for a library, before the first scan and after changing imports. A package without `Dependencies.toml`, or with one that `bal build` would change, such as one that does not lock an imported package, is not scanned.
+- **Build tools run first.** The `[[tool]]` entries of `Ballerina.toml`, such as `bal persist`, run before the scan, as in `bal build`, so generated code is scanned on a clean checkout. A failing tool stops the scan.
+- **The code must compile.** A compilation error stops the scan with exit code `1`.
+- **Scan a package, not its files.** A `.bal` file inside a package cannot be scanned on its own; scan the package.
+- **Workspaces.** In a workspace root, every package is scanned and reported as one, and each package needs its own `Dependencies.toml`.
 
 ## Usage
 
@@ -18,22 +22,51 @@ The scan uses the dependency versions locked in `Dependencies.toml`, so run `bal
 bal scan [OPTIONS] [<workspace>|<package>|<source-file>]
 ```
 
-| Command | What it does |
+| Option | Description |
 |---|---|
-| `bal scan` | Scans the package or workspace in the current directory. |
-| `bal scan main.bal` | Scans a standalone Ballerina file. |
-| `bal scan --report=json,html` | Also saves an HTML report in `target/report`. |
-| `bal scan --report=sarif` | Saves the results in SARIF, for example for GitHub code scanning. |
-| `bal scan --list-rules` | Lists the rules available to the package. |
-| `bal scan --include-rules="ballerina:1, ballerina:2"` | Scans only these rules. |
-| `bal scan --exclude-rules="ballerina:2"` | Leaves out a rule. |
-| `bal scan --exclude-rules="exampleOrg/examplePlugin:*"` | Leaves out every rule of an analyzer. |
-| `bal scan --fail-on-severity=HIGH` | Fails when there is a `BLOCKER` or `HIGH` issue. |
-| `bal scan --fail-on-severity=MEDIUM --fail-on-count=5` | Fails on 5 or more issues at or above `MEDIUM`. |
-| `bal scan --platforms=sonarqube` | Reports the issues to a platform declared in `Scan.toml`. |
-| `bal scan --exclude-tests` | Leaves the test sources out. |
+| `--report=<json\|sarif\|html>[,...]` | Reports to save in the `report` folder of the target directory. Default is `json`. |
+| `--target-dir=<path>` | Directory to save the reports in, instead of `target`. |
+| `--list-rules` | List the rules available to the package, with their kind and severity. |
+| `--include-rules=<rule, ...>` | Scan only these rules. |
+| `--exclude-rules=<rule, ...>` | Leave out these rules. `<org>/<name>:*` names every rule of an analyzer. |
+| `--fail-on-severity=<BLOCKER\|HIGH\|MEDIUM\|LOW\|INFO\|NONE>` | Fail on issues at or above this severity. |
+| `--fail-on-count=<n>` | Fail when there are `n` or more such issues. Default is `1`. |
+| `--platforms=<name, ...>` | Report to these platforms, declared in `Scan.toml`. |
+| `--exclude-tests` | Leave the test sources out of the scan. |
+| `--ignore-suppressions` | Report every issue, including those suppressed with `@scan:Suppress`. |
+| `--require-suppression-reason` | Fail when a `@scan:Suppress` gives no reason. |
+| `--require-suppression-rule-id` | Fail when a `@scan:Suppress` names no rules. |
 
-Each issue is printed as JSON with its location, rule and a message that says what is wrong and how to fix it, shortened here:
+`--include-rules` and `--exclude-rules` cannot be used together, and add to the `[rule]` table of `Scan.toml` for the run. A rule that is not available to the package is an error. `--format` and `--scan-report` are deprecated: use `--report=sarif` and `--report=json,html` instead.
+
+```bash
+# Scan the package or workspace in the current directory
+bal scan
+
+# Scan a standalone Ballerina file
+bal scan main.bal
+
+# Save the JSON results and the HTML report
+bal scan --report=json,html
+
+# Save SARIF, for example for GitHub code scanning
+bal scan --report=sarif
+
+# Leave out a rule, or every rule of an analyzer
+bal scan --exclude-rules="ballerina:2, exampleOrg/examplePlugin:*"
+
+# Fail the build on 5 or more issues at or above MEDIUM
+bal scan --fail-on-severity=MEDIUM --fail-on-count=5
+```
+
+## Results and reports
+
+- **Console.** Only the issues are written to standard output, as a JSON array, so `bal scan > issues.json` saves valid JSON. Progress, warnings, the summary, such as `3 issue(s), 1 suppressed`, and report paths go to standard error.
+- **Reports.** A package saves its reports in `target/report`: `scan_results.json`, `scan_results.sarif` or `index.html`. A single file saves them in `report` in the current directory. With `--target-dir=<dir>`, they go to `<dir>/report`.
+- **Workspaces.** Each package saves its results in its own `target/report`, and the combined results and the HTML report are saved in the `target/report` of the workspace.
+- **Order.** Issues are listed by file path, line and column, then rule ID, in the same order in every run and every output.
+
+Each issue has its location, its rule and a message that says what is wrong and how to fix it, shortened here:
 
 ```json
 {
@@ -43,35 +76,60 @@ Each issue is printed as JSON with its location, rule and a message that says wh
 }
 ```
 
-See [Options](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md#command) and [Report locations](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md#report-locations) for the details.
-
-## HTML report
-
-`bal scan --report=json,html` saves `target/report/index.html`, with a summary of the issues in each file and a view of each file with its issues highlighted.
+The HTML report shows the issues of each file, with the source highlighted and the full details of each rule:
 
 ![scan-report-summary-view](https://raw.githubusercontent.com/ballerina-platform/static-code-analysis-tool/main/scan-command/tool-scan/images/scan-tool-html-report-summary-view.png)
 
 ## Configure with Scan.toml
 
-Put a `Scan.toml` in the package root. In a workspace, a `Scan.toml` in the workspace root is used by each package that has none of its own. Most settings match a command-line option:
+Put a `Scan.toml` in the package root, or name another file, local or a URL, with `configPath` in the `[scan]` table of `Ballerina.toml`. In a workspace, a `Scan.toml` in the workspace root is used by each package that has none of its own; the two are not merged.
 
 ```toml
 [rule]
-exclude = ["ballerina:2"]
+exclude = ["ballerina:2"]           # or include = [...]
 
 [gate]
-failOnSeverity = "HIGH"
+failOnSeverity = "HIGH"             # --fail-on-severity
+failOnCount = 1                     # --fail-on-count
+
+[analysis]
+excludeTests = true                 # --exclude-tests
+
+[suppression]
+requireReason = true                # --require-suppression-reason
 
 [[platform]]
 name = "sonarqube"
 path = "path/to/sonar-platform-plugin.jar"
+
+[[analyzer]]
+org = "exampleOrg"
+name = "example_analyzer"
 ```
 
-See [Scan.toml configurations](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanFileConfigurations.md) for every table, including analyzers and suppression settings.
+- A command-line option replaces only its own setting for the run.
+- Every mistake in `Scan.toml`, such as an unknown key or a value of the wrong type, is reported with its line and column, and fails the scan.
+- **Analyzers.** An `[[analyzer]]` adds the rules of a static code analyzer that the package does not import. One that cannot be resolved fails the scan.
+- **Platforms.** A `[[platform]]` is reported to only when it is named in `--platforms`. The results are saved first, and a failing platform fails the scan. A workspace reports once, to the platforms of the workspace `Scan.toml` only.
+
+See [Scan.toml configurations](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanFileConfigurations.md) for every table.
+
+## Fail the build
+
+No gate is set by default, so issues never fail the scan. Set one with `--fail-on-severity` and `--fail-on-count`, or the `[gate]` table:
+
+| Severity | Count | Fails when |
+|---|---|---|
+| Not set | `n` | There are `n` or more issues of any severity. |
+| `X` | Not set | There is an issue at or above `X`. |
+| `X` | `n` | There are `n` or more issues at or above `X`. |
+| `NONE` | Any | Never. |
+
+The gate counts the issues left after rule selection and suppressions, and runs after the reports are saved. In a workspace, each package is checked against its own issues.
 
 ## Suppress an issue
 
-Accept a single issue in the source with `@scan:Suppress` from the `ballerina/scan` package, and give the reason:
+Accept a single issue in the source with `@scan:Suppress` from the `ballerina/scan` package, naming the rule and the reason:
 
 ```ballerina
 import ballerina/scan;
@@ -81,22 +139,36 @@ public function handle(string legacyId) {
 }
 ```
 
-Suppressed issues are not printed or sent to platforms, but stay in the saved reports with their reason. `--ignore-suppressions` reports them all. See [Suppressing issues](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md#suppressing-issues).
+- It applies to the issues within the construct it is attached to, such as a function, a variable declaration, a parameter or a type. Without `rules`, it suppresses every issue there.
+- Suppressed issues are not printed or sent to platforms, but stay in the saved reports with their reason.
+- A suppression that matches no issue is reported as a warning, and a rule that does not exist fails the scan.
+- `--ignore-suppressions`, or `enabled = false` in `[suppression]`, reports every issue.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | `0` | The scan completed, and the gate, if set, was not tripped. |
-| `1` | The gate was tripped, or the scan could not complete, such as for a compilation error or an invalid `Scan.toml`. |
-| `2` | Invalid command-line input, such as an unknown option or rule. |
-| `3` | The path is not a package, workspace or standalone Ballerina file. |
+| `1` | The gate was tripped, or the scan could not complete, such as for a compilation error, an invalid `Scan.toml` or a failing platform. |
+| `2` | Invalid command-line input, such as an unknown option or rule, or both `--include-rules` and `--exclude-rules`. |
+| `3` | The path is not a package, workspace or standalone Ballerina file, or is a file inside a package. |
+| `130` | The scan was interrupted. |
 
-See [Exit codes and the gate](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md#exit-codes-and-the-gate).
+Errors are printed as `bal scan: error: <message>`, and warnings as `bal scan: warning: <message>`, which never change the exit code.
 
 ## Rules
 
-Each rule has a severity: `BLOCKER`, `HIGH`, `MEDIUM`, `LOW` or `INFO`. The core rules are:
+Each rule has a severity, which says how urgently to act on its issues:
+
+| Severity | Meaning |
+|---|---|
+| `BLOCKER` | Very likely to cause a failure or a security breach. Block the merge or deployment. |
+| `HIGH` | Likely to cause incorrect behaviour or a vulnerability. Fix before deployment. |
+| `MEDIUM` | Affects reliability, maintainability or security moderately. Fix soon. |
+| `LOW` | A minor issue, such as a code smell. Clean up over time. |
+| `INFO` | For awareness only. |
+
+The core rules are:
 
 | Rule ID | Name | Severity |
 |---|---|---|
@@ -119,6 +191,6 @@ Libraries such as `ballerina/http` and `ballerina/io` add their own rules when t
 
 ## Learn more
 
-- [Scan tool reference](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md): every option, the output format, report locations, `Dependencies.toml` and build tools, exit codes and the gate
 - [Scan tool guide on ballerina.io](https://ballerina.io/learn/scan-tool/)
+- [Scan tool reference](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanToolReference.md): the full output format, report locations with `--target-dir` in a workspace, the `Dependencies.toml` and build tool rules in detail, and the console layout
 - [Writing a static code analyzer](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/StaticCodeAnalyzerCompilerPlugin.md) and [a platform plugin](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/StaticCodeAnalysisPlatformPlugin.md)
