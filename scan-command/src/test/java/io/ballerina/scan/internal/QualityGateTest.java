@@ -23,6 +23,7 @@ import io.ballerina.scan.Rule;
 import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Severity;
 import io.ballerina.scan.Source;
+import io.ballerina.scan.utils.Constants;
 import io.ballerina.scan.utils.GateSeverity;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -39,6 +40,15 @@ import java.util.Optional;
 public class QualityGateTest {
     private static final BLangDiagnosticLocation LOCATION = new BLangDiagnosticLocation("main.bal", 0, 0, 0, 1, 0,
             1);
+
+    @Test(description = "test the deprecated API kept from 0.11.x still works")
+    @SuppressWarnings("deprecation")
+    void testDeprecatedApi() {
+        Assert.assertEquals(GateSeverity.of(RuleKind.BUG), GateSeverity.HIGH);
+        Assert.assertEquals(GateSeverity.of(RuleKind.VULNERABILITY), GateSeverity.MEDIUM);
+        Assert.assertEquals(GateSeverity.of(RuleKind.CODE_SMELL), GateSeverity.LOW);
+        Assert.assertEquals(Constants.SARIF_TOOL_URI, "https://central.ballerina.io/ballerina/tool_scan/");
+    }
 
     @Test(description = "test the gate is off when no setting is given or the severity is NONE")
     void testGateOff() {
