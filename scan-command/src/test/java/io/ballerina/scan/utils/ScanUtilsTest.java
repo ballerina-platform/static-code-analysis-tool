@@ -31,6 +31,7 @@ import io.ballerina.scan.Issue;
 import io.ballerina.scan.LockedPackages;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
@@ -458,20 +459,42 @@ public class ScanUtilsTest extends BaseTest {
         }
     }
 
-    @Test(description = "test a package whose dependency resolves to another version than the locked one is not "
+    @Test(description = "test a package whose dependency resolves to another major version than the locked one is not "
             + "scanned")
     void testRequireLockedDependenciesWithOtherVersion() throws IOException {
         Path root = Files.createTempDirectory("other-version");
         try {
             Path pkg = LockedPackages.create(root, "versioned", true);
             editDependenciesToml(pkg, "name = \"lang.regexp\"\nversion = \"0.0.0\"",
-                    "name = \"lang.regexp\"\nversion = \"0.0.1\"");
+                    "name = \"lang.regexp\"\nversion = \"1.0.0\"");
 
             assertOutdated(loadLocked(pkg), "demo/versioned",
-                    "locks 'ballerina/lang.regexp' at version 0.0.1 instead of 0.0.0");
+                    "locks 'ballerina/lang.regexp' at version 1.0.0 instead of 0.0.0");
         } finally {
             ProjectUtils.deleteDirectory(root);
         }
+    }
+
+    @Test(description = "test a package whose dependency resolves to an older version of the same major than the "
+            + "locked one is scanned, as HARD locking can resolve one that bal build does not write",
+            dataProvider = "olderLockedVersions")
+    void testRequireLockedDependenciesWithOlderResolvedVersion(String lockedVersion) throws IOException {
+        Path root = Files.createTempDirectory("older-version");
+        try {
+            Path pkg = LockedPackages.create(root, "older", true);
+            editDependenciesToml(pkg, "name = \"lang.regexp\"\nversion = \"0.0.0\"",
+                    "name = \"lang.regexp\"\nversion = \"" + lockedVersion + "\"");
+
+            ScanUtils.requireLockedDependencies(loadLocked(pkg));
+        } finally {
+            ProjectUtils.deleteDirectory(root);
+        }
+    }
+
+    @DataProvider
+    Object[][] olderLockedVersions() {
+        // A newer patch, and a newer minor, which is an incompatible version of an initial 0.x release
+        return new Object[][]{{"0.0.1"}, {"0.1.0"}};
     }
 
     @Test(description = "test a package that uses a dependency from its sources that its Dependencies.toml locks for "
@@ -519,13 +542,13 @@ public class ScanUtilsTest extends BaseTest {
                     }
                     """);
             editDependenciesToml(pkg, "name = \"lang.regexp\"\nversion = \"0.0.0\"",
-                    "name = \"lang.regexp\"\nversion = \"0.0.1\"");
+                    "name = \"lang.regexp\"\nversion = \"1.0.0\"");
             editDependenciesToml(pkg, LockedPackages.ROOT_IMPORTS, "");
 
             assertOutdated(loadLocked(pkg), "demo/changed", "does not lock 'ballerina/lang.__internal', "
                     + "'ballerina/lang.array' and 'ballerina/lang.object', locks 'ballerina/lang.regexp' as a "
                     + "transitive dependency although the package imports it and locks 'ballerina/lang.regexp' at "
-                    + "version 0.0.1 instead of 0.0.0");
+                    + "version 1.0.0 instead of 0.0.0");
         } finally {
             ProjectUtils.deleteDirectory(root);
         }
