@@ -22,6 +22,7 @@ import io.ballerina.cli.BLauncherCmd;
 import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.cli.task.RunBuildToolsTask;
 import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.DependencyGraph;
 import io.ballerina.projects.Package;
 import io.ballerina.projects.PackageManifest;
 import io.ballerina.projects.Project;
@@ -1823,29 +1824,52 @@ public class ScanCmd implements BLauncherCmd {
         // Listing the rules does not need the generated modules, so it does not write them
         List<BuildProject> withTools = listRules ? List.of() : packagesWithBuildTools(project);
         if (withTools.isEmpty()) {
-            ScanUtils.requireLockedDependencies(project);
+            requireLockedDependencies(project);
             return project;
         }
         // Generated code that an earlier build left can import dependencies the tools no longer do, so the lock file
         // is compared with the dependencies only after the tools ran; a missing one fails before they write anything
-        ScanUtils.requireDependenciesToml(project);
-        runBuildTools(withTools, project.kind() == ProjectKind.WORKSPACE_PROJECT);
+        packagesToBuild(project).forEach(ScanUtils::requireDependenciesToml);
+        runBuildTools(withTools, project.kind() == ProjectKind.WORKSPACE_PROJECT
+                || project.workspaceProject().isPresent());
         // Loaded again, so that the generated modules and the dependencies they import are read
         project = loadProject();
         // A package whose modules are all generated was empty before, so its lock file was not required
-        ScanUtils.requireLockedDependencies(project);
+        requireLockedDependencies(project);
         return project;
     }
 
+    // Every package is checked for a Dependencies.toml before any lock file is compared, as for a whole workspace
+    private static void requireLockedDependencies(Project project) {
+        List<BuildProject> packages = packagesToBuild(project);
+        packages.forEach(ScanUtils::requireDependenciesToml);
+        packages.forEach(ScanUtils::requireLockedDependencies);
+    }
+
     private static List<BuildProject> packagesWithBuildTools(Project project) {
-        List<BuildProject> packages = switch (project) {
-            case BuildProject buildProject -> List.of(buildProject);
-            case WorkspaceProject workspaceProject -> List.copyOf(workspaceProject.projects());
-            default -> List.of();
-        };
-        return packages.stream()
+        return packagesToBuild(project).stream()
                 .filter(buildProject -> !buildProject.currentPackage().manifest().tools().isEmpty())
                 .toList();
+    }
+
+    /**
+     * Returns the packages that compiling the project builds from source: every package of a workspace, or a package
+     * and the packages of its workspace that it imports, dependencies first, as {@code bal build} builds them.
+     */
+    private static List<BuildProject> packagesToBuild(Project project) {
+        return switch (project) {
+            case WorkspaceProject workspaceProject -> List.copyOf(workspaceProject.projects());
+            case BuildProject buildProject when buildProject.workspaceProject().isPresent() -> {
+                DependencyGraph<BuildProject> graph = buildProject.workspaceProject().get().getResolution()
+                        .dependencyGraph();
+                Collection<BuildProject> dependencies = graph.getAllDependencies(buildProject);
+                yield graph.toTopologicallySortedList().stream()
+                        .filter(node -> node == buildProject || dependencies.contains(node))
+                        .toList();
+            }
+            case BuildProject buildProject -> List.of(buildProject);
+            default -> List.of();
+        };
     }
 
     /**
@@ -1974,6 +1998,13 @@ public class ScanCmd implements BLauncherCmd {
         if (loadResult.diagnostics().hasErrors()) {
             throw ScanFailure.runtime(DiagnosticLog.error(DiagnosticCode.PROJECT_LOAD_FAILED, projectPath),
                     loadResult.diagnostics().errors().stream().map(ScanCmd::formatDiagnostic).toList());
+        }
+        // The root of a workspace package is loaded as its workspace; like bal build, only that package is scanned,
+        // with the workspace resolving its imports of the other packages
+        if (project instanceof WorkspaceProject workspaceProject && !target.equals(realPath(project.sourceRoot()))) {
+            return workspaceProject.projects().stream()
+                    .filter(buildProject -> target.equals(realPath(buildProject.sourceRoot())))
+                    .findFirst().orElseThrow(this::invalidTarget);
         }
         return project;
     }
