@@ -235,6 +235,55 @@ public class IssueDetailsTest extends BaseTest {
             }
         };
         Assert.assertEquals(issueOfRuleWithMessage.message(), "This is wrong here.");
+        Rule ruleWithBlankText = new Rule() {
+            @Override
+            public String id() {
+                return "exampleOrg/exampleName:4";
+            }
+
+            @Override
+            public int numericId() {
+                return 4;
+            }
+
+            @Override
+            public String description() {
+                return "A rule with blank text";
+            }
+
+            @Override
+            public RuleKind kind() {
+                return RuleKind.CODE_SMELL;
+            }
+
+            @Override
+            public String message() {
+                return " ";
+            }
+
+            @Override
+            public String hint() {
+                return "";
+            }
+        };
+        Issue issueOfRuleWithBlankText = new Issue() {
+            @Override
+            public Location location() {
+                return null;
+            }
+
+            @Override
+            public Rule rule() {
+                return ruleWithBlankText;
+            }
+
+            @Override
+            public Source source() {
+                return Source.EXTERNAL;
+            }
+        };
+        Assert.assertEquals(issueOfRuleWithBlankText.message(), "A rule with blank text");
+        Assert.assertNull(issueOfRuleWithBlankText.hint());
 
         List<String> reports = new ArrayList<>();
         Reporter reporter = new Reporter() {

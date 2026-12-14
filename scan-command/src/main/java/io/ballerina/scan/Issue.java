@@ -67,14 +67,14 @@ public interface Issue {
     /**
      * Returns what is wrong at the spot of the issue: the message the analyzer gave this issue through
      * {@link IssueDetails}, or the {@link Rule#message()} of its rule, or the {@link Rule#description()} of its rule
-     * when it has no message.
+     * when it has no message or a blank one.
      *
      * @return message of the issue
      * @since 1.0.0
      */
     default String message() {
         String message = rule().message();
-        return message != null ? message : rule().description();
+        return message != null && !message.isBlank() ? message : rule().description();
     }
 
     /**
@@ -82,10 +82,11 @@ public interface Issue {
      * {@link IssueDetails}, or the {@link Rule#hint()} of its rule. The reports give the message and the hint of an
      * issue as one text.
      *
-     * @return hint of the issue, or {@code null} when neither the issue nor its rule has one
+     * @return hint of the issue, or {@code null} when neither the issue nor its rule has one that is not blank
      * @since 1.0.0
      */
     default String hint() {
-        return rule().hint();
+        String hint = rule().hint();
+        return hint != null && !hint.isBlank() ? hint : null;
     }
 }
