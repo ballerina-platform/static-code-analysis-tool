@@ -335,7 +335,7 @@ public final class ScanUtils {
      * Dependencies.toml, so a dependency that is not locked, or one locked as a transitive dependency that the package
      * starts to import, would be resolved at scan time to a version that is never recorded. A dependency that
      * resolves to an older version of the same major than the locked one is accepted, as HARD locking can resolve one
-     * that {@code bal build} does not write (ballerina-platform/ballerina-lang#45008).
+     * that {@code bal build} does not write (ballerina-platform/ballerina-lang#44845).
      *
      * @param project the project to scan
      * @throws ScanToolException if the project is a package without a Dependencies.toml, or with one that is out of
@@ -411,7 +411,7 @@ public final class ScanUtils {
             }
             SemanticVersion resolvedVersion = dependencyPackage.packageVersion().value();
             SemanticVersion lockedVersion = locked.get().version().value();
-            // TODO(ballerina-platform/ballerina-lang#45008): also report an older version of the same major once HARD
+            // TODO(ballerina-platform/ballerina-lang#44845): also report an older version of the same major once HARD
             //  locking no longer resolves a locked dependency to an older version, which bal build does not write
             boolean olderThanLocked = resolvedVersion.major() == lockedVersion.major()
                     && resolvedVersion.lessThan(lockedVersion);
