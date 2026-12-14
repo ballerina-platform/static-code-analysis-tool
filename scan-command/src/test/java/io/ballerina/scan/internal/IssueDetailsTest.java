@@ -226,7 +226,8 @@ public class IssueDetailsTest extends BaseTest {
                         .numericId(3)
                         .description("A rule of its own")
                         .ruleKind(RuleKind.CODE_SMELL)
-                        .message("This is wrong here."), "exampleOrg", "exampleName");
+                        .message("This is wrong here.")
+                        .hint(HINT), "exampleOrg", "exampleName");
             }
 
             @Override
@@ -235,6 +236,7 @@ public class IssueDetailsTest extends BaseTest {
             }
         };
         Assert.assertEquals(issueOfRuleWithMessage.message(), "This is wrong here.");
+        Assert.assertEquals(issueOfRuleWithMessage.hint(), HINT);
         Rule ruleWithBlankText = new Rule() {
             @Override
             public String id() {

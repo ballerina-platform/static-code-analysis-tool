@@ -55,12 +55,15 @@ public class ScanUtilsTest extends BaseTest {
     private final Path validBalProject = testResources.resolve("test-resources")
             .resolve("valid-bal-project");
     private static final String RESULTS_DIRECTORY = "results";
+    private static final String UNWRITABLE_RESULTS_DIRECTORY = "unwritable-results";
 
     @AfterTest
     void cleanup() {
-        Path resultsDirectoryPath = validBalProject.resolve(RESULTS_DIRECTORY);
-        if (Files.exists(resultsDirectoryPath)) {
-            ProjectUtils.deleteDirectory(resultsDirectoryPath);
+        for (String directory : List.of(RESULTS_DIRECTORY, UNWRITABLE_RESULTS_DIRECTORY)) {
+            Path resultsDirectoryPath = validBalProject.resolve(directory);
+            if (Files.exists(resultsDirectoryPath)) {
+                ProjectUtils.deleteDirectory(resultsDirectoryPath);
+            }
         }
     }
 
@@ -92,6 +95,23 @@ public class ScanUtilsTest extends BaseTest {
                 .replace(WINDOWS_LINE_SEPARATOR, LINUX_LINE_SEPARATOR);
         String expected = "[]";
         Assert.assertEquals(result, expected);
+    }
+
+    @Test(description = "test the JSON and SARIF reports fail with an error when they cannot be written")
+    void testSaveToDirectoryFailsToWriteReport() throws IOException {
+        Project project = ProjectLoader.load(validBalProject).project();
+        Path reportDirectory = validBalProject.resolve(UNWRITABLE_RESULTS_DIRECTORY).resolve("report");
+        Files.createDirectories(reportDirectory.resolve(Constants.RESULTS_JSON_FILE));
+        Files.createDirectories(reportDirectory.resolve(Constants.RESULTS_SARIF_FILE));
+
+        ScanToolException jsonException = Assert.expectThrows(ScanToolException.class,
+                () -> ScanUtils.saveToDirectory(List.of(), project, UNWRITABLE_RESULTS_DIRECTORY));
+        Assert.assertTrue(jsonException.getMessage().startsWith(
+                "failed to write the report " + Constants.RESULTS_JSON_FILE + ": "), jsonException.getMessage());
+        ScanToolException sarifException = Assert.expectThrows(ScanToolException.class,
+                () -> ScanUtils.saveSarifToDirectory(List.of(), project, UNWRITABLE_RESULTS_DIRECTORY));
+        Assert.assertTrue(sarifException.getMessage().startsWith(
+                "failed to write the report " + Constants.RESULTS_SARIF_FILE + ": "), sarifException.getMessage());
     }
 
     @Test(description = "test method for creating html analysis report from analysis results")
