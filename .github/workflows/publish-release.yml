@@ -56,7 +56,8 @@ jobs:
           publishPAT: ${{ secrets.BALLERINA_BOT_TOKEN }}
         run: |
           ./gradlew clean release -Prelease.useAutomaticVersion=true
-          ./gradlew publish publishScanPackage -Pversion=${VERSION}
+          ./gradlew publishScanPackage -Pversion=${VERSION}
+          ./gradlew publish -Pversion=${VERSION}
 
       - name: GitHub Release and Release Sync PR
         env:
