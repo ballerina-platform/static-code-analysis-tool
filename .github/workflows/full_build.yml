@@ -5,43 +5,16 @@ on:
   push:
     branches:
       - main
+      - support/**
   workflow_dispatch:
 
 jobs:
   ubuntu_build:
-    name: Build on Ubuntu with tests
-    runs-on: ubuntu-latest
-    concurrency:
-      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-ubuntu
-      cancel-in-progress: true
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with:
-          distribution: 'temurin'
-          java-version: '21.0.6'
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Build with Gradle
-        env:
-          packageUser: ${{ github.actor }}
-          packagePAT: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew build --scan
-
-      - name: Generate Jacoco report
-        run: ./gradlew createCodeCoverageReport
-
-      - name: Generate Codecov Report
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./scan-command/build/reports/jacoco/report.xml
+    name: Build on Ubuntu with tests and publish a timestamped version
+    uses: ballerina-platform/ballerina-library/.github/workflows/build-timestamp-master-template.yml@main
+    secrets: inherit
+    with:
+      additional-build-flags: build createCodeCoverageReport
 
   windows_build:
     name: Build on Windows with tests

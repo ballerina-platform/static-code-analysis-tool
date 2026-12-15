@@ -344,5 +344,3 @@ publishing {
         }
     }
 }
-
-publish.dependsOn(publishScanPackage)
