@@ -221,7 +221,7 @@ public class RuleInfoTest {
         try (Reader reader = Files.newBufferedReader(GRADLE_PROPERTIES, StandardCharsets.UTF_8)) {
             properties.load(reader);
         }
-        return properties.getProperty(name).replace("-SNAPSHOT", "");
+        return properties.getProperty(name).split("-", 2)[0];
     }
 
     private static int[] version(String version) {
