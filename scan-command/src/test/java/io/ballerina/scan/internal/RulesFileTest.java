@@ -327,55 +327,6 @@ public class RulesFileTest {
                 .description("A value is wrong.").hint(hint).build();
     }
 
-    @DataProvider
-    Object[][] issueTexts() {
-        return new Object[][]{
-                {"It is wrong.", "Fix it.", "It is wrong. Fix it."},
-                {"It is wrong!", "Fix it.", "It is wrong! Fix it."},
-                {"Is it wrong?", "Fix it.", "Is it wrong? Fix it."},
-                {"It is wrong", " Fix it. ", "It is wrong. Fix it."},
-                {" It is wrong ", null, "It is wrong"},
-                {"It is wrong", " ", "It is wrong"},
-        };
-    }
-
-    @Test(description = "test that a blank hint of an issue implemented elsewhere is left out of its text")
-    void testBlankIssueHint() {
-        RuleImpl rule = RuleImpl.builder().id("ballerina:1").numericId(1).ruleKind(RuleKind.BUG)
-                .description("A value is wrong.").build();
-        Issue issue = new Issue() {
-            @Override
-            public Location location() {
-                return new BLangDiagnosticLocation("main.bal", 0, 0, 0, 1, 0, 1);
-            }
-
-            @Override
-            public Rule rule() {
-                return rule;
-            }
-
-            @Override
-            public Source source() {
-                return Source.EXTERNAL;
-            }
-
-            @Override
-            public String hint() {
-                return " ";
-            }
-        };
-        Assert.assertEquals(IssueImpl.text(issue), "A value is wrong.");
-    }
-
-    @Test(description = "test that the text of an issue is its message followed by its hint",
-            dataProvider = "issueTexts")
-    void testIssueText(String message, String hint, String text) {
-        RuleImpl rule = RuleImpl.builder().id("ballerina:1").numericId(1).ruleKind(RuleKind.BUG)
-                .description("A value is wrong.").build();
-        Assert.assertEquals(IssueImpl.text(issue(rule, IssueDetails.builder().message(message).hint(hint).build())),
-                text);
-    }
-
     @Test(description = "test that a rule an analyzer implemented itself has no null exception")
     void testCopiedRuleExceptions() {
         List<String> exceptionsWithNull = new ArrayList<>();

@@ -485,9 +485,6 @@ public final class ScanUtils {
             issueAsJson.add("location", toLocationJson(issueImpl, root));
             issuesAsJson.get(i).getAsJsonObject().entrySet()
                     .forEach(field -> issueAsJson.add(field.getKey(), field.getValue()));
-            // The message of an issue is followed by its hint, as in SARIF, instead of a hint field of its own
-            issueAsJson.remove(SCAN_REPORT_ISSUE_HINT);
-            issueAsJson.addProperty(SCAN_REPORT_ISSUE_MESSAGE, IssueImpl.text(issueImpl));
             issuesAsJson.set(i, issueAsJson);
             String snippetText = SnippetExtractor.extract(issueImpl.filePath(), issueImpl.location().textRange(),
                     fileContentCache);
@@ -673,7 +670,7 @@ public final class ScanUtils {
             result.addProperty("level", resolveSarifLevel(rule));
 
             JsonObject message = new JsonObject();
-            message.addProperty("text", IssueImpl.text(issueImpl));
+            message.addProperty("text", issueImpl.message());
             result.add("message", message);
 
             // Create locations array
@@ -722,6 +719,12 @@ public final class ScanUtils {
                 result.add(SUPPRESSIONS, toSuppressionsJson(suppressedIssue));
             } else if (!suppressions.isEmpty()) {
                 result.add(SUPPRESSIONS, new JsonArray());
+            }
+
+            if (issueImpl.hint() != null) {
+                JsonObject properties = new JsonObject();
+                properties.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
+                result.add("properties", properties);
             }
 
             results.add(result);
@@ -1384,7 +1387,10 @@ public final class ScanUtils {
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_KIND, rule.kind().toString());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_SEVERITY, effectiveSeverity(rule).name());
         scanReportIssue.addProperty(SCAN_REPORT_ISSUE_TYPE, issueImpl.source().toString());
-        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, IssueImpl.text(issueImpl));
+        scanReportIssue.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issueImpl.message());
+        if (issueImpl.hint() != null) {
+            scanReportIssue.addProperty(SCAN_REPORT_ISSUE_HINT, issueImpl.hint());
+        }
         // details() falls back to description(), so only emit it when it's actually distinct.
         if (rule.details() != null && !rule.details().equals(rule.description())) {
             scanReportIssue.addProperty(SCAN_REPORT_ISSUE_DETAILS, rule.details());

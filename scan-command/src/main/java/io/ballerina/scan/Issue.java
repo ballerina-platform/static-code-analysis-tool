@@ -79,8 +79,8 @@ public interface Issue {
 
     /**
      * Returns a short instruction on how to fix the issue: the hint the analyzer gave this issue through
-     * {@link IssueDetails}, or the {@link Rule#hint()} of its rule. The reports give the message and the hint of an
-     * issue as one text.
+     * {@link IssueDetails}, or the {@link Rule#hint()} of its rule. The reports give the hint
+     * separately from the message.
      *
      * @return hint of the issue, or {@code null} when neither the issue nor its rule has one that is not blank
      * @since 1.0.0

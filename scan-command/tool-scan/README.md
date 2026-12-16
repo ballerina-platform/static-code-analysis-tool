@@ -158,12 +158,13 @@ Running `bal scan` reports each finding as a JSON issue with its location and fu
     "source": "BUILT_IN",
     "fileName": "main.bal",
     "filePath": "/home/user/bal-scan-demo/main.bal",
-    "message": "`checkpanic` panics if `parseCount(\"12\")` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
+    "message": "`checkpanic` panics if `parseCount(\"12\")` returns an error.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
   }
 ]
 ```
 
-The `message` of an issue says what is wrong at that place, followed by how to fix it. It joins the two parts that each rule gives: its message, such as ``Parameter `retries` is never used.``, and its hint, such as ``Remove the unused parameter `retries`, or use it.``. The analyzer writes the two parts for each issue, naming its code. When it cannot, such as for code that is blank, longer than 60 characters, written over more than one line or holding a backtick, the issue uses the message and hint of its rule in `rules.json`, such as `This function parameter is never used.` A rule without a message uses its `description`, and an issue without a hint gives the message alone. Neither the JSON output nor the SARIF report has a separate hint field: in the SARIF report, the same text is the `message.text` of the result, and the hint of the rule starts "How to fix it" in its `help`.
+The `message` of an issue says what is wrong at that place, such as ``Parameter `retries` is never used.``, and its `hint` says how to fix it, such as ``Remove the unused parameter `retries`, or use it.``. The analyzer writes the two for each issue, naming its code. When it cannot, such as for code that is blank, longer than 60 characters, written over more than one line or holding a backtick, the issue uses the message and hint of its rule in `rules.json`, such as `This function parameter is never used.` A rule without a message uses its `description`, and an issue without a hint has no `hint` field. In the SARIF report, the message is the `message.text` of the result and the hint is its `properties.hint`, and the hint of the rule starts "How to fix it" in its `help`.
 
 The `location` gives one-based lines and columns, as the compiler's diagnostics and the SARIF report do, and the path of the file relative to the package root, such as `modules/db/db.bal`, or to the workspace root in the output and combined report of a workspace scan. The `scan_results.json` of each workspace package gives paths relative to the root of that package, and a single Ballerina file gives its file name. The top-level `filePath` is the path of the file as the scan loaded it.
 

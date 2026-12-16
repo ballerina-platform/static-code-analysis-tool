@@ -47,12 +47,10 @@ public class RuleImpl implements Rule {
     private final Severity severity;
     private final List<String> tags;
     private final Standards standards;
-    // The reports give the message and the hint of each issue as its text, so the rule leaves out both
     private final transient String hint;
     private final List<String> exceptions;
     private final transient String message;
     private final RemediationEffort remediationEffort;
-    // Every issue of the JSON output holds its rule, so the code examples would repeat for each issue
     private final transient RuleExamples examples;
     private final RuleKind ruleKind;
 
@@ -61,7 +59,6 @@ public class RuleImpl implements Rule {
         this.numericId = builder.numericId;
         this.description = builder.description;
         this.ruleKind = builder.ruleKind;
-        // Held with its fallback, so that the JSON report always writes a name
         this.name = builder.name != null ? builder.name : builder.description;
         this.details = builder.details;
         this.helpUri = builder.helpUri;

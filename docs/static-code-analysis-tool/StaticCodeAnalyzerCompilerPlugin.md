@@ -194,7 +194,7 @@ Each issue has a message, which says what is wrong where the issue is, and a hin
 - The message of an issue is the message the analyzer gave it, then the `message` of its rule, then the `description` of its rule.
 - The hint of an issue is the hint the analyzer gave it, then the `hint` of its rule, then none.
 
-The reports give the two as one text: the message, with a period added when it has no closing punctuation, a space, then the hint, or the message alone when there is no hint. It is the `message.text` of each SARIF result and the `message` of each issue in the JSON output, and neither report has a separate hint field. Platform plugins get the two parts through `Issue.message()` and `Issue.hint()`.
+The reports give the two separately. The message is the `message.text` of each SARIF result and the `message` of each issue in the JSON output. The hint is the `properties.hint` of the SARIF result and the `hint` of the issue in the JSON output, and is left out when there is none. GitHub code scanning does not show the `properties` of a result, so it shows only the hint of the rule, in the `help` of the rule. Platform plugins get the two parts through `Issue.message()` and `Issue.hint()`.
 
 `IssueDetails`, the new methods of `Rule` and the `reportIssue` overloads that take `IssueDetails` are new in this release of the scan tool. An analyzer that calls them fails with a `NoClassDefFoundError` or `NoSuchMethodError` under an older scan tool, so use them only when the analyzer needs this scan tool version or later. A `Reporter` implemented outside the scan tool, such as one used in the analyzer's own tests, reports an issue without its details unless it overrides both overloads.
 
@@ -330,7 +330,7 @@ The following fields are optional. `bal scan --list-rules` prints only the rule 
 - `name` - The title of the rule, which says what should or should not be done, such as `"checkpanic" should not be used`: at most 80 characters, code in double quotes, and no trailing period. Defaults to the description.
 - `fullDescription` - Why the issue is a problem, in one to three short paragraphs. Fix advice belongs in `hint`, and what is not reported in `exceptions`. The description and the full description together should stay within 1,024 characters, which GitHub code scanning shows.
 - `exceptions` - What the rule does not report, and why, as an array of strings with one exception each: one sentence of at most 200 characters per exception, and at most 600 for all of them.
-- `message` - What is wrong at the spot of an issue, in one sentence of at most 150 characters that describes the finding and does not instruct, since the hint follows it, with code and values in backticks: a string, the same for every issue, which an issue uses when the analyzer gives it no message of its own, as described in [Messages and hints](#messages-and-hints). An issue of a rule without a message uses the description.
+- `message` - What is wrong at the spot of an issue, in one sentence of at most 150 characters that describes the finding and does not instruct, since the hint does, with code and values in backticks: a string, the same for every issue, which an issue uses when the analyzer gives it no message of its own, as described in [Messages and hints](#messages-and-hints). An issue of a rule without a message uses the description.
 - `hint` - How to fix an issue of the rule, in one or two imperative sentences of at most 250 characters, such as `Read the token from a configurable variable.`: a string, or `null` for no hint. A `message` or `hint` that is neither a string nor `null` fails the scan with `invalid '<field>' for rule <id> in plugin '<plugin>'`, except a `message` in a bare array of rules, which is ignored as described above.
 - `remediationEffort` - The effort of a typical fix by someone who knows the code: `TRIVIAL` (5 minutes, the default) to delete or change one token or value, `EASY` (10 minutes) to rewrite one expression or statement, `MEDIUM` (20 minutes) to change a function and its callers or add validation, `MAJOR` (1 hour) to restructure a class or a flow, `HIGH` (3 hours) to change several modules or migrate data or secrets, and `COMPLEX` (1 day) to redesign.
 - `helpUri` - Link to the documentation of the rule.
@@ -353,8 +353,8 @@ The `id` must be a whole number of 1 or more, and `kind`, `description`, `name`,
 | `description` | `shortDescription` of the rule | `rule.description` |
 | `fullDescription` | `fullDescription` of the rule, only when given, and "Why is this an issue?" in its `help` | `rule.details`, only when given |
 | `exceptions` | "Exceptions" in the `help` of the rule | `rule.exceptions` |
-| `message` | `message.text` of each result, followed by the hint | `message` of each issue, followed by the hint |
-| `hint` | The start of "How to fix it" in the `help` of the rule, and the end of the `message.text` of each result | The end of the `message` of each issue |
+| `message` | `message.text` of each result | `message` of each issue |
+| `hint` | The start of "How to fix it" in the `help` of the rule, and `properties.hint` of each result | `hint` of each issue |
 | `examples` | Noncompliant and compliant code under "How to fix it" in the `help` of the rule | Not in the JSON output, as it would repeat in every issue of the rule |
 | `remediationEffort` | `properties.remediationEffort` of the rule | `rule.remediationEffort` |
 | `severity` | `defaultConfiguration.level` of the rule and `level` of each result, and the `properties.security-severity` of a vulnerability | `rule.severity` |

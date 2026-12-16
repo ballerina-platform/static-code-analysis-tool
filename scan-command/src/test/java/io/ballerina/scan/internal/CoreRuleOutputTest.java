@@ -215,7 +215,7 @@ public final class CoreRuleOutputTest extends BaseTest {
         for (int i = 0; i < results.size(); i++) {
             JsonObject result = results.get(i).getAsJsonObject();
             Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(),
-                    IssueImpl.text(inside));
+                    inside.message());
             JsonObject artifactLocation = result.getAsJsonArray("locations").get(0).getAsJsonObject()
                     .getAsJsonObject("physicalLocation").getAsJsonObject("artifactLocation");
             String uri = artifactLocation.get("uri").getAsString();

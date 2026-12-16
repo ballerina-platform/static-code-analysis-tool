@@ -67,8 +67,6 @@ public class IssueDetailsTest extends BaseTest {
             .message("Variable 'password' holds a hard-coded secret")
             .hint("Make 'password' a configurable variable")
             .build();
-    private static final String DETAILS_TEXT = "Variable 'password' holds a hard-coded secret. "
-            + "Make 'password' a configurable variable";
     private static final String HINT = "Read the secret from a configurable variable.";
 
     private final Path balProject = testResources.resolve("test-resources")
@@ -146,30 +144,14 @@ public class IssueDetailsTest extends BaseTest {
         reporter.reportIssue(document, location(document), rule, IssueDetails.builder().message(" ").build());
         reporter.reportIssue(document, location(document), rule);
 
-        List<String> texts = reporter.getIssues().stream().map(IssueImpl::text).toList();
-        Assert.assertEquals(texts, List.of(
-                "`token` holds a hard-coded secret. Read `token` from a configurable variable.",
-                "`token` holds a hard-coded secret. " + HINT,
-                "This value is a hard-coded secret. " + HINT,
-                "This value is a hard-coded secret. " + HINT));
+        List<Issue> issues = reporter.getIssues();
+        Assert.assertEquals(issues.stream().map(Issue::message).toList(), List.of(
+                "`token` holds a hard-coded secret.", "`token` holds a hard-coded secret.",
+                "This value is a hard-coded secret.", "This value is a hard-coded secret."));
+        Assert.assertEquals(issues.stream().map(Issue::hint).toList(), List.of(
+                "Read `token` from a configurable variable.", HINT, HINT, HINT));
         Assert.assertEquals(rule.message(), "This value is a hard-coded secret.");
         Assert.assertEquals(rule.hint(), HINT);
-    }
-
-    @Test(description = "test that the reports end the message with a period before the hint")
-    void testIssueText() {
-        Rule rule = externalRule(HINT);
-        Rule ruleWithoutHint = RuleFactory.createRule(2, "A rule without a hint", RuleKind.BUG, "exampleOrg",
-                "exampleName");
-        ReporterImpl reporter = new ReporterImpl(List.of(rule, ruleWithoutHint));
-        Document document = mainDocument();
-        for (String message : List.of("No period", "A period.", "A question?", "Spaces.  ")) {
-            reporter.reportIssue(document, location(document), rule, IssueDetails.builder().message(message).build());
-        }
-        reporter.reportIssue(document, location(document), ruleWithoutHint,
-                IssueDetails.builder().message("No hint").build());
-        Assert.assertEquals(reporter.getIssues().stream().map(IssueImpl::text).toList(), List.of(
-                "No period. " + HINT, "A period. " + HINT, "A question? " + HINT, "Spaces. " + HINT, "No hint"));
     }
 
     @Test(description = "test the default methods of Issue, Rule and Reporter for other implementations")
@@ -385,8 +367,8 @@ public class IssueDetailsTest extends BaseTest {
         Assert.assertNull(RuleImpl.of(new AnalyzerRule(" ")).hint());
     }
 
-    @Test(description = "test that the reports give the message and hint of an issue as one text, without a hint "
-            + "field")
+    @Test(description = "test that the reports give the hint of an issue in a field of its own, and leave it "
+            + "out when there is none")
     void testReports() throws IOException {
         Rule rule = externalRule("Read the secret from a configurable variable.");
         Rule ruleWithoutHint = RuleFactory.createRule(2, "A rule without a hint", RuleKind.BUG, "exampleOrg",
@@ -401,8 +383,8 @@ public class IssueDetailsTest extends BaseTest {
         JsonArray json = JsonParser.parseString(ScanUtils.convertIssuesToJsonString(issues, project, Map.of()))
                 .getAsJsonArray();
         JsonObject detailed = issueWithRule(json, rule.id());
-        Assert.assertEquals(detailed.get("message").getAsString(), DETAILS_TEXT);
-        Assert.assertFalse(detailed.has("hint"));
+        Assert.assertEquals(detailed.get("message").getAsString(), DETAILS.message());
+        Assert.assertEquals(detailed.get("hint").getAsString(), DETAILS.hint());
         Assert.assertFalse(detailed.getAsJsonObject("rule").has("hint"));
         JsonObject plain = issueWithRule(json, ruleWithoutHint.id());
         Assert.assertEquals(plain.get("message").getAsString(), "A rule without a hint");
@@ -414,12 +396,13 @@ public class IssueDetailsTest extends BaseTest {
         for (JsonElement element : run.getAsJsonArray("results")) {
             JsonObject result = element.getAsJsonObject();
             if (result.get("ruleId").getAsString().equals(rule.id())) {
-                Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(), DETAILS_TEXT);
+                Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(), DETAILS.message());
+                Assert.assertEquals(result.getAsJsonObject("properties").get("hint").getAsString(), DETAILS.hint());
             } else {
                 Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(),
                         "A rule without a hint");
+                Assert.assertFalse(result.has("properties"));
             }
-            Assert.assertFalse(result.has("properties"));
         }
         for (JsonElement element : run.getAsJsonObject("tool").getAsJsonObject("driver").getAsJsonArray("rules")) {
             JsonObject sarifRule = element.getAsJsonObject();
@@ -444,11 +427,12 @@ public class IssueDetailsTest extends BaseTest {
             Assert.assertEquals(reportIssues.size(), 2);
             for (JsonObject reportIssue : reportIssues) {
                 if (reportIssue.get("ruleID").getAsString().equals(rule.id())) {
-                    Assert.assertEquals(reportIssue.get("message").getAsString(), DETAILS_TEXT);
+                    Assert.assertEquals(reportIssue.get("message").getAsString(), DETAILS.message());
+                    Assert.assertEquals(reportIssue.get("hint").getAsString(), DETAILS.hint());
                 } else {
                     Assert.assertEquals(reportIssue.get("message").getAsString(), "A rule without a hint");
+                    Assert.assertFalse(reportIssue.has("hint"));
                 }
-                Assert.assertFalse(reportIssue.has("hint"));
             }
         } finally {
             ProjectUtils.deleteDirectory(reportDir);

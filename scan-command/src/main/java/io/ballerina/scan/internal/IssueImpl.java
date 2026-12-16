@@ -75,23 +75,6 @@ public class IssueImpl implements Issue {
         this.hint = details != null && details.hint() != null ? details.hint() : this.rule.hint();
     }
 
-    /**
-     * Returns the text that the reports give for an issue: its message, then its hint, after a space. A period ends
-     * the message when the hint follows it and it has no closing punctuation.
-     *
-     * @param issue the issue
-     * @return the message and the hint of the issue, or the message alone when it has no hint
-     */
-    public static String text(Issue issue) {
-        String message = issue.message().strip();
-        String hint = issue.hint();
-        if (hint == null || hint.isBlank()) {
-            return message;
-        }
-        boolean isClosed = message.endsWith(".") || message.endsWith("!") || message.endsWith("?");
-        return message + (isClosed ? " " : ". ") + hint.strip();
-    }
-
     @Override
     public Location location() {
         return location;
