@@ -20,7 +20,6 @@ package io.ballerina.scan.internal;
 
 import io.ballerina.scan.CodeExample;
 import io.ballerina.scan.Rule;
-import io.ballerina.scan.RuleText;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -106,22 +105,16 @@ public class CoreRulesJsonTest {
     @Test(description = "Every core rule has a hint of at most 250 characters and a message of at most 150")
     void testHintsAndMessages() {
         for (Rule rule : CoreRule.rules()) {
-            assertRuleText(rule.id(), rule.hintText(), 250);
+            assertRuleText(rule.id(), rule.hint(), 250);
             assertRuleText(rule.id(), rule.message(), 150);
         }
     }
 
-    private static void assertRuleText(String ruleId, RuleText text, int maxLength) {
+    private static void assertRuleText(String ruleId, String text, int maxLength) {
         Assert.assertNotNull(text, ruleId);
-        List<String> texts = new ArrayList<>(List.of(text.text()));
-        if (text.isTemplate()) {
-            texts.add(text.template());
-        }
-        for (String value : texts) {
-            Assert.assertTrue(value.length() <= maxLength, ruleId + ": " + value);
-            Assert.assertTrue(value.endsWith("."), ruleId + ": " + value);
-            assertPlainText(ruleId, value);
-        }
+        Assert.assertTrue(text.length() <= maxLength, ruleId + ": " + text);
+        Assert.assertTrue(text.endsWith("."), ruleId + ": " + text);
+        assertPlainText(ruleId, text);
     }
 
     @Test(description = "Every core rule has examples, whose noncompliant code marks the faulty line")

@@ -52,15 +52,14 @@ final class RuleHelp {
     }
 
     /**
-     * Returns the full description of a rule: its description, followed by its full description when it has one.
+     * Returns the full description that a rule authors, without its description, which is the short description.
      *
      * @param rule the rule
-     * @return the full description
+     * @return the full description, or {@code null} when the rule has none of its own
      */
     static String fullDescription(Rule rule) {
         String details = rule.details();
-        return details == null || details.equals(rule.description()) ? rule.description()
-                : rule.description() + "\n\n" + details;
+        return details == null || details.equals(rule.description()) ? null : details;
     }
 
     /**
@@ -84,13 +83,14 @@ final class RuleHelp {
     }
 
     /**
-     * Returns the full description of a rule in Markdown.
+     * Returns the full description that a rule authors in Markdown.
      *
      * @param rule the rule
-     * @return the full description in Markdown
+     * @return the full description in Markdown, or {@code null} when the rule has none of its own
      */
     static String fullDescriptionMarkdown(Rule rule) {
-        return escape(fullDescription(rule));
+        String fullDescription = fullDescription(rule);
+        return fullDescription == null ? null : escape(fullDescription);
     }
 
     private static String build(Rule rule, boolean markdown) {

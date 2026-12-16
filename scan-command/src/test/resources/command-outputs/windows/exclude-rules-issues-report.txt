@@ -13,6 +13,7 @@
     "rule": {
       "id": "ballerina/example_module_static_code_analyzer:1",
       "numericId": 1,
+      "name": "rule 1",
       "description": "rule 1",
       "tags": [],
       "remediationEffort": "TRIVIAL",
@@ -40,6 +41,7 @@
     "rule": {
       "id": "ballerinax/example_module_static_code_analyzer:1",
       "numericId": 1,
+      "name": "rule 1",
       "description": "rule 1",
       "tags": [],
       "remediationEffort": "TRIVIAL",
@@ -67,6 +69,7 @@
     "rule": {
       "id": "exampleOrg/example_module_static_code_analyzer:1",
       "numericId": 1,
+      "name": "rule 1",
       "description": "rule 1",
       "tags": [],
       "remediationEffort": "TRIVIAL",

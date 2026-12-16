@@ -41,7 +41,8 @@
     "source": "BUILT_IN",
     "fileName": "bal_project_with_include_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
-    "message": "`checkpanic` panics if `getResult()` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+    "message": "`checkpanic` panics if `getResult()` returns an error.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "c5a7e703bc4e166eeabeadfdf9836d1c:1"
     }

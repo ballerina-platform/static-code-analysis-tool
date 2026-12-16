@@ -111,28 +111,14 @@ public interface Rule {
     }
 
     /**
-     * Returns a short instruction on how to fix an issue of the rule, which applies to every issue of the rule, or
-     * {@code null} when the rule has none: the fixed hint, or the default of the {@link #hintText()} template. An
-     * issue can give its own hint through {@link IssueDetails}.
+     * Returns a short instruction on how to fix an issue of the rule, which an issue uses when the analyzer gives it
+     * no hint of its own through {@link IssueDetails}.
      *
      * @return hint of the rule, or {@code null}
      * @since 1.0.0
      */
     default String hint() {
         return null;
-    }
-
-    /**
-     * Returns the hint of the issues of the rule: a fixed hint, or a template that names the code of each issue,
-     * filled in with the values the analyzer gives through {@link IssueDetails.Builder#argument(String, String)}.
-     * Defaults to the {@link #hint()} of the rule as a fixed hint.
-     *
-     * @return the hint of the rule, or {@code null} when it has none
-     * @since 1.0.0
-     */
-    default RuleText hintText() {
-        String hint = hint();
-        return hint == null || hint.isBlank() ? null : RuleText.fixed(hint);
     }
 
     /**
@@ -146,14 +132,14 @@ public interface Rule {
     }
 
     /**
-     * Returns what is wrong at the spot of each issue of the rule: a fixed message, or a template filled in with the
-     * values the analyzer gives through {@link IssueDetails.Builder#argument(String, String)}. An issue of a rule
-     * without a message uses the {@link #description()} of the rule.
+     * Returns what is wrong at the spot of an issue of the rule, which an issue uses when the analyzer gives it no
+     * message of its own through {@link IssueDetails}. An issue of a rule without a message uses the
+     * {@link #description()} of the rule.
      *
      * @return the message of the rule, or {@code null} when it has none
      * @since 1.0.0
      */
-    default RuleText message() {
+    default String message() {
         return null;
     }
 

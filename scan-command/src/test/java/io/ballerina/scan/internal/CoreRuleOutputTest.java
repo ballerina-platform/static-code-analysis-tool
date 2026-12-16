@@ -157,9 +157,9 @@ public final class CoreRuleOutputTest extends BaseTest {
     }
 
     @Test(description = "test that a rule created via the basic (no rich metadata) API does not duplicate its "
-            + "description into a redundant SARIF fullDescription, nor into a \"name\" field in the Ballerina "
-            + "JSON output")
-    void testBasicRuleOmitsFullDescriptionAndNameWhenNotAuthored() {
+            + "description into a redundant SARIF fullDescription or JSON details, and gets its description as its "
+            + "name")
+    void testBasicRuleOmitsFullDescriptionWhenNotAuthored() {
         Project project = ProjectLoader.loadProject(balProject);
         Rule externalRule = RuleFactory.createRule(101, "external rule 101", RuleKind.BUG, "exampleOrg",
                 "exampleModule");
@@ -174,9 +174,8 @@ public final class CoreRuleOutputTest extends BaseTest {
 
         String json = ScanUtils.convertIssuesToJsonString(List.of(issue), ProjectLoader.loadProject(balProject),
                 Map.of());
-        Assert.assertFalse(json.contains("\"name\""),
-                "a rule with no authored name should not duplicate description into a redundant \"name\" "
-                        + "field in the Ballerina JSON output");
+        Assert.assertTrue(json.contains("\"name\": \"external rule 101\""), json);
+        Assert.assertTrue(sarif.contains("\"name\": \"external rule 101\""), sarif);
         Assert.assertFalse(json.contains("\"details\""),
                 "a rule with no authored full description should not duplicate description into a "
                         + "redundant \"details\" field in the Ballerina JSON output");
@@ -213,8 +212,9 @@ public final class CoreRuleOutputTest extends BaseTest {
         JsonObject sarifRule = JsonParser.parseString(sarif).getAsJsonObject().getAsJsonArray("runs").get(0)
                 .getAsJsonObject().getAsJsonObject("tool").getAsJsonObject("driver").getAsJsonArray("rules").get(0)
                 .getAsJsonObject();
-        Assert.assertEquals(sarifRule.getAsJsonObject("fullDescription").get("text").getAsString(),
+        Assert.assertEquals(sarifRule.getAsJsonObject("shortDescription").get("text").getAsString(),
                 "An informational rule", sarif);
+        Assert.assertFalse(sarifRule.has("fullDescription"), sarif);
         Assert.assertFalse(sarif.contains("\"tags\""), sarif);
 
         Path reportPath = ScanUtils.generateScanReport(List.of(issue), project, "minimal-metadata-report");
@@ -231,14 +231,14 @@ public final class CoreRuleOutputTest extends BaseTest {
         }
     }
 
-    @Test(description = "test that a rule implemented by an analyzer with only a description reports no name or "
-            + "details, while one that overrides them reports both")
-    void testAnalyzerImplementedRuleReportsOnlyAuthoredNameAndDetails() {
+    @Test(description = "test that a rule implemented by an analyzer with only a description reports it as its name "
+            + "and no details, while one that overrides them reports both")
+    void testAnalyzerImplementedRuleReportsOnlyAuthoredDetails() {
         Project project = ProjectLoader.loadProject(balProject);
         Issue plainIssue = new IssueImpl(location, new AnalyzerRule(null, null), Source.EXTERNAL, "main.bal",
                 balProject.resolve("main.bal").toString());
         String json = ScanUtils.convertIssuesToJsonString(List.of(plainIssue), project, Map.of());
-        Assert.assertFalse(json.contains("\"name\""), json);
+        Assert.assertTrue(json.contains("\"name\": \"analyzer rule 1\""), json);
         Assert.assertFalse(json.contains("\"details\""), json);
         Assert.assertEquals(plainIssue.rule().name(), "analyzer rule 1");
 
@@ -271,7 +271,7 @@ public final class CoreRuleOutputTest extends BaseTest {
         for (int i = 0; i < results.size(); i++) {
             JsonObject result = results.get(i).getAsJsonObject();
             Assert.assertEquals(result.getAsJsonObject("message").get("text").getAsString(),
-                    IssueImpl.text(inside));
+                    inside.message());
             JsonObject artifactLocation = result.getAsJsonArray("locations").get(0).getAsJsonObject()
                     .getAsJsonObject("physicalLocation").getAsJsonObject("artifactLocation");
             String uri = artifactLocation.get("uri").getAsString();
