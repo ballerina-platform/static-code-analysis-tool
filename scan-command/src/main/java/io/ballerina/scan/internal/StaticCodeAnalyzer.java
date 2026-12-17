@@ -100,7 +100,6 @@ import io.ballerina.compiler.syntax.tree.VariableDeclarationNode;
 import io.ballerina.compiler.syntax.tree.WildcardBindingPatternNode;
 import io.ballerina.projects.Document;
 import io.ballerina.scan.IssueDetails;
-import io.ballerina.scan.RuleText;
 import io.ballerina.scan.ScannerContext;
 import io.ballerina.scan.utils.Constants;
 import io.ballerina.tools.diagnostics.Location;
@@ -138,9 +137,6 @@ import static io.ballerina.scan.utils.ScanCodeAnalyzerUtils.isSameSimpleExpressi
  * @since 0.1.0
  * */
 class StaticCodeAnalyzer extends NodeVisitor {
-    // Longer code is left out of a message, which then uses the default of its template
-    private static final int MAX_QUOTED_CODE_LENGTH = RuleText.MAX_VALUE_LENGTH;
-    private static final String KEEP_CALLS = ", keeping any call in it that must still run.";
     private static final Pattern TRAILING_SEMICOLON = Pattern.compile("\\s*;$");
 
     private final Document document;
@@ -172,7 +168,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
     public void visit(CheckExpressionNode checkExpressionNode) {
         if (checkExpressionNode.checkKeyword().kind().equals(SyntaxKind.CHECKPANIC_KEYWORD)) {
             reportIssue(checkExpressionNode, CoreRule.AVOID_CHECKPANIC,
-                    details("expression", code(checkExpressionNode.expression())));
+                    CoreIssueText.of(CoreRule.AVOID_CHECKPANIC, code(checkExpressionNode.expression())));
         }
         this.visitSyntaxNode(checkExpressionNode);
     }
@@ -205,7 +201,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 ? lhsValue.get() >= rhsValue.get()
                 : lhsValue.get() > rhsValue.get();
         if (isEmpty) {
-            reportIssue(rangeExpression, CoreRule.INVALID_RANGE_EXPRESSION, details("range", code(rangeExpression)));
+            reportIssue(rangeExpression, CoreRule.INVALID_RANGE_EXPRESSION,
+                    CoreIssueText.of(CoreRule.INVALID_RANGE_EXPRESSION, code(rangeExpression)));
         }
     }
     
@@ -217,7 +214,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 if (hasQualifier(qualifiers, PRIVATE_KEYWORD)) {
                     if (semanticModel.references(symbol).size() == 1) {
                         reportIssue(withoutMetadata(objectFieldNode), CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
-                                details("field", Optional.of(objectFieldNode.fieldName().text().strip())));
+                                CoreIssueText.of(CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
+                                        Optional.of(objectFieldNode.fieldName().text().strip())));
                     }
                 }
             }
@@ -309,7 +307,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
         Optional<String> statement = code(assignmentNode)
                 .map(code -> TRAILING_SEMICOLON.matcher(code).replaceFirst(""));
         if (assignmentNode.kind() != SyntaxKind.COMPOUND_ASSIGNMENT_STATEMENT) {
-            reportIssue(assignmentNode, rule, details("target", target));
+            reportIssue(assignmentNode, rule, CoreIssueText.of(rule, target));
             return;
         }
         // `a -= a` sets `a` to 0, so the hint of the rule, to remove the assignment, would change the program
@@ -380,19 +378,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
     }
 
     private void reportConstantResult(BinaryExpressionNode operation, CoreRule rule, String result) {
-        Optional<String> operationCode = code(operation);
-        IssueDetails.Builder details = IssueDetails.builder()
-                .argument("operation", operationCode.orElse(null))
-                .argument("result", result);
-        // The default of the hint template already says to keep the calls
-        RuleText hint = rule.rule().hintText();
-        if (operationCode.isPresent() && hint != null && hasCallThatRuns(operation)) {
-            String filledHint = hint.format(Map.of("operation", operationCode.get(), "result", result));
-            details.hint(filledHint.endsWith(".")
-                    ? filledHint.substring(0, filledHint.length() - 1) + KEEP_CALLS
-                    : filledHint);
-        }
-        reportIssue(operation, rule, details.build());
+        reportIssue(operation, rule,
+                CoreIssueText.constantResult(code(operation), result, hasCallThatRuns(operation)));
     }
 
     // A call in an operation may have to run even when the operation is replaced by its result. The right operand
@@ -424,12 +411,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
     }
 
     private void reportOperandResult(Node operation, Node operand) {
-        Optional<String> operationCode = code(operation);
-        Optional<String> operandCode = code(operand);
-        reportIssue(operation, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE, IssueDetails.builder()
-                .argument("operation", operationCode.orElse(null))
-                .argument("operand", operandCode.orElse(null))
-                .build());
+        reportIssue(operation, CoreRule.OPERATION_ALWAYS_EVALUATES_TO_SELF_VALUE,
+                CoreIssueText.operandResult(code(operation), code(operand)));
     }
 
     /**
@@ -1034,7 +1017,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
                             && !hasQualifier(qualifiers, ISOLATED_KEYWORD)
                             && !hasQualifier(qualifiers, SERVICE_KEYWORD)) {
                         reportIssue(visibilityQualifier.get(), CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT,
-                                details("object", Optional.of(typeDefinitionNode.typeName().text().strip())));
+                                CoreIssueText.of(CoreRule.PUBLIC_NON_ISOLATED_OBJECT_CONSTRUCT,
+                                        Optional.of(typeDefinitionNode.typeName().text().strip())));
                     }
                 }
             }
@@ -1051,7 +1035,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     Token visibilityQualifier = classDefinitionNode.visibilityQualifier().orElseThrow(
                             () -> new IllegalStateException("Expected visibility qualifier to be present"));
                     reportIssue(visibilityQualifier, CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT,
-                            details("class", Optional.of(classDefinitionNode.className().text().strip())));
+                            CoreIssueText.of(CoreRule.PUBLIC_NON_ISOLATED_CLASS_CONSTRUCT,
+                                    Optional.of(classDefinitionNode.className().text().strip())));
                 }
             }
         });
@@ -1078,7 +1063,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
             Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                     () -> new IllegalStateException("Expected public token to be present"));
             reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT,
-                    details("method", Optional.of(member.functionName().text().strip())));
+                    CoreIssueText.of(CoreRule.PUBLIC_NON_ISOLATED_METHOD_CONSTRUCT,
+                            Optional.of(member.functionName().text().strip())));
         }
     }
 
@@ -1090,7 +1076,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
                     Token publicToken = getQualifier(qualifiers, PUBLIC_KEYWORD).orElseThrow(
                             () -> new IllegalStateException("Expected public token to be present"));
                     reportIssue(publicToken, CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT,
-                            details("function", Optional.of(functionDefinitionNode.functionName().text().strip())));
+                            CoreIssueText.of(CoreRule.PUBLIC_NON_ISOLATED_FUNCTION_CONSTRUCT,
+                                    Optional.of(functionDefinitionNode.functionName().text().strip())));
                 }
             }
         });
@@ -1126,21 +1113,18 @@ class StaticCodeAnalyzer extends NodeVisitor {
             if (parameter instanceof IncludedRecordParameterNode includedRecordParameterNode) {
                 includedRecordParameterNode.paramName().filter(this::isUnusedNode)
                         .ifPresent(name -> reportIssue(name.location(), CoreRule.UNUSED_FUNCTION_PARAMETER,
-                                details("parameter", Optional.of(name.text().strip()))));
+                                CoreIssueText.of(CoreRule.UNUSED_FUNCTION_PARAMETER,
+                                        Optional.of(name.text().strip()))));
             } else if (isUnusedNode(parameter)) {
                 reportIssue(withoutAnnotations(parameter), CoreRule.UNUSED_FUNCTION_PARAMETER,
-                        details("parameter", Optional.of(parameterName(parameter).strip())));
+                        CoreIssueText.of(CoreRule.UNUSED_FUNCTION_PARAMETER,
+                                Optional.of(parameterName(parameter).strip())));
             }
         });
     }
 
     private String parameterName(Node parameter) {
         return semanticModel.symbol(parameter).flatMap(Symbol::getName).orElse("");
-    }
-
-    // A value that cannot be quoted leaves the templates of the rule to their defaults
-    private static IssueDetails details(String parameter, Optional<String> value) {
-        return IssueDetails.builder().argument(parameter, value.orElse(null)).build();
     }
 
     /**
@@ -1151,10 +1135,7 @@ class StaticCodeAnalyzer extends NodeVisitor {
         String source = node.toSourceCode();
         int start = node.textRange().startOffset() - node.textRangeWithMinutiae().startOffset();
         String code = source.substring(start, start + node.textRange().length());
-        return code.isEmpty() || code.length() > MAX_QUOTED_CODE_LENGTH || code.contains("`")
-                || code.contains("\n") || code.contains("\r")
-                ? Optional.empty()
-                : Optional.of(code);
+        return CoreIssueText.quotable(code);
     }
 
     private void reportIssue(Node node, CoreRule coreRule, IssueDetails details) {
