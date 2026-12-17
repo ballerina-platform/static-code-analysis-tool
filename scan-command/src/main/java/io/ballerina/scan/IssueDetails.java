@@ -18,6 +18,7 @@
 
 package io.ballerina.scan;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -29,17 +30,22 @@ import java.util.Objects;
  *     <li>The hint of an issue is its own hint, then the {@link Rule#hint()} of its rule, then none.</li>
  * </ul>
  * A blank message or hint counts as none.
+ * <p>
+ * To name code, pass the text as a format and the code as its values. The text is set only when every piece of code
+ * {@linkplain #canQuote(String) can be quoted}, so code that is too long gives the issue the text of its rule:
  *
  * <pre>{@code
  * reporter.reportIssue(document, location, ruleId, IssueDetails.builder()
- *         .message("Parameter `retries` is never used.")
- *         .hint("Remove the unused parameter `retries`, or use it.")
+ *         .message("Parameter `%s` is never used.", parameterName)
+ *         .hint("Remove the unused parameter `%s`, or use it.", parameterName)
  *         .build());
  * }</pre>
  *
  * @since 1.0.0
  */
 public final class IssueDetails {
+    private static final int MAX_QUOTED_LENGTH = 60;
+
     private final String message;
     private final String hint;
 
@@ -55,6 +61,19 @@ public final class IssueDetails {
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Returns whether a message or a hint can quote a piece of code: it is not blank, has at most
+     * {@value #MAX_QUOTED_LENGTH} characters, is on one line and holds no backtick.
+     *
+     * @param code the code
+     * @return {@code true} if the code can be quoted
+     * @since 1.0.0
+     */
+    public static boolean canQuote(String code) {
+        return code != null && !code.isBlank() && code.length() <= MAX_QUOTED_LENGTH
+                && code.chars().noneMatch(character -> character == '`' || character == '\n' || character == '\r');
     }
 
     /**
@@ -113,6 +132,23 @@ public final class IssueDetails {
         }
 
         /**
+         * Sets the message of the issue to a text that quotes code, such as {@code "Parameter `%s` is never used."},
+         * when every piece of code {@linkplain #canQuote(String) can be quoted}. Otherwise, the message is left unset,
+         * so the issue uses the message of its rule.
+         *
+         * @param format the message, as a {@link String#format(String, Object...)} format with a {@code %s} for each
+         *               piece of code
+         * @param code   the code to quote
+         * @return this builder
+         * @throws java.util.IllegalFormatException if the code can be quoted but the format does not fit it
+         * @since 1.0.0
+         */
+        public Builder message(String format, String... code) {
+            this.message = quote(format, code);
+            return this;
+        }
+
+        /**
          * Sets the hint on how to fix the issue, which replaces the hint of its rule.
          *
          * @param hint the hint, or {@code null} to use the hint of the rule
@@ -124,12 +160,35 @@ public final class IssueDetails {
         }
 
         /**
+         * Sets the hint of the issue to a text that quotes code, such as
+         * {@code "Remove the unused parameter `%s`, or use it."}, when every piece of code
+         * {@linkplain #canQuote(String) can be quoted}. Otherwise, the hint is left unset, so the issue uses the hint
+         * of its rule.
+         *
+         * @param format the hint, as a {@link String#format(String, Object...)} format with a {@code %s} for each
+         *               piece of code
+         * @param code   the code to quote
+         * @return this builder
+         * @throws java.util.IllegalFormatException if the code can be quoted but the format does not fit it
+         * @since 1.0.0
+         */
+        public Builder hint(String format, String... code) {
+            this.hint = quote(format, code);
+            return this;
+        }
+
+        /**
          * Builds the details.
          *
          * @return the details of the issue
          */
         public IssueDetails build() {
             return new IssueDetails(blankToNull(message), blankToNull(hint));
+        }
+
+        private static String quote(String format, String... code) {
+            return format != null && code != null && Arrays.stream(code).allMatch(IssueDetails::canQuote)
+                    ? String.format(format, (Object[]) code) : null;
         }
 
         private static String blankToNull(String value) {
