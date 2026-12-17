@@ -10,11 +10,11 @@ bal tool pull scan
 
 ## Before you scan
 
-- **Lock the dependencies.** The scan compiles against the versions locked in `Dependencies.toml` and never updates the file. Run `bal build`, or `bal pack` for a library, before the first scan and after changing imports. A package without `Dependencies.toml`, or with one that `bal build` would change, such as one that does not lock an imported package, is not scanned.
+- **Lock the dependencies.** The scan compiles against the versions locked in `Dependencies.toml` and never updates the file. Run `bal build`, or `bal pack` for a library, before the first scan and after changing imports. A package without `Dependencies.toml`, or with one that `bal build` would change, such as one that does not lock an imported package, is not scanned. A dependency that resolves to an older version of the same major than the locked one is accepted, as Ballerina 2201.13.2 and later can resolve one ([ballerina-lang#44845](https://github.com/ballerina-platform/ballerina-lang/issues/44845)); the scan then compiles against that version.
 - **Build tools run first.** The `[[tool]]` entries of `Ballerina.toml`, such as `bal persist`, run before the scan, as in `bal build`, so generated code is scanned on a clean checkout. A failing tool stops the scan.
 - **The code must compile.** A compilation error stops the scan with exit code `1`.
 - **Scan a package, not its files.** A `.bal` file inside a package cannot be scanned on its own; scan the package.
-- **Workspaces.** In a workspace root, every package is scanned and reported as one, and each package needs its own `Dependencies.toml`.
+- **Workspaces.** In a workspace root, every package is scanned and reported as one, and each package needs its own `Dependencies.toml`. Given the root of a workspace package, only that package is scanned, as `bal build` builds it: the workspace packages it imports are resolved in the workspace, and it is reported on its own, with its own `Scan.toml`, or the workspace one when it has none.
 
 ## Usage
 
@@ -63,18 +63,21 @@ bal scan --fail-on-severity=MEDIUM --fail-on-count=5
 
 - **Console.** Only the issues are written to standard output, as a JSON array, so `bal scan > issues.json` saves valid JSON. Progress, warnings, the summary, such as `3 issue(s), 1 suppressed`, and report paths go to standard error.
 - **Reports.** A package saves its reports in `target/report`: `scan_results.json`, `scan_results.sarif` or `index.html`. A single file saves them in `report` in the current directory. With `--target-dir=<dir>`, they go to `<dir>/report`.
-- **Workspaces.** Each package saves its results in its own `target/report`, and the combined results and the HTML report are saved in the `target/report` of the workspace.
+- **Workspaces.** Each package saves its results in its own `target/report`, and the combined results and the HTML report are saved in the `target/report` of the workspace. A workspace package scanned on its own saves its reports only in its own `target/report`.
 - **Order.** Issues are listed by file path, line and column, then rule ID, in the same order in every run and every output.
 
-Each issue has its location, its rule and a message that says what is wrong and how to fix it, shortened here:
+Each issue has its location, its rule, a `message` that says what is wrong there and a `hint` that says how to fix it, shortened here:
 
 ```json
 {
   "location": {"filePath": "main.bal", "startLine": 23, "startColumn": 17, "snippet": "checkpanic parseCount(\"12\")"},
   "rule": {"id": "ballerina:1", "name": "\"checkpanic\" should not be used", "severity": "LOW"},
-  "message": "`checkpanic` panics if `parseCount(\"12\")` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
+  "message": "`checkpanic` panics if `parseCount(\"12\")` returns an error.",
+  "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`."
 }
 ```
+
+An issue without a hint has no `hint` field. In the SARIF report, the message is the `message.text` of each result and the hint is its `properties.hint`.
 
 The HTML report shows the issues of each file, with the source highlighted and the full details of each rule:
 
@@ -110,7 +113,7 @@ name = "example_analyzer"
 - A command-line option replaces only its own setting for the run.
 - Every mistake in `Scan.toml`, such as an unknown key or a value of the wrong type, is reported with its line and column, and fails the scan.
 - **Analyzers.** An `[[analyzer]]` adds the rules of a static code analyzer that the package does not import. One that cannot be resolved fails the scan.
-- **Platforms.** A `[[platform]]` is reported to only when it is named in `--platforms`. The results are saved first, and a failing platform fails the scan. A workspace reports once, to the platforms of the workspace `Scan.toml` only.
+- **Platforms.** A `[[platform]]` is reported to only when it is named in `--platforms`. The results are saved first, and a failing platform fails the scan. A workspace reports once, to the platforms of the workspace `Scan.toml` only, and a workspace package scanned on its own with the workspace `Scan.toml` is not reported to them: naming one in `--platforms` fails the scan.
 
 See [Scan.toml configurations](https://github.com/ballerina-platform/static-code-analysis-tool/blob/main/docs/static-code-analysis-tool/ScanFileConfigurations.md) for every table.
 
