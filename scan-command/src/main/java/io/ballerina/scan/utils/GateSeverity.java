@@ -18,6 +18,7 @@
 
 package io.ballerina.scan.utils;
 
+import io.ballerina.scan.RuleKind;
 import io.ballerina.scan.Severity;
 
 import java.util.Arrays;
@@ -57,6 +58,26 @@ public enum GateSeverity {
     public static Optional<GateSeverity> parse(String value) {
         String name = value.trim().toUpperCase(Locale.ROOT);
         return Arrays.stream(values()).filter(known -> known.name().equals(name)).findFirst();
+    }
+
+    /**
+     * Returns the gate severity that the issues of a rule kind count as when their rule has no severity.
+     *
+     * @param kind the rule kind
+     * @return {@link #HIGH} for {@code BUG}, {@link #MEDIUM} for {@code VULNERABILITY} and {@link #LOW} for
+     *         {@code CODE_SMELL}
+     * @since 0.11.1
+     * @deprecated The gate counts each issue by the severity of its rule. Use
+     *             {@link ScanUtils#effectiveSeverity(io.ballerina.scan.Rule)}, which falls back to this mapping for
+     *             a rule without a severity.
+     */
+    @Deprecated(since = "1.0.0")
+    public static GateSeverity of(RuleKind kind) {
+        return switch (kind) {
+            case BUG -> HIGH;
+            case VULNERABILITY -> MEDIUM;
+            case CODE_SMELL -> LOW;
+        };
     }
 
     /**
