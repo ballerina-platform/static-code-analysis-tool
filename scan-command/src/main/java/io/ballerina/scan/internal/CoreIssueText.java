@@ -31,10 +31,6 @@ import java.util.Optional;
  */
 final class CoreIssueText {
 
-    /**
-     * The longest value that an issue quotes.
-     */
-    static final int MAX_QUOTED_LENGTH = 60;
     private static final String KEEP_CALLS = ", keeping any call in it that must still run.";
 
     private CoreIssueText() {
@@ -115,17 +111,13 @@ final class CoreIssueText {
     }
 
     /**
-     * Returns a value that an issue can quote in backticks: one that is not blank, has at most
-     * {@value #MAX_QUOTED_LENGTH} characters, is on one line and holds no backtick.
+     * Returns a value that an issue can quote in backticks, as {@link IssueDetails#canQuote(String)} decides.
      *
      * @param value the value
      * @return the value, or nothing when it cannot be quoted
      */
     static Optional<String> quotable(String value) {
-        return value != null && !value.isBlank() && value.length() <= MAX_QUOTED_LENGTH
-                && value.chars().noneMatch(character -> character == '`' || character == '\n' || character == '\r')
-                ? Optional.of(value)
-                : Optional.empty();
+        return IssueDetails.canQuote(value) ? Optional.of(value) : Optional.empty();
     }
 
     private static IssueDetails details(String message, String hint) {

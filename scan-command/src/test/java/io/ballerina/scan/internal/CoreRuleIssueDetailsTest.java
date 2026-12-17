@@ -215,9 +215,9 @@ public class CoreRuleIssueDetailsTest extends StaticCodeAnalyzerTest {
     @Test(description = "test the values that an issue can quote")
     void testQuotable() {
         Assert.assertEquals(CoreIssueText.quotable("x"), Optional.of("x"));
-        Assert.assertEquals(CoreIssueText.quotable("x".repeat(CoreIssueText.MAX_QUOTED_LENGTH)),
-                Optional.of("x".repeat(CoreIssueText.MAX_QUOTED_LENGTH)));
-        for (String value : Arrays.asList(null, "", " ", "x".repeat(CoreIssueText.MAX_QUOTED_LENGTH + 1), "a`b",
+        Assert.assertEquals(CoreIssueText.quotable("x".repeat(60)),
+                Optional.of("x".repeat(60)));
+        for (String value : Arrays.asList(null, "", " ", "x".repeat(60 + 1), "a`b",
                 "a\nb", "a\rb")) {
             Assert.assertEquals(CoreIssueText.quotable(value), Optional.empty(), String.valueOf(value));
         }
