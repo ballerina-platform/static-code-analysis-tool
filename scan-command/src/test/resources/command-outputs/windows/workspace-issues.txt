@@ -41,7 +41,8 @@
     "source": "BUILT_IN",
     "fileName": "bal_project_with_analyzer_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\bal-project-with-analyzer-configurations\\main.bal",
-    "message": "`checkpanic` panics if `getResult()` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+    "message": "`checkpanic` panics if `getResult()` returns an error.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "abe3e131a18957620e2937b42b1d2079:1"
     }
@@ -88,7 +89,8 @@
     "source": "BUILT_IN",
     "fileName": "bal_project_with_include_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\bal-project-with-include-rule-configurations\\main.bal",
-    "message": "`checkpanic` panics if `getResult()` returns an error. Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
+    "message": "`checkpanic` panics if `getResult()` returns an error.",
+    "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",
     "partialFingerprints": {
       "ballerinaScanHash/v1": "c5a7e703bc4e166eeabeadfdf9836d1c:1"
     }

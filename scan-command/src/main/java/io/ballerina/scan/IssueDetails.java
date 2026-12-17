@@ -18,26 +18,22 @@
 
 package io.ballerina.scan;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 
 /**
- * {@code IssueDetails} holds what an analyzer says about one issue when it reports it: the values that fill in the
- * {@link Rule#message()} and {@link Rule#hintText()} templates of its rule, by parameter name, such as the name of the
- * parameter that is never used, or, for wording a template cannot express, a message or a hint of its own.
+ * {@code IssueDetails} holds the text an analyzer writes for one issue when it reports it: a message and a hint that
+ * name the code of the issue, such as the parameter that is never used.
  * <ul>
- *     <li>The message of an issue is its own message, then the message template of its rule filled in with its
- *     values, then the default of that template, then the {@link Rule#description()} of its rule.</li>
- *     <li>The hint of an issue is its own hint, then the hint template of its rule filled in with its values, then
- *     the {@link Rule#hint()} of its rule, then none.</li>
+ *     <li>The message of an issue is its own message, then the {@link Rule#message()} of its rule, then the
+ *     {@link Rule#description()} of its rule.</li>
+ *     <li>The hint of an issue is its own hint, then the {@link Rule#hint()} of its rule, then none.</li>
  * </ul>
  * A blank message or hint counts as none.
  *
  * <pre>{@code
  * reporter.reportIssue(document, location, ruleId, IssueDetails.builder()
- *         .argument("parameter", "retries")
+ *         .message("Parameter `retries` is never used.")
+ *         .hint("Remove the unused parameter `retries`, or use it.")
  *         .build());
  * }</pre>
  *
@@ -46,12 +42,10 @@ import java.util.Objects;
 public final class IssueDetails {
     private final String message;
     private final String hint;
-    private final Map<String, String> arguments;
 
-    private IssueDetails(String message, String hint, Map<String, String> arguments) {
+    private IssueDetails(String message, String hint) {
         this.message = message;
         this.hint = hint;
-        this.arguments = arguments;
     }
 
     /**
@@ -81,30 +75,20 @@ public final class IssueDetails {
         return hint;
     }
 
-    /**
-     * Returns the values that fill in the templates of the rule, by parameter name, in the order they were given.
-     *
-     * @return an unmodifiable map of the values, which is empty when the issue gives none
-     * @since 1.0.0
-     */
-    public Map<String, String> arguments() {
-        return Collections.unmodifiableMap(arguments);
-    }
-
     @Override
     public boolean equals(Object other) {
         return other instanceof IssueDetails details && Objects.equals(message, details.message)
-                && Objects.equals(hint, details.hint) && arguments.equals(details.arguments);
+                && Objects.equals(hint, details.hint);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(message, hint, arguments);
+        return Objects.hash(message, hint);
     }
 
     @Override
     public String toString() {
-        return "IssueDetails[message=" + message + ", hint=" + hint + ", arguments=" + arguments + "]";
+        return "IssueDetails[message=" + message + ", hint=" + hint + "]";
     }
 
     /**
@@ -113,7 +97,6 @@ public final class IssueDetails {
     public static final class Builder {
         private String message;
         private String hint;
-        private final Map<String, String> arguments = new LinkedHashMap<>();
 
         private Builder() {
         }
@@ -141,33 +124,12 @@ public final class IssueDetails {
         }
 
         /**
-         * Sets the value of a parameter of the message or hint template of the rule, such as the name of the
-         * variable that the issue is about. A later value of the same name replaces an earlier one.
-         *
-         * @param name  the name of the parameter, as the {@code parameters} of the template give it
-         * @param value the value, or {@code null} for none, so that the template uses its default
-         * @return this builder
-         * @throws NullPointerException if the name is {@code null}
-         * @since 1.0.0
-         */
-        public Builder argument(String name, String value) {
-            Objects.requireNonNull(name, "name");
-            if (value == null) {
-                arguments.remove(name);
-            } else {
-                arguments.put(name, value);
-            }
-            return this;
-        }
-
-        /**
          * Builds the details.
          *
          * @return the details of the issue
          */
         public IssueDetails build() {
-            return new IssueDetails(blankToNull(message), blankToNull(hint),
-                    new LinkedHashMap<>(arguments));
+            return new IssueDetails(blankToNull(message), blankToNull(hint));
         }
 
         private static String blankToNull(String value) {

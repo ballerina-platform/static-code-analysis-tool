@@ -161,6 +161,12 @@ export const IssueSummaryCard = ({ issue }) => {
                     <RichText text={issue.message} variant="caption" color="text.secondary" />
                 </Box>
             }
+            {issue.hint &&
+                <Box sx={{ marginTop: "4px" }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={700}>How to fix</Typography>
+                    <RichText text={issue.hint} variant="caption" color="text.secondary" />
+                </Box>
+            }
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "8px" }}>
                 <KindChip issue={issue} />
                 {getSeverity(issue) && <SeverityChip issue={issue} />}

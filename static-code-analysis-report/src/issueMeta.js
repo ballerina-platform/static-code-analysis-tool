@@ -212,6 +212,7 @@ export const matchesSearch = (issue, term) => {
         issue.ruleID,
         getRuleName(issue),
         issue.message,
+        issue.hint,
         issue.details,
         ...(issue.tags ?? []),
         ...getCweList(issue).map(cweLabel),

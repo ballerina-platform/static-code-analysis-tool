@@ -156,10 +156,11 @@ const csvEscape = (value) => {
 };
 
 const downloadCsv = (issues, fileName) => {
-    const header = [...COLUMNS.map(({ label }) => label), "Description", "Status", "Justification", "Fingerprint"];
+    const header = [...COLUMNS.map(({ label }) => label), "Description", "How to fix", "Status", "Justification", "Fingerprint"];
     const rows = issues.map(({ issue }) => [
         ...COLUMNS.map(({ csv }) => csv(issue)),
         issue.details ?? issue.message,
+        issue.hint ?? "",
         isSuppressed(issue) ? SUPPRESSED.label : "Active",
         getJustification(issue) ?? "",
         getFingerprint(issue) ?? "",
@@ -528,6 +529,11 @@ const IssueDetails = ({ issue, onShowInCode }) => {
                         ? <RichText text={description} />
                         : <Typography variant="body2" color="text.secondary">No further details are provided for this rule.</Typography>}
                 </DetailField>
+                {issue.hint &&
+                    <DetailField label="How to fix">
+                        <RichText text={issue.hint} />
+                    </DetailField>
+                }
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                     <Button
                         size="small"
