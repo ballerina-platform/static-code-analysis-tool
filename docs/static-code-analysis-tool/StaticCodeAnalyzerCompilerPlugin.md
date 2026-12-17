@@ -179,16 +179,18 @@ It consists of the following methods:
 
 `IssueDetails` holds the message and the hint that the analyzer writes for one issue, naming the code it is about. Each is optional, and a blank message or hint counts as none, so the issue uses the message or the hint of its rule.
 
+To name code, pass the text as a `String.format` format with a `%s` for each piece of code, followed by the code. The builder sets the text only when every piece of code can be quoted, as `IssueDetails.canQuote` checks: it is not blank, has at most 60 characters, is on one line and holds no backtick. Otherwise it leaves the text unset, so the issue uses the text of its rule. `message(String)` and `hint(String)` take a fixed text, in which `%` is an ordinary character.
+
 ```java
 reporter.reportIssue(document, location, 1, IssueDetails.builder()
-        .message("Parameter `retries` is never used.")
-        .hint("Remove the unused parameter `retries`, or use it.")
+        .message("Parameter `%s` is never used.", parameterName)
+        .hint("Remove the unused parameter `%s`, or use it.", parameterName)
         .build());
 ```
 
 ### Messages and hints
 
-Each issue has a message, which says what is wrong where the issue is, and a hint, which says how to fix it. The `message` and the `hint` of a rule are plain strings, the same for every issue of the rule. The analyzer writes the text of an issue that names its code, such as ``Parameter `retries` is never used.``, and passes it with `IssueDetails`. When it cannot name the code, such as code that is too long to quote, it passes no text, and the issue uses the text of its rule, such as `This function parameter is never used.` The core rules quote a value only when it is not blank, has at most 60 characters, is on one line and holds no backtick.
+Each issue has a message, which says what is wrong where the issue is, and a hint, which says how to fix it. The `message` and the `hint` of a rule are plain strings, the same for every issue of the rule. The analyzer writes the text of an issue that names its code, such as ``Parameter `retries` is never used.``, and passes it with `IssueDetails`. When it cannot name the code, such as code that is too long to quote, it passes no text, and the issue uses the text of its rule, such as `This function parameter is never used.` The core rules use the same rule as `IssueDetails.canQuote` to decide which code they quote.
 
 - The message of an issue is the message the analyzer gave it, then the `message` of its rule, then the `description` of its rule.
 - The hint of an issue is the hint the analyzer gave it, then the `hint` of its rule, then none.

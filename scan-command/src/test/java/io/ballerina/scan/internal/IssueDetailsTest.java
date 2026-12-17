@@ -50,6 +50,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.IllegalFormatException;
 import java.util.List;
 import java.util.Map;
 
@@ -89,6 +91,41 @@ public class IssueDetailsTest extends BaseTest {
         Assert.assertFalse(DETAILS.equals(null));
         Assert.assertEquals(DETAILS.toString(), "IssueDetails[message=Variable 'password' holds a hard-coded "
                 + "secret, hint=Make 'password' a configurable variable]");
+    }
+
+    @Test(description = "test the code that a message or a hint can quote")
+    void testCanQuote() {
+        Assert.assertTrue(IssueDetails.canQuote("x"));
+        Assert.assertTrue(IssueDetails.canQuote("x".repeat(60)));
+        for (String code : Arrays.asList(null, "", " ", "x".repeat(61), "a`b", "a\nb", "a\rb")) {
+            Assert.assertFalse(IssueDetails.canQuote(code), String.valueOf(code));
+        }
+    }
+
+    @Test(description = "test that a message or a hint quoting code is set only when every piece of code can be quoted")
+    void testQuotedText() {
+        IssueDetails quoted = IssueDetails.builder()
+                .message("Parameter `%s` is never used.", "retries")
+                .hint("Replace `%s` with `%s`.", "x | 0", "x")
+                .build();
+        Assert.assertEquals(quoted.message(), "Parameter `retries` is never used.");
+        Assert.assertEquals(quoted.hint(), "Replace `x | 0` with `x`.");
+
+        IssueDetails unquoted = IssueDetails.builder()
+                .message("Parameter `%s` is never used.", "x".repeat(61))
+                .hint("Replace `%s` with `%s`.", "x | 0", "a`b")
+                .build();
+        Assert.assertNull(unquoted.message());
+        Assert.assertNull(unquoted.hint());
+
+        Assert.assertNull(IssueDetails.builder().message("Parameter `%s` is never used.", (String) null).build()
+                .message());
+        Assert.assertNull(IssueDetails.builder().message(null, "retries").build().message());
+        Assert.assertNull(IssueDetails.builder().message("Parameter `retries` is set.")
+                .message("Parameter `%s` is never used.", "a\nb").build().message());
+        Assert.assertEquals(IssueDetails.builder().message("Coverage is 100%").build().message(), "Coverage is 100%");
+        Assert.assertThrows(IllegalFormatException.class,
+                () -> IssueDetails.builder().hint("Replace `%s` with `%s`.", "x"));
     }
 
     @Test(description = "test that the details given with a numeric rule ID and with a rule reach the issue")
