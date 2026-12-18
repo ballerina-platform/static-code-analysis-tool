@@ -23,9 +23,9 @@ Each text field answers one question and nothing else.
 
 ## Message and hint
 
-- The scan tool joins the message, a space and the hint into the finding's text. Because a message that instructs would repeat the hint, the two stay apart: ``Parameter `retries` is never used. Remove the unused parameter `retries`, or use it.``
+- The message describes and the hint instructs. They are often shown side by side, so a message that instructs repeats the hint: ``Parameter `retries` is never used.`` and ``Remove the unused parameter `retries`, or use it.``
 - `message` and `hint` in `rules.json` are the rule's fixed text. An analyzer that can name the code passes its own text through `IssueDetails` instead. If neither gives a message, the message falls back to `description`.
-- An analyzer doesn't quote a value that is empty, longer than 60 characters, spans lines or contains a backtick. For that finding it passes no text, so the rule's fixed `message` and `hint` apply.
+- An analyzer only quotes code that `IssueDetails.canQuote` accepts: not blank, at most 60 characters, on one line and without backticks. Otherwise it passes no text, so the rule's fixed `message` and `hint` apply.
 
 ## Examples
 
