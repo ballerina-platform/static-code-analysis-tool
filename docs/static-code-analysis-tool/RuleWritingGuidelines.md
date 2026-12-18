@@ -48,7 +48,7 @@ Pick the class that fits a typical fix by someone who knows the code.
 
 ## Other fields
 
-- `tags`: lowercase. A rule can have at most 20 tags, counting the CWE and OWASP tags derived from `standards` (GitHub's limit).
+- `tags`: lowercase. Keep a rule within 10 tags, counting the CWE and OWASP tags derived from `standards` and the `security` tag the build adds to a `VULNERABILITY` rule that lacks it. GitHub code scanning keeps only 10 tags per rule and rejects the SARIF file if a rule has more than 20.
 - `extensions.sonar.cleanCodeAttribute`: one of Sonar's attributes. Consistency: `FORMATTED`, `CONVENTIONAL`, `IDENTIFIABLE`. Intentionality: `CLEAR`, `LOGICAL`, `COMPLETE`, `EFFICIENT`. Adaptability: `FOCUSED`, `DISTINCT`, `MODULAR`, `TESTED`. Responsibility: `LAWFUL`, `TRUSTWORTHY`, `RESPECTFUL`. It defaults to `CONVENTIONAL`.
 - `extensions.sonar.impacts`: optional. The plugin derives one impact from `kind` and `severity`. An entry for another software quality adds a rating, and an entry for the derived quality overrides its severity, in SonarQube only.
 - Never write values the build derives: `key`, the SARIF level, the Sonar type and remediation minutes, and the standards tags.
