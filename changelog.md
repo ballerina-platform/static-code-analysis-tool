@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - YYYY-MM-DD
+
+Built against Ballerina 2201.13.2.
+
 ### Changed
 
 - The README of the `ballerina/tool_scan` package, its page on Ballerina Central, is shorter and keeps what everyday use needs: what to do before a scan, every option in one line, where the results go, `Scan.toml`, the gate, suppressing an issue, the exit codes and the rules. The full reference it held, such as every option, the output format, report locations, `Dependencies.toml` and build tools, and the gate, moved to [Scan Tool Reference](docs/static-code-analysis-tool/ScanToolReference.md). ([#287](https://github.com/ballerina-platform/static-code-analysis-tool/issues/287))
@@ -199,7 +203,8 @@ Built against Ballerina 2201.10.2.
 - Rule selection with `--include-rules`, `--exclude-rules` and `--list-rules`, and configuration through `Scan.toml`, including remote configurations.
 - Loading analyzers from compiler plugins and reporting to static code analysis platforms with `--platforms`.
 
-[Unreleased]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.14.0...v1.1.0
 [0.14.0]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.11.0...v0.12.0
