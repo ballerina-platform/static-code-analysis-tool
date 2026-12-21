@@ -810,7 +810,7 @@ public class ScanCmdTest extends BaseTest {
         Assert.assertEquals(scannedFiles.size(), 1);
         Path mainBal = validBalProject.resolve("main.bal");
         JsonObject scannedFile = findScannedFile(scannedFiles, mainBal);
-        Assert.assertEquals(scannedFile.get("fileName").getAsString(), "main.bal");
+        Assert.assertEquals(scannedFile.get("fileName").getAsString(), "valid_bal_project/main.bal");
         Assert.assertEquals(scannedFile.get("fileContent").getAsString(),
                 Files.readString(mainBal, StandardCharsets.UTF_8));
         return scannedFile.getAsJsonArray("issues");

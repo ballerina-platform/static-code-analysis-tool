@@ -35,7 +35,9 @@ DESCRIPTION
         so that their issues and @scan:Suppress annotations are not reported.
         Written alone, it means true, and it overrides 'excludeTests' in the
         [analysis] table of Scan.toml either way; without either, test sources
-        are scanned. For a single source file, it is ignored with a warning.
+        are scanned. For a single source file, it is ignored with a warning. A
+        separate true or false after the option is read as its value, so a
+        target directory with that name must be written as ./true or ./false.
 
         --platforms reports the results to platforms declared in the
         [[platform]] table of Scan.toml, after they are printed and saved; no

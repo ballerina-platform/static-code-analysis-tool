@@ -21,6 +21,7 @@ package io.ballerina.scan.utils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 /**
  * {@code Constants} contains the constants used by the scan tool utilities.
@@ -33,6 +34,13 @@ public class Constants {
     static final String RESULTS_HTML_FILE = "index.html";
     static final String REPORT_DATA_PLACEHOLDER = "__data__";
     public static final String IMPORT_GENERATOR_FILE = "scan_file";
+    /**
+     * The name of the in-memory document the analyzer adds to import the external analyzer plugins.
+     *
+     * @since 0.11.1
+     */
+    public static final Pattern IMPORT_GENERATOR_DOCUMENT = Pattern.compile(Pattern.quote(IMPORT_GENERATOR_FILE)
+            + "-\\p{XDigit}{8}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{12}\\.bal");
     public static final String FINGERPRINT_KEY = "ballerinaScanHash/v1";
     static final String SCAN_REPORT_PROJECT_NAME = "projectName";
     static final String SCAN_REPORT_PROJECT_VERSION = "projectVersion";

@@ -39,7 +39,7 @@
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
-    "fileName": "main.bal",
+    "fileName": "bal_project_with_include_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>/main.bal",
     "message": "`checkpanic` panics if `getResult()` returns an error.",
     "hint": "Use `check` to return the error to the caller, or handle the error explicitly, instead of `checkpanic`.",

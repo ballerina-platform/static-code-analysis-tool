@@ -22,6 +22,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.ballerina.cli.launcher.BLauncherException;
 import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.Document;
+import io.ballerina.projects.Module;
+import io.ballerina.projects.Package;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.environment.PackageLockingMode;
@@ -29,6 +32,7 @@ import io.ballerina.projects.util.ProjectUtils;
 import io.ballerina.scan.BaseTest;
 import io.ballerina.scan.Issue;
 import io.ballerina.scan.LockedPackages;
+import io.ballerina.scan.internal.ReporterImpl;
 import org.testng.Assert;
 import org.testng.annotations.AfterTest;
 import org.testng.annotations.DataProvider;
@@ -41,6 +45,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 import static io.ballerina.projects.util.ProjectConstants.LOCAL_REPOSITORY_NAME;
 import static io.ballerina.scan.ScanReportTestUtils.readScanReportData;
@@ -151,7 +156,7 @@ public class ScanUtilsTest extends BaseTest {
         JsonArray scannedFiles = scanData.getAsJsonArray("scannedFiles");
         Assert.assertEquals(scannedFiles.size(), 1);
         JsonObject scannedFile = scannedFiles.get(0).getAsJsonObject();
-        Assert.assertEquals(scannedFile.get("fileName").getAsString(), "main.bal");
+        Assert.assertEquals(scannedFile.get("fileName").getAsString(), "valid_bal_project/main.bal");
         Assert.assertEquals(scannedFile.get("relativePath").getAsString(), "main.bal");
         Assert.assertEquals(scannedFile.get("packageName").getAsString(), "valid_bal_project");
         Assert.assertEquals(scannedFile.get("fileContent").getAsString(),
@@ -648,5 +653,28 @@ public class ScanUtilsTest extends BaseTest {
         Assert.assertEquals(analyzer.name(), name);
         Assert.assertEquals(analyzer.version(), version);
         Assert.assertEquals(analyzer.repository(), repository);
+    }
+
+    @Test(description = "A document of a package is named with its module, and a single file with its file name")
+    void testReportFileName() {
+        Package currentPackage = ProjectLoader.load(testResources.resolve("test-resources")
+                .resolve("bal-project-with-secret-tracing")).project().currentPackage();
+        Set<String> names = new TreeSet<>();
+        currentPackage.moduleIds().forEach(moduleId -> {
+            Module module = currentPackage.module(moduleId);
+            module.documentIds().forEach(documentId -> {
+                Document document = module.document(documentId);
+                Assert.assertEquals(ReporterImpl.reportFileName(document), ScanUtils.getReportFileName(document));
+                names.add(ScanUtils.getReportFileName(document));
+            });
+        });
+        Assert.assertEquals(names, Set.of("secret_tracing/main.bal", "secret_tracing/rotation.bal",
+                "secret_tracing.vault/vault.bal"));
+
+        Package singleFile = ProjectLoader.load(testResources.resolve("test-resources")
+                .resolve("valid-single-file-project").resolve("main.bal")).project().currentPackage();
+        Module module = singleFile.getDefaultModule();
+        Document document = module.document(module.documentIds().iterator().next());
+        Assert.assertEquals(ScanUtils.getReportFileName(document), "main.bal");
     }
 }
