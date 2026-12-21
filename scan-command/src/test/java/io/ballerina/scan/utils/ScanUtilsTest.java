@@ -685,6 +685,10 @@ public class ScanUtilsTest extends BaseTest {
                 "https://example.com/My%20Dir/Scan%20Configs/Scan.toml");
         Assert.assertEquals(ScanUtils.toUrl("https://example.com/configs/Scan.toml").toString(),
                 "https://example.com/configs/Scan.toml");
+        Assert.assertEquals(ScanUtils.toUrl("https://example.com/plugins/plugin[1].jar").toString(),
+                "https://example.com/plugins/plugin%5B1%5D.jar");
+        Assert.assertEquals(ScanUtils.toUrl("http://[::1]:8080/my plugins/plugin.jar").toString(),
+                "http://[::1]:8080/my%20plugins/plugin.jar");
         Assert.expectThrows(MalformedURLException.class, () -> ScanUtils.toUrl("configs/Scan.toml"));
     }
 }

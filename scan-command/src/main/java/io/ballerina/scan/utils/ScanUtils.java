@@ -494,13 +494,15 @@ public final class ScanUtils {
         Map<Object, Optional<String>> fileContentCache = new HashMap<>();
         for (int i = 0; i < sortedIssues.size(); i++) {
             Issue issue = sortedIssues.get(i);
-            JsonObject issueAsJson = issuesAsJson.get(i).getAsJsonObject();
+            JsonObject serialized = issuesAsJson.get(i).getAsJsonObject();
+            // Another Issue implementation may serialize its location as it is, which is replaced like that of an
+            // IssueImpl
+            serialized.remove("location");
+            JsonObject issueAsJson = new JsonObject();
+            issueAsJson.add("location", toLocationJson(issue, root));
+            serialized.entrySet().forEach(field -> issueAsJson.add(field.getKey(), field.getValue()));
+            issuesAsJson.set(i, issueAsJson);
             if (issue instanceof IssueImpl issueImpl) {
-                JsonObject withLocation = new JsonObject();
-                withLocation.add("location", toLocationJson(issueImpl, root));
-                issueAsJson.entrySet().forEach(field -> withLocation.add(field.getKey(), field.getValue()));
-                issuesAsJson.set(i, withLocation);
-                issueAsJson = withLocation;
                 String snippetText = SnippetExtractor.extract(issueImpl, fileContentCache);
                 if (snippetText != null) {
                     issueAsJson.getAsJsonObject("location").addProperty("snippet", snippetText);
@@ -527,11 +529,12 @@ public final class ScanUtils {
      * Builds the location of an issue. It is built here instead of serializing the compiler's location, whose lines
      * and columns are zero-based and whose path is only the file name.
      */
-    private static JsonObject toLocationJson(IssueImpl issue, Path root) {
+    private static JsonObject toLocationJson(Issue issue, Path root) {
         LineRange lineRange = issue.location().lineRange();
         TextRange textRange = issue.location().textRange();
         JsonObject location = new JsonObject();
-        location.addProperty("filePath", root == null ? lineRange.fileName() : toReportPath(issue, root));
+        location.addProperty("filePath", root != null && issue instanceof IssueImpl issueImpl
+                ? toReportPath(issueImpl, root) : lineRange.fileName());
         location.addProperty("startLine", lineRange.startLine().line() + 1);
         location.addProperty("endLine", lineRange.endLine().line() + 1);
         location.addProperty("startColumn", lineRange.startLine().offset() + 1);
@@ -1254,22 +1257,16 @@ public final class ScanUtils {
             scannedPackages.add(scannedPackage);
 
             for (Document document : getAnalyzedDocuments(analyzedPackage, analyzedSources.apply(analyzedPackage))) {
-                // A build project gives a path even for documents that exist only in memory, which have no file to
-                // show; issues in them still get an entry below.
-                Optional<Path> optionalDocumentPath = document.module().project().documentPath(document.documentId())
-                        .filter(Files::isRegularFile);
-                if (optionalDocumentPath.isEmpty()) {
-                    continue;
-                }
-                Path documentPath = optionalDocumentPath.get();
-                JsonObject scanReportFile = createScanReportFile(getReportFileName(document),
-                        documentPath.toString(), Optional.empty());
-                String relativePath = toRelativePath(reportRoot, documentPath);
+                String documentPath = getReportFilePath(document);
+                JsonObject scanReportFile = createScanReportFile(getReportFileName(document), documentPath,
+                        Optional.of(document.textDocument()));
+                String relativePath = document.module().project().documentPath(document.documentId())
+                        .map(path -> toRelativePath(reportRoot, path)).orElse(null);
                 if (relativePath != null) {
                     scanReportFile.addProperty(SCAN_REPORT_FILE_RELATIVE_PATH, relativePath);
                 }
                 scanReportFile.addProperty(SCAN_REPORT_FILE_PACKAGE, packageName);
-                scanReportPathAndFile.put(toReportFileKey(documentPath.toString()), scanReportFile);
+                scanReportPathAndFile.put(toReportFileKey(documentPath), scanReportFile);
             }
         }
         scannedProject.add(SCAN_REPORT_PACKAGES, scannedPackages);
@@ -1392,7 +1389,10 @@ public final class ScanUtils {
         scanReportFile.addProperty(SCAN_REPORT_FILE_PATH, filePath);
         String fileContent;
         try {
-            fileContent = Files.readString(Path.of(filePath));
+            Path path = Path.of(filePath);
+            fileContent = source.isPresent() && !Files.isRegularFile(path)
+                    ? new String(source.get().toCharArray())
+                    : Files.readString(path);
         } catch (IOException | InvalidPathException ex) {
             fileContent = source.map(textDocument -> new String(textDocument.toCharArray()))
                     .orElseThrow(() -> new ScanToolException(DiagnosticLog.error(
@@ -2373,16 +2373,30 @@ public final class ScanUtils {
         }
     }
 
-    // Escapes written in the path, such as %20, are kept as they are
+    // Escapes written in the path, such as %20, are kept as they are, and so are the brackets of an IPv6 host
     private static String encodeIllegalUriCharacters(String path) {
-        StringBuilder encoded = new StringBuilder();
-        for (byte character : path.getBytes(StandardCharsets.UTF_8)) {
-            int value = character & 0xFF;
-            if (value > ' ' && value < 0x7F && ILLEGAL_URI_CHARACTERS.indexOf(value) < 0) {
-                encoded.append((char) value);
-            } else {
-                encoded.append('%').append(String.format(Locale.ROOT, "%02X", value));
+        int pathStart = 0;
+        int authorityStart = path.indexOf("://");
+        if (authorityStart >= 0) {
+            pathStart = authorityStart + 3;
+            while (pathStart < path.length() && "/?#".indexOf(path.charAt(pathStart)) < 0) {
+                pathStart++;
             }
+        }
+        StringBuilder encoded = new StringBuilder();
+        int offset = 0;
+        while (offset < path.length()) {
+            int codePoint = path.codePointAt(offset);
+            boolean bracket = codePoint == '[' || codePoint == ']';
+            if (codePoint > ' ' && codePoint < 0x7F && ILLEGAL_URI_CHARACTERS.indexOf(codePoint) < 0
+                    && (!bracket || offset < pathStart)) {
+                encoded.appendCodePoint(codePoint);
+            } else {
+                for (byte character : Character.toString(codePoint).getBytes(StandardCharsets.UTF_8)) {
+                    encoded.append('%').append(String.format(Locale.ROOT, "%02X", character & 0xFF));
+                }
+            }
+            offset += Character.charCount(codePoint);
         }
         return encoded.toString();
     }

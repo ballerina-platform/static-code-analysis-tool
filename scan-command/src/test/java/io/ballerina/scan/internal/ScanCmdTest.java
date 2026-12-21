@@ -25,6 +25,9 @@ import com.google.gson.JsonParser;
 import io.ballerina.cli.launcher.BLauncherException;
 import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.DocumentConfig;
+import io.ballerina.projects.DocumentId;
+import io.ballerina.projects.Module;
 import io.ballerina.projects.PackageManifest;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.buildtools.ToolContext;
@@ -829,6 +832,19 @@ public class ScanCmdTest extends BaseTest {
                 generated.toString(), TextDocuments.from(source), null);
         JsonObject scanData = readScanReportData(ScanUtils.generateScanReport(List.of(issue), project, null));
         JsonObject scannedFile = findScannedFile(scanData.getAsJsonArray("scannedFiles"), generated);
+        Assert.assertEquals(scannedFile.get("fileContent").getAsString(), source);
+    }
+
+    @Test(description = "test the scan report lists a document that has no file on disk and no issues")
+    void testScanReportWithIssueFreeDocumentOnlyInMemory() throws IOException {
+        Module module = ProjectLoader.load(validBalProject).project().currentPackage().getDefaultModule();
+        String source = "public function generated() {\n}\n";
+        DocumentConfig document = DocumentConfig.from(DocumentId.create("generated_without_issues.bal",
+                module.moduleId()), source, "generated_without_issues.bal");
+        Project project = module.modify().addDocument(document).apply().project();
+        JsonObject scanData = readScanReportData(ScanUtils.generateScanReport(List.of(), project, null));
+        JsonObject scannedFile = findScannedFile(scanData.getAsJsonArray("scannedFiles"),
+                validBalProject.resolve("generated_without_issues.bal"));
         Assert.assertEquals(scannedFile.get("fileContent").getAsString(), source);
     }
 
