@@ -60,6 +60,7 @@ import io.ballerina.toml.semantic.ast.TopLevelNode;
 import io.ballerina.toml.syntax.tree.KeyValueNode;
 import io.ballerina.tools.diagnostics.DiagnosticSeverity;
 import io.ballerina.tools.text.LineRange;
+import io.ballerina.tools.text.TextDocument;
 import io.ballerina.tools.text.TextRange;
 import org.apache.commons.io.FileUtils;
 
@@ -207,6 +208,8 @@ public final class ScanUtils {
      */
     public static final String GATE_COUNT_VALUES = "a whole number of 1 or more";
 
+    // Printable ASCII characters that a URI does not allow outside of an escape
+    private static final String ILLEGAL_URI_CHARACTERS = "\"<>\\^`{|}";
     private static final String ANALYZER_KEY_VALUES = "org, name, version or repository";
     private static final String ANALYZER_ORG_VALUES = "an organization name, such as \"ballerina\"";
     private static final String ANALYZER_NAME_VALUES = "a package name, such as \"example_analyzer\"";
@@ -475,7 +478,7 @@ public final class ScanUtils {
                 .create();
         JsonArray issuesAsJson = gson.toJsonTree(sortedIssues).getAsJsonArray();
         Path root = project == null ? null : project.sourceRoot().toAbsolutePath().normalize();
-        Map<String, Optional<String>> fileContentCache = new HashMap<>();
+        Map<Object, Optional<String>> fileContentCache = new HashMap<>();
         for (int i = 0; i < sortedIssues.size(); i++) {
             Issue issue = sortedIssues.get(i);
             JsonObject issueAsJson = issuesAsJson.get(i).getAsJsonObject();
@@ -662,7 +665,7 @@ public final class ScanUtils {
 
         // Create results array
         JsonArray results = new JsonArray();
-        Map<String, Optional<String>> fileContentCache = new HashMap<>();
+        Map<Object, Optional<String>> fileContentCache = new HashMap<>();
 
         for (Issue issue : sortedIssues) {
             IssueImpl issueImpl = (IssueImpl) issue;
@@ -1193,13 +1196,14 @@ public final class ScanUtils {
                 continue;
             }
             scanReportPathAndFile.put(toReportFileKey(documentPath.get().toString()), createScanReportFile(
-                    ReporterImpl.reportFileName(document), documentPath.get(), reportRoot, packageName));
+                    ReporterImpl.reportFileName(document), documentPath.get(), reportRoot, packageName,
+                    Optional.empty()));
         }
         for (Issue issue : inReportOrder(issues)) {
             IssueImpl issueImpl = (IssueImpl) issue;
             JsonObject scanReportFile = scanReportPathAndFile.computeIfAbsent(toReportFileKey(issueImpl.filePath()),
                     key -> createScanReportFile(issueImpl.fileName(), Path.of(issueImpl.filePath()), reportRoot,
-                            packageName));
+                            packageName, issueImpl.textDocument()));
             scanReportFile.getAsJsonArray(SCAN_REPORT_ISSUES).add(getJsonIssue(issueImpl, suppressions.get(issue)));
         }
 
@@ -1239,8 +1243,9 @@ public final class ScanUtils {
      * @param packageName name of the package the file belongs to
      * @return json object representation of the scanned source file
      */
+    // A document that exists only in memory has no file to read, so the source the compiler analyzed is shown
     private static JsonObject createScanReportFile(String fileName, Path filePath, Path reportRoot,
-                                                   String packageName) {
+                                                   String packageName, Optional<TextDocument> source) {
         JsonObject scanReportFile = new JsonObject();
         scanReportFile.addProperty(SCAN_REPORT_FILE_NAME, fileName);
         scanReportFile.addProperty(SCAN_REPORT_FILE_PATH, filePath.toString());
@@ -1253,8 +1258,9 @@ public final class ScanUtils {
         try {
             fileContent = Files.readString(filePath);
         } catch (IOException ex) {
-            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.FAILED_TO_READ_BALLERINA_FILE,
-                    ex.getMessage()));
+            fileContent = source.map(textDocument -> new String(textDocument.toCharArray()))
+                    .orElseThrow(() -> new ScanToolException(DiagnosticLog.error(
+                            DiagnosticCode.FAILED_TO_READ_BALLERINA_FILE, ex.getMessage())));
         }
         scanReportFile.addProperty(SCAN_REPORT_FILE_CONTENT, fileContent);
         scanReportFile.add(SCAN_REPORT_ISSUES, new JsonArray());
@@ -2028,7 +2034,7 @@ public final class ScanUtils {
     }
 
     // Reports relative or unparsable paths as malformed, matching the deprecated URL(String) constructor
-    private static URL toUrl(String path) throws MalformedURLException {
+    static URL toUrl(String path) throws MalformedURLException {
         try {
             URI uri = toUri(path);
             if (!uri.isAbsolute()) {
@@ -2047,16 +2053,22 @@ public final class ScanUtils {
         try {
             return new URI(path);
         } catch (URISyntaxException ex) {
-            int schemeEnd = path.indexOf(':');
-            if (schemeEnd <= 0) {
-                throw ex;
-            }
-            int fragmentStart = path.indexOf('#', schemeEnd);
-            String schemeSpecificPart = fragmentStart < 0 ? path.substring(schemeEnd + 1)
-                    : path.substring(schemeEnd + 1, fragmentStart);
-            String fragment = fragmentStart < 0 ? null : path.substring(fragmentStart + 1);
-            return new URI(path.substring(0, schemeEnd), schemeSpecificPart, fragment);
+            return new URI(encodeIllegalUriCharacters(path));
         }
+    }
+
+    // Escapes written in the path, such as %20, are kept as they are
+    private static String encodeIllegalUriCharacters(String path) {
+        StringBuilder encoded = new StringBuilder();
+        for (byte character : path.getBytes(StandardCharsets.UTF_8)) {
+            int value = character & 0xFF;
+            if (value > ' ' && value < 0x7F && ILLEGAL_URI_CHARACTERS.indexOf(value) < 0) {
+                encoded.append((char) value);
+            } else {
+                encoded.append('%').append(String.format(Locale.ROOT, "%02X", value));
+            }
+        }
+        return encoded.toString();
     }
 
     // Returns the absolute path of an existing file, resolving a relative path against the base directory

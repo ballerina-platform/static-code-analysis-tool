@@ -41,13 +41,16 @@ final class SnippetExtractor {
      * analyzed, which the issue's offsets refer to, and from the file only when the issue carries no source.
      *
      * @param issue            the issue
-     * @param fileContentCache cache of file path to its full content, or empty when it cannot be read
+     * @param fileContentCache cache of the source of a document, or of a file path when the issue carries no source,
+     *                         to its full content, or empty when it cannot be read
      * @return the source text covered by the range, or {@code null} when unavailable
      */
-    static String extract(IssueImpl issue, Map<String, Optional<String>> fileContentCache) {
-        Optional<String> content = fileContentCache.computeIfAbsent(issue.filePath(), path -> issue.textDocument()
+    static String extract(IssueImpl issue, Map<Object, Optional<String>> fileContentCache) {
+        // Documents without a file on disk can share a path, so their sources are kept apart
+        Object key = issue.textDocument().<Object>map(textDocument -> textDocument).orElse(issue.filePath());
+        Optional<String> content = fileContentCache.computeIfAbsent(key, ignored -> issue.textDocument()
                 .map(textDocument -> new String(textDocument.toCharArray()))
-                .or(() -> readFile(path)));
+                .or(() -> readFile(issue.filePath())));
         if (content.isEmpty()) {
             return null;
         }

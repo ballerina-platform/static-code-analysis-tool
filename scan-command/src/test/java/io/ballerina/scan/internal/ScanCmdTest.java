@@ -42,6 +42,7 @@ import io.ballerina.scan.utils.ScanUtils;
 import io.ballerina.tools.diagnostics.DiagnosticFactory;
 import io.ballerina.tools.diagnostics.DiagnosticInfo;
 import io.ballerina.tools.diagnostics.DiagnosticSeverity;
+import io.ballerina.tools.text.TextDocuments;
 import org.testng.Assert;
 import org.testng.SkipException;
 import org.testng.annotations.AfterTest;
@@ -61,6 +62,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -582,6 +584,35 @@ public class ScanCmdTest extends BaseTest {
     }
 
     // Compares as normalized paths so the check doesn't depend on the OS path separator
+    @Test(description = "test the scan report shows the analyzed source of a document that has no file on disk")
+    void testScanReportWithDocumentOnlyInMemory() throws IOException {
+        Project project = ProjectLoader.loadProject(validBalProject);
+        String source = "public function main() {\n}\n";
+        Path generated = validBalProject.resolve("generated_only_in_memory.bal");
+        Issue issue = new IssueImpl(new BLangDiagnosticLocation("generated_only_in_memory.bal", 0, 0, 0, 6, 0, 6),
+                CoreRule.AVOID_CHECKPANIC.rule(), Source.BUILT_IN, "valid_bal_project/generated_only_in_memory.bal",
+                generated.toString(), TextDocuments.from(source), null);
+        JsonObject scanData = readScanReportData(ScanUtils.generateScanReport(List.of(issue), project, null));
+        JsonObject scannedFile = findScannedFile(scanData.getAsJsonArray("scannedFiles"), generated);
+        Assert.assertEquals(scannedFile.get("fileContent").getAsString(), source);
+    }
+
+    @Test(description = "test documents without a file on disk that share a path keep their own snippets")
+    void testSnippetsOfDocumentsSharingAPath() {
+        BLangDiagnosticLocation location = new BLangDiagnosticLocation("gen.bal", 0, 0, 0, 5, 0, 5);
+        Rule rule = CoreRule.AVOID_CHECKPANIC.rule();
+        Issue first = new IssueImpl(location, rule, Source.BUILT_IN, "first/gen.bal", "gen.bal",
+                TextDocuments.from("first"), null);
+        Issue second = new IssueImpl(location, rule, Source.BUILT_IN, "other/gen.bal", "gen.bal",
+                TextDocuments.from("other"), null);
+        JsonArray issues = JsonParser.parseString(ScanUtils.convertIssuesToJsonString(List.of(first, second), null,
+                Map.of())).getAsJsonArray();
+        Set<String> snippets = new HashSet<>();
+        issues.forEach(issue -> snippets.add(issue.getAsJsonObject().getAsJsonObject("location").get("snippet")
+                .getAsString()));
+        Assert.assertEquals(snippets, Set.of("first", "other"));
+    }
+
     private static JsonObject findScannedFile(JsonArray scannedFiles, Path filePath) {
         Path expected = filePath.toAbsolutePath().normalize();
         return scannedFiles.asList().stream()

@@ -35,6 +35,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.net.MalformedURLException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -657,5 +658,14 @@ public class ScanUtilsTest extends BaseTest {
             Assert.assertEquals(ex.getMessage(), DiagnosticLog.error(DiagnosticCode.OUTDATED_DEPENDENCIES_TOML,
                     packageName, dependencies));
         }
+    }
+
+    @Test(description = "A URL with characters a URI does not allow is encoded, and the escapes it has are kept")
+    void testToUrl() throws MalformedURLException {
+        Assert.assertEquals(ScanUtils.toUrl("https://example.com/My%20Dir/Scan Configs/Scan.toml").toString(),
+                "https://example.com/My%20Dir/Scan%20Configs/Scan.toml");
+        Assert.assertEquals(ScanUtils.toUrl("https://example.com/configs/Scan.toml").toString(),
+                "https://example.com/configs/Scan.toml");
+        Assert.expectThrows(MalformedURLException.class, () -> ScanUtils.toUrl("configs/Scan.toml"));
     }
 }
