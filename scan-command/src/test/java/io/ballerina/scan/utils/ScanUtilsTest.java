@@ -35,6 +35,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.net.MalformedURLException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -239,6 +240,24 @@ public class ScanUtilsTest extends BaseTest {
                     () -> ScanUtils.resolvePlatformJar(platform, targetDir, printStream));
             Assert.assertEquals(exception.getMessage(), "failed to download remote jar file: 'examplePlatform.jar'");
         }
+    }
+
+    @Test(description = "test a downloaded platform JAR is cached by its URL, so another URL of the same platform "
+            + "name is downloaded again")
+    void testPlatformJarCacheIsKeyedByUrl() throws IOException {
+        Path targetDir = Files.createTempDirectory("scan-platform-cache");
+        String cachedUrl = "https://example.invalid/platform-1.0.jar";
+        Path cachedJar = targetDir.resolve("examplePlatform-" + Integer.toHexString(cachedUrl.hashCode()) + ".jar");
+        Files.writeString(cachedJar, "cached");
+        ScanTomlFile.Platform cached = new ScanTomlFile.Platform("examplePlatform", cachedUrl, Map.of());
+        Assert.assertEquals(ScanUtils.resolvePlatformJar(cached, targetDir, printStream),
+                cachedJar.toAbsolutePath());
+
+        ScanTomlFile.Platform changed = new ScanTomlFile.Platform("examplePlatform",
+                "https://example.invalid/platform-2.0.jar", Map.of());
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> ScanUtils.resolvePlatformJar(changed, targetDir, printStream));
+        Assert.assertEquals(exception.getMessage(), "failed to download remote jar file: 'examplePlatform.jar'");
     }
 
     @Test(description = "test a platform path that is not a URL and not a file is reported as not found")
@@ -639,5 +658,18 @@ public class ScanUtilsTest extends BaseTest {
             Assert.assertEquals(ex.getMessage(), DiagnosticLog.error(DiagnosticCode.OUTDATED_DEPENDENCIES_TOML,
                     packageName, dependencies));
         }
+    }
+
+    @Test(description = "A URL with characters a URI does not allow is encoded, and the escapes it has are kept")
+    void testToUrl() throws MalformedURLException {
+        Assert.assertEquals(ScanUtils.toUrl("https://example.com/My%20Dir/Scan Configs/Scan.toml").toString(),
+                "https://example.com/My%20Dir/Scan%20Configs/Scan.toml");
+        Assert.assertEquals(ScanUtils.toUrl("https://example.com/configs/Scan.toml").toString(),
+                "https://example.com/configs/Scan.toml");
+        Assert.assertEquals(ScanUtils.toUrl("https://example.com/plugins/plugin[1].jar").toString(),
+                "https://example.com/plugins/plugin%5B1%5D.jar");
+        Assert.assertEquals(ScanUtils.toUrl("http://[::1]:8080/my plugins/plugin.jar").toString(),
+                "http://[::1]:8080/my%20plugins/plugin.jar");
+        Assert.expectThrows(MalformedURLException.class, () -> ScanUtils.toUrl("configs/Scan.toml"));
     }
 }

@@ -41,7 +41,7 @@ sequenceDiagram
 
 A Static Code Analysis Platform Plugin is an implementation of the `StaticCodeAnalysisPlatformPlugin` interface that allows the static code analysis tool to pass analysis results to a specific static code analysis platform, such as SonarQube.
 
-To report analysis issues to a platform, the user declares the platform and the path to its plugin JAR in the `[[platform]]` table of the `Scan.toml` file. The scan tool reads the `Scan.toml` file in the directory `bal scan` runs from, so run it from the package root, or the file that `configPath` in the `[scan]` table of `Ballerina.toml` points to; see [Scan File Configurations](ScanFileConfigurations.md#overview):
+To report analysis issues to a platform, the user declares the platform and the path to its plugin JAR in the `[[platform]]` table of the `Scan.toml` file. The scan tool reads the `Scan.toml` file in the package root, or the file that `configPath` in the `[scan]` table of `Ballerina.toml` points to; see [Scan File Configurations](ScanFileConfigurations.md#overview):
 
 ```toml
 [[platform]]

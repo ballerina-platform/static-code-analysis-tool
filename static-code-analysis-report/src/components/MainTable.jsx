@@ -74,8 +74,12 @@ const COUNT_COLUMNS = [
 
 const toolbarButtonSx = { textTransform: "none", fontWeight: 600, borderRadius: "0.5rem", color: "text.secondary" };
 
+// Spreadsheets run a cell starting with one of these as a formula, so such a cell is kept as text
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 const csvEscape = (value) => {
-    const text = String(value ?? "");
+    const raw = String(value ?? "");
+    const text = FORMULA_START.test(raw) ? `'${raw}` : raw;
     return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 

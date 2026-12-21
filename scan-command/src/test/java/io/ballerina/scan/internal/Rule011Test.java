@@ -61,4 +61,27 @@ public class Rule011Test extends StaticCodeAnalyzerTest {
                 UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
         Assert.assertEquals(issues.size(), index, describe(issues));
     }
+
+    @Test(description = "test unused private fields of object constructors, in modules with and without anonymous "
+            + "functions")
+    void testUnusedPrivateFieldsOfObjectConstructors() {
+        for (String documentName : List.of("rule011_object_constructor_fields.bal",
+                "rule011_object_constructor_fields_with_anonymous_function.bal")) {
+            Document document = loadDocument(documentName);
+            ScannerContextImpl scannerContext =
+                    new ScannerContextImpl(List.of(CoreRule.UNUSED_PRIVATE_CLASS_FIELD.rule()));
+            StaticCodeAnalyzer staticCodeAnalyzer = new StaticCodeAnalyzer(document, scannerContext,
+                    document.module().getCompilation().getSemanticModel());
+            staticCodeAnalyzer.analyze();
+            List<Issue> issues = scannerContext.getReporter().getIssues();
+            int index = 0;
+            assertIssue(issueAt(issues, index++), documentName, 18, 8, 18, 31, "ballerina:11", 11,
+                    UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
+            assertIssue(issueAt(issues, index++), documentName, 27, 4, 27, 27, "ballerina:11", 11,
+                    UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
+            assertIssue(issueAt(issues, index++), documentName, 34, 4, 34, 27, "ballerina:11", 11,
+                    UNUSED_CLASS_PRIVATE_FIELDS, RuleKind.CODE_SMELL);
+            Assert.assertEquals(issues.size(), index, documentName + ": " + describe(issues));
+        }
+    }
 }

@@ -600,9 +600,7 @@ public class ScanCmd implements BLauncherCmd {
                 section(Section.RESOLVING);
                 errorStream.println(RESOLVING_PACKAGE_SCAN_RULES_LOG);
             }
-            PackageRules rules = loadRules(packageScan);
-            rules.analyzer().runExternalAnalyzers(rules.externalAnalyzers());
-            failOnCompilationErrors(project, rules.analyzer());
+            loadRules(packageScan);
             section(Section.RULES);
             ScanUtils.printRulesToConsole(allRules, outputStream);
             return;

@@ -25,6 +25,9 @@ import com.google.gson.JsonParser;
 import io.ballerina.cli.launcher.BLauncherException;
 import io.ballerina.cli.launcher.LauncherUtils;
 import io.ballerina.projects.BuildOptions;
+import io.ballerina.projects.DocumentConfig;
+import io.ballerina.projects.DocumentId;
+import io.ballerina.projects.Module;
 import io.ballerina.projects.PackageManifest;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.buildtools.ToolContext;
@@ -42,6 +45,7 @@ import io.ballerina.scan.utils.ScanUtils;
 import io.ballerina.tools.diagnostics.DiagnosticFactory;
 import io.ballerina.tools.diagnostics.DiagnosticInfo;
 import io.ballerina.tools.diagnostics.DiagnosticSeverity;
+import io.ballerina.tools.text.TextDocuments;
 import org.testng.Assert;
 import org.testng.SkipException;
 import org.testng.annotations.AfterTest;
@@ -61,6 +65,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -582,6 +587,48 @@ public class ScanCmdTest extends BaseTest {
     }
 
     // Compares as normalized paths so the check doesn't depend on the OS path separator
+    @Test(description = "test the scan report shows the analyzed source of a document that has no file on disk")
+    void testScanReportWithDocumentOnlyInMemory() throws IOException {
+        Project project = ProjectLoader.loadProject(validBalProject);
+        String source = "public function main() {\n}\n";
+        Path generated = validBalProject.resolve("generated_only_in_memory.bal");
+        Issue issue = new IssueImpl(new BLangDiagnosticLocation("generated_only_in_memory.bal", 0, 0, 0, 6, 0, 6),
+                CoreRule.AVOID_CHECKPANIC.rule(), Source.BUILT_IN, "valid_bal_project/generated_only_in_memory.bal",
+                generated.toString(), TextDocuments.from(source), null);
+        JsonObject scanData = readScanReportData(ScanUtils.generateScanReport(List.of(issue), project, null));
+        JsonObject scannedFile = findScannedFile(scanData.getAsJsonArray("scannedFiles"), generated);
+        Assert.assertEquals(scannedFile.get("fileContent").getAsString(), source);
+    }
+
+    @Test(description = "test the scan report lists a document that has no file on disk and no issues")
+    void testScanReportWithIssueFreeDocumentOnlyInMemory() throws IOException {
+        Module module = ProjectLoader.loadProject(validBalProject).currentPackage().getDefaultModule();
+        String source = "public function generated() {\n}\n";
+        DocumentConfig document = DocumentConfig.from(DocumentId.create("generated_without_issues.bal",
+                module.moduleId()), source, "generated_without_issues.bal");
+        Project project = module.modify().addDocument(document).apply().project();
+        JsonObject scanData = readScanReportData(ScanUtils.generateScanReport(List.of(), project, null));
+        JsonObject scannedFile = findScannedFile(scanData.getAsJsonArray("scannedFiles"),
+                validBalProject.resolve("generated_without_issues.bal"));
+        Assert.assertEquals(scannedFile.get("fileContent").getAsString(), source);
+    }
+
+    @Test(description = "test documents without a file on disk that share a path keep their own snippets")
+    void testSnippetsOfDocumentsSharingAPath() {
+        BLangDiagnosticLocation location = new BLangDiagnosticLocation("gen.bal", 0, 0, 0, 5, 0, 5);
+        Rule rule = CoreRule.AVOID_CHECKPANIC.rule();
+        Issue first = new IssueImpl(location, rule, Source.BUILT_IN, "first/gen.bal", "gen.bal",
+                TextDocuments.from("first"), null);
+        Issue second = new IssueImpl(location, rule, Source.BUILT_IN, "other/gen.bal", "gen.bal",
+                TextDocuments.from("other"), null);
+        JsonArray issues = JsonParser.parseString(ScanUtils.convertIssuesToJsonString(List.of(first, second), null,
+                Map.of())).getAsJsonArray();
+        Set<String> snippets = new HashSet<>();
+        issues.forEach(issue -> snippets.add(issue.getAsJsonObject().getAsJsonObject("location").get("snippet")
+                .getAsString()));
+        Assert.assertEquals(snippets, Set.of("first", "other"));
+    }
+
     private static JsonObject findScannedFile(JsonArray scannedFiles, Path filePath) {
         Path expected = filePath.toAbsolutePath().normalize();
         return scannedFiles.asList().stream()
@@ -991,9 +1038,29 @@ public class ScanCmdTest extends BaseTest {
         ScanCmd scanCmd = new ScanCmd(printStream);
         scanCmd.execute();
         System.setProperty("user.dir", userDir);
-        String expected = getExpectedOutput("toml-include-exclude-rules.txt");
+        String expected = getExpectedOutput("toml-include-exclude-rules.txt").replace("<ABS_SOURCE_ROOT>",
+                ballerinaProject.toAbsolutePath().toString());
         Assert.assertEquals(readOutput(true).trim(), expected);
         Assert.assertEquals(scanCmd.exitCode(), 1, "both in Scan.toml is a configuration error");
+    }
+
+    @Test(description = "test the Scan.toml file of a package is read from the package root, not the current "
+            + "directory")
+    void testScanTomlIsReadFromPackageRoot() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources")
+                .resolve("bal-project-with-include-exclude-rule-configurations");
+        System.setProperty("user.dir", testResources.toAbsolutePath().toString());
+        ScanCmd scanCmd = new ScanCmd(printStream);
+        try {
+            new CommandLine(scanCmd).parseArgs(ballerinaProject.toAbsolutePath().toString());
+            scanCmd.execute();
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+        String expected = getExpectedOutput("toml-include-exclude-rules.txt").replace("<ABS_SOURCE_ROOT>",
+                ballerinaProject.toAbsolutePath().toString());
+        Assert.assertEquals(readOutput(true).trim(), expected);
+        Assert.assertEquals(scanCmd.exitCode(), 1, "the package's Scan.toml includes and excludes rules");
     }
 
     @Test(description = "test scan command with platform plugin configurations")
@@ -1081,7 +1148,8 @@ public class ScanCmdTest extends BaseTest {
         scanCmd.execute();
         System.setProperty("user.dir", userDir);
         String expected = getExpectedOutput("invalid-platform-plugin-configurations.txt")
-                .replace("<PLUGIN_JAR>", platformPluginPath.toAbsolutePath().toString());
+                .replace("<PLUGIN_JAR>", platformPluginPath.toAbsolutePath().toString())
+                .replace("<ABS_SOURCE_ROOT>", ballerinaProject.toAbsolutePath().toString());
         Assert.assertEquals(readOutput(true).trim(), expected);
         Assert.assertEquals(scanCmd.exitCode(), 1);
     }
@@ -1352,7 +1420,7 @@ public class ScanCmdTest extends BaseTest {
                 "No scan report should be generated when compilation contains errors");
     }
 
-    @Test(description = "test listing the rules of a project containing compilation errors")
+    @Test(description = "test listing the rules of a project containing compilation errors, which are not compiled")
     void testListRulesWithCompilationErrors() throws IOException {
         Path ballerinaProject = testResources.resolve("test-resources")
                 .resolve("bal-project-with-compilation-errors");
@@ -1365,10 +1433,10 @@ public class ScanCmdTest extends BaseTest {
             System.setProperty("user.dir", userDir);
         }
         String output = readOutput(true);
-        Assert.assertEquals(output.trim(), ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG + "\n\n"
-                + "bal scan: error: " + error(COMPILATION_CONTAINS_ERRORS) + "\n"
-                + "main.bal:18:17: error: incompatible types: expected 'int', found 'string'");
-        Assert.assertEquals(scanCmd.exitCode(), 1);
+        Assert.assertTrue(output.startsWith(ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG), output);
+        Assert.assertTrue(output.contains("ballerina:1 "), output);
+        Assert.assertFalse(output.contains("error"), output);
+        Assert.assertEquals(scanCmd.exitCode(), 0);
     }
 
     @Test(description = "test the modules a build tool generates are scanned, and the context class loader the "
