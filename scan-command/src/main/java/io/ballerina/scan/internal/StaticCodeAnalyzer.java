@@ -212,7 +212,8 @@ class StaticCodeAnalyzer extends NodeVisitor {
             if (symbol instanceof ClassFieldSymbol classFieldSymbol) {
                 List<Qualifier> qualifiers = classFieldSymbol.qualifiers();
                 if (hasQualifier(qualifiers, PRIVATE_KEYWORD)) {
-                    if (semanticModel.references(symbol).size() == 1) {
+                    // A private field is used only in its own class or object constructor, so in this document
+                    if (semanticModel.references(symbol, document, false).isEmpty()) {
                         reportIssue(withoutMetadata(objectFieldNode), CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
                                 CoreIssueText.of(CoreRule.UNUSED_PRIVATE_CLASS_FIELD,
                                         Optional.of(objectFieldNode.fieldName().text().strip())));
@@ -1111,11 +1112,11 @@ class StaticCodeAnalyzer extends NodeVisitor {
     private void checkUnusedFunctionParameters(FunctionSignatureNode functionSignatureNode) {
         functionSignatureNode.parameters().forEach(parameter -> {
             if (parameter instanceof IncludedRecordParameterNode includedRecordParameterNode) {
-                includedRecordParameterNode.paramName().filter(this::isUnusedNode)
+                includedRecordParameterNode.paramName().filter(this::isUnusedParameter)
                         .ifPresent(name -> reportIssue(name.location(), CoreRule.UNUSED_FUNCTION_PARAMETER,
                                 CoreIssueText.of(CoreRule.UNUSED_FUNCTION_PARAMETER,
                                         Optional.of(name.text().strip()))));
-            } else if (isUnusedNode(parameter)) {
+            } else if (isUnusedParameter(parameter)) {
                 reportIssue(withoutAnnotations(parameter), CoreRule.UNUSED_FUNCTION_PARAMETER,
                         CoreIssueText.of(CoreRule.UNUSED_FUNCTION_PARAMETER,
                                 Optional.of(parameterName(parameter).strip())));
@@ -1184,12 +1185,12 @@ class StaticCodeAnalyzer extends NodeVisitor {
                 TextRange.from(startOffset, endOffset - startOffset));
     }
 
-    private boolean isUnusedNode(Node node) {
-        Optional<Symbol> symbol = semanticModel.symbol(node);
-        // The compiler can give the same reference twice, as for a parameter of an object constructor method
-        return symbol.filter(value -> semanticModel.references(value).stream()
-                .map(location -> location.lineRange().fileName() + ":" + location.textRange().startOffset())
-                .distinct().count() == 1).isPresent();
+    // Valid only for a symbol declared in this document, as a parameter is. The references of a symbol, unlike its
+    // references in a document, miss or repeat the definition of a parameter of an object constructor method.
+    private boolean isUnusedParameter(Node parameter) {
+        return semanticModel.symbol(parameter)
+                .filter(symbol -> semanticModel.references(symbol, document, false).isEmpty())
+                .isPresent();
     }
 
     private Optional<Long> getIntValueFromRangeExprNode(Node rangeExprNode) {

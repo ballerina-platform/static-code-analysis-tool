@@ -991,9 +991,29 @@ public class ScanCmdTest extends BaseTest {
         ScanCmd scanCmd = new ScanCmd(printStream);
         scanCmd.execute();
         System.setProperty("user.dir", userDir);
-        String expected = getExpectedOutput("toml-include-exclude-rules.txt");
+        String expected = getExpectedOutput("toml-include-exclude-rules.txt").replace("<ABS_SOURCE_ROOT>",
+                ballerinaProject.toAbsolutePath().toString());
         Assert.assertEquals(readOutput(true).trim(), expected);
         Assert.assertEquals(scanCmd.exitCode(), 1, "both in Scan.toml is a configuration error");
+    }
+
+    @Test(description = "test the Scan.toml file of a package is read from the package root, not the current "
+            + "directory")
+    void testScanTomlIsReadFromPackageRoot() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources")
+                .resolve("bal-project-with-include-exclude-rule-configurations");
+        System.setProperty("user.dir", testResources.toAbsolutePath().toString());
+        ScanCmd scanCmd = new ScanCmd(printStream);
+        try {
+            new CommandLine(scanCmd).parseArgs(ballerinaProject.toAbsolutePath().toString());
+            scanCmd.execute();
+        } finally {
+            System.setProperty("user.dir", userDir);
+        }
+        String expected = getExpectedOutput("toml-include-exclude-rules.txt").replace("<ABS_SOURCE_ROOT>",
+                ballerinaProject.toAbsolutePath().toString());
+        Assert.assertEquals(readOutput(true).trim(), expected);
+        Assert.assertEquals(scanCmd.exitCode(), 1, "the package's Scan.toml includes and excludes rules");
     }
 
     @Test(description = "test scan command with platform plugin configurations")
@@ -1081,7 +1101,8 @@ public class ScanCmdTest extends BaseTest {
         scanCmd.execute();
         System.setProperty("user.dir", userDir);
         String expected = getExpectedOutput("invalid-platform-plugin-configurations.txt")
-                .replace("<PLUGIN_JAR>", platformPluginPath.toAbsolutePath().toString());
+                .replace("<PLUGIN_JAR>", platformPluginPath.toAbsolutePath().toString())
+                .replace("<ABS_SOURCE_ROOT>", ballerinaProject.toAbsolutePath().toString());
         Assert.assertEquals(readOutput(true).trim(), expected);
         Assert.assertEquals(scanCmd.exitCode(), 1);
     }
@@ -1352,7 +1373,7 @@ public class ScanCmdTest extends BaseTest {
                 "No scan report should be generated when compilation contains errors");
     }
 
-    @Test(description = "test listing the rules of a project containing compilation errors")
+    @Test(description = "test listing the rules of a project containing compilation errors, which are not compiled")
     void testListRulesWithCompilationErrors() throws IOException {
         Path ballerinaProject = testResources.resolve("test-resources")
                 .resolve("bal-project-with-compilation-errors");
@@ -1365,10 +1386,10 @@ public class ScanCmdTest extends BaseTest {
             System.setProperty("user.dir", userDir);
         }
         String output = readOutput(true);
-        Assert.assertEquals(output.trim(), ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG + "\n\n"
-                + "bal scan: error: " + error(COMPILATION_CONTAINS_ERRORS) + "\n"
-                + "main.bal:18:17: error: incompatible types: expected 'int', found 'string'");
-        Assert.assertEquals(scanCmd.exitCode(), 1);
+        Assert.assertTrue(output.startsWith(ScanToolConstants.RESOLVING_PACKAGE_SCAN_RULES_LOG), output);
+        Assert.assertTrue(output.contains("ballerina:1 "), output);
+        Assert.assertFalse(output.contains("error"), output);
+        Assert.assertEquals(scanCmd.exitCode(), 0);
     }
 
     @Test(description = "test the modules a build tool generates are scanned, and the context class loader the "

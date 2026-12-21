@@ -10,7 +10,7 @@ bal tool pull scan
 
 ## Before you scan
 
-- **Lock the dependencies.** The scan compiles against the versions locked in `Dependencies.toml` and never updates the file. Run `bal build`, or `bal pack` for a library, before the first scan and after changing imports. A package without `Dependencies.toml`, or with one that `bal build` would change, such as one that does not lock an imported package, is not scanned. A dependency that resolves to an older version of the same major than the locked one is accepted, as Ballerina 2201.13.2 and later can resolve one ([ballerina-lang#44845](https://github.com/ballerina-platform/ballerina-lang/issues/44845)); the scan then compiles against that version.
+- **Lock the dependencies.** The scan compiles against the versions locked in `Dependencies.toml` and never updates the file. Run `bal build`, or `bal pack` for a library, before the first scan and after changing imports. A package without `Dependencies.toml`, or with one that `bal build` would change, such as one that does not lock an imported package, is not scanned.
 - **Build tools run first.** The `[[tool]]` entries of `Ballerina.toml`, such as `bal persist`, run before the scan, as in `bal build`, so generated code is scanned on a clean checkout. A failing tool stops the scan.
 - **The code must compile.** A compilation error stops the scan with exit code `1`.
 - **Scan a package, not its files.** A `.bal` file inside a package cannot be scanned on its own; scan the package.

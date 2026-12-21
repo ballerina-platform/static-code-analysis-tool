@@ -13,7 +13,7 @@
 
 # Overview
 
-A `Scan.toml` file can be created to configure the behavior of the Ballerina static code analysis tool. The configuration file is picked if there’s one in the working directory, so run `bal scan` from the package root, where the `Scan.toml` file usually is. A single Ballerina file is scanned without a `Scan.toml` file.
+A `Scan.toml` file can be created to configure the behavior of the Ballerina static code analysis tool. The configuration file is picked if there’s one in the root of the package, whatever the working directory is. A single Ballerina file is scanned without a `Scan.toml` file.
 
 ```text
 📦ballerina_project
@@ -31,7 +31,7 @@ The path to the configuration file, a local path or a URL, can also be specified
 configPath = "path/to/Scan.toml"
 ```
 
-When the `Ballerina.toml` file has a `[scan]` table, the file at its `configPath` is used instead of a `Scan.toml` file in the working directory, which is then ignored. A relative `configPath` is resolved against the package root, and a `[scan]` table without `configPath` stops the scan with an error.
+When the `Ballerina.toml` file has a `[scan]` table, the file at its `configPath` is used instead of a `Scan.toml` file in the package root, which is then ignored. A relative `configPath` is resolved against the package root, and a `[scan]` table without `configPath` stops the scan with an error.
 
 A `Scan.toml` file can have the `[[analyzer]]`, `[[platform]]`, `[rule]`, `[suppression]`, `[gate]` and `[analysis]` tables described below, and nothing else. `bal scan` checks the whole file, whether it is local or downloaded from a URL, and stops with exit code `1` on any mistake, listing every error at once with its line and column: an unknown table or key, such as `[gates]`, `[rules]` or `foo = 1`, which would otherwise turn its settings off without notice; a value of the wrong type in `[[platform]]`, `[rule]`, `[suppression]`, `[gate]` or `[analysis]`; and an `[[analyzer]]` entry that cannot be used, as described in [Configuration for Static Code Analyzer Plugins](#configuration-for-static-code-analyzer-plugins). For example:
 
@@ -158,7 +158,7 @@ failOnCount = 5                  # 1 or more
 - `failOnSeverity` - Count the issues at or above this severity. The value is case-insensitive, and `NONE` turns the gate off. Same as `--fail-on-severity`.
 - `failOnCount` - Fail when this many counted issues are found. A count of `5` fails on the fifth issue and allows four. Same as `--fail-on-count`.
 
-With neither setting, there is no gate and findings never fail the scan. A count without a severity counts every severity, and a severity without a count fails on the first issue at or above it. The gate counts the issues left after rule selection and `@scan:Suppress` annotations, and each issue counts by the kind of its rule: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`. The gate only changes the exit code; the console output, reports and platforms always receive every issue.
+With neither setting, there is no gate and findings never fail the scan. A count without a severity counts every severity, and a severity without a count fails on the first issue at or above it. The gate counts the issues left after rule selection and `@scan:Suppress` annotations, and a rule without a severity counts by its kind: `BUG` as `HIGH`, `VULNERABILITY` as `MEDIUM` and `CODE_SMELL` as `LOW`. The gate only changes the exit code; the console output, reports and platforms always receive every issue.
 
 Each command-line option replaces only its own setting, with a warning when the values differ: with `failOnSeverity = "HIGH"` in `Scan.toml`, `--fail-on-count=10` fails on 10 issues at or above `HIGH`. `--fail-on-severity=NONE` turns off a gate set in `Scan.toml`. `--fail-on-count` does not turn on a gate that `failOnSeverity = "NONE"` turns off; the scan warns that the count has no effect, and `--fail-on-severity` turns the gate back on. The settings must be written as a `[gate]` table, and an invalid value or an unknown key stops the scan with an error that gives its line and column.
 

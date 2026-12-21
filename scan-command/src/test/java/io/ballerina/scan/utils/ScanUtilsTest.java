@@ -241,6 +241,24 @@ public class ScanUtilsTest extends BaseTest {
         }
     }
 
+    @Test(description = "test a downloaded platform JAR is cached by its URL, so another URL of the same platform "
+            + "name is downloaded again")
+    void testPlatformJarCacheIsKeyedByUrl() throws IOException {
+        Path targetDir = Files.createTempDirectory("scan-platform-cache");
+        String cachedUrl = "https://example.invalid/platform-1.0.jar";
+        Path cachedJar = targetDir.resolve("examplePlatform-" + Integer.toHexString(cachedUrl.hashCode()) + ".jar");
+        Files.writeString(cachedJar, "cached");
+        ScanTomlFile.Platform cached = new ScanTomlFile.Platform("examplePlatform", cachedUrl, Map.of());
+        Assert.assertEquals(ScanUtils.resolvePlatformJar(cached, targetDir, printStream),
+                cachedJar.toAbsolutePath());
+
+        ScanTomlFile.Platform changed = new ScanTomlFile.Platform("examplePlatform",
+                "https://example.invalid/platform-2.0.jar", Map.of());
+        ScanToolException exception = Assert.expectThrows(ScanToolException.class,
+                () -> ScanUtils.resolvePlatformJar(changed, targetDir, printStream));
+        Assert.assertEquals(exception.getMessage(), "failed to download remote jar file: 'examplePlatform.jar'");
+    }
+
     @Test(description = "test a platform path that is not a URL and not a file is reported as not found")
     void testPlatformPathThatIsNotAUrl() throws IOException {
         Path targetDir = Files.createTempDirectory("scan-platform-path");

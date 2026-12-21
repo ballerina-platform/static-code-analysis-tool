@@ -103,7 +103,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static io.ballerina.projects.util.ProjectConstants.LOCAL_REPOSITORY_NAME;
-import static io.ballerina.projects.util.ProjectConstants.USER_DIR_PROPERTY;
 import static io.ballerina.scan.utils.Constants.ANALYSIS_EXCLUDE_TESTS;
 import static io.ballerina.scan.utils.Constants.ANALYSIS_TABLE;
 import static io.ballerina.scan.utils.Constants.ANALYZER_NAME;
@@ -1482,12 +1481,12 @@ public final class ScanUtils {
 
         Path targetDir = project.targetDir();
         if (ballerinaTomlDocumentContent.getTable(SCAN_TABLE).isEmpty()) {
-            Path userDir = Path.of(System.getProperty(USER_DIR_PROPERTY));
-            Path scanTomlFilePath = userDir.resolve(SCAN_FILE);
+            Path sourceRoot = project.sourceRoot();
+            Path scanTomlFilePath = sourceRoot.resolve(SCAN_FILE);
             if (Files.isRegularFile(scanTomlFilePath)) {
                 outputStream.println("Loading scan tool configurations from " + scanTomlFilePath);
-                return loadScanFile(targetDir, scanTomlFilePath, displayPath(userDir, scanTomlFilePath),
-                        userDir.toAbsolutePath(), validation);
+                return loadScanFile(targetDir, scanTomlFilePath, displayPath(sourceRoot, scanTomlFilePath),
+                        sourceRoot.toAbsolutePath(), validation);
             }
             return new ScanTomlFile();
         }
@@ -2149,7 +2148,9 @@ public final class ScanUtils {
     private static String loadRemoteJAR(Path targetDir, String fileName, URL remoteJarFile,
                                         PrintStream outputStream) {
         String platformJarFileName = fileName + JAR_PREDICATE;
-        Path cachedJarPath = targetDir.resolve(platformJarFileName);
+        // Keyed by URL too, so that platforms of the same name with different URLs do not share a cached JAR
+        Path cachedJarPath = targetDir.resolve(fileName + "-" + Integer.toHexString(remoteJarFile.toString().hashCode())
+                + JAR_PREDICATE);
         if (Files.exists(cachedJarPath)) {
             outputStream.println("Loading " + platformJarFileName + " from cache");
             return cachedJarPath.toAbsolutePath().toString();
