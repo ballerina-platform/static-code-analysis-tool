@@ -39,9 +39,8 @@ const findClosingFence = (lines, from, fenceLength) => {
     return -1;
 };
 
-// Splits rule text into prose and ``` fenced code blocks, scanning line by line so it stays linear. A fence
-// opens and closes at the start of a line; the closer repeats the opener's backticks (or more) and may only
-// be followed by whitespace. Each block keeps the line it starts on, which serves as a stable React key.
+// Splits rule text into prose and ``` fenced code blocks; a closer repeats the opener's backticks (or more) followed
+// only by whitespace. Each block keeps its starting line as a stable React key.
 const splitBlocks = (text) => {
     const lines = text.split(/\r?\n/);
     const blocks = [];
@@ -53,11 +52,20 @@ const splitBlocks = (text) => {
             prose = [];
         }
     };
+    // The longest closer from each line to the end, so an opener is only searched for when it can be closed and every
+    // search then ends at a closer, which keeps the split linear
+    const longestCloserFrom = new Array(lines.length + 1).fill(0);
+    for (let line = lines.length - 1; line >= 0; line--) {
+        const count = countLeadingBackticks(lines[line]);
+        const closer = lines[line].slice(count).trim() === "" ? count : 0;
+        longestCloserFrom[line] = Math.max(closer, longestCloserFrom[line + 1]);
+    }
     let index = 0;
     while (index < lines.length) {
         const fenceLength = countLeadingBackticks(lines[index]);
         const lang = lines[index].slice(fenceLength).trim();
-        const closeAt = fenceLength >= MIN_FENCE_LENGTH && LANGUAGE.test(lang)
+        const closeAt = fenceLength >= MIN_FENCE_LENGTH && longestCloserFrom[index + 1] >= fenceLength
+            && LANGUAGE.test(lang)
             ? findClosingFence(lines, index + 1, fenceLength)
             : -1;
         if (closeAt === -1) {

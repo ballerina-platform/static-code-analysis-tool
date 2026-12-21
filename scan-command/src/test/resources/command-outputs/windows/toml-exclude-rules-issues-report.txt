@@ -20,7 +20,7 @@
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
-    "fileName": "main.bal",
+    "fileName": "bal_project_with_exclude_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
     "message": "rule 1",
     "partialFingerprints": {
@@ -48,7 +48,7 @@
       "ruleKind": "CODE_SMELL"
     },
     "source": "BUILT_IN",
-    "fileName": "main.bal",
+    "fileName": "bal_project_with_exclude_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
     "message": "rule 1",
     "partialFingerprints": {
@@ -76,7 +76,7 @@
       "ruleKind": "CODE_SMELL"
     },
     "source": "EXTERNAL",
-    "fileName": "main.bal",
+    "fileName": "bal_project_with_exclude_rule_configurations/main.bal",
     "filePath": "<ABS_SOURCE_ROOT>\\main.bal",
     "message": "rule 1",
     "partialFingerprints": {

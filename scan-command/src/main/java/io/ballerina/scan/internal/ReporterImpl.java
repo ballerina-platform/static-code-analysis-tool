@@ -124,7 +124,18 @@ public class ReporterImpl implements Reporter {
             }
         }
         return new IssueImpl(location, rule, source, ScanUtils.getReportFileName(reportedDocument),
-                ScanUtils.getReportFilePath(reportedDocument), details);
+                ScanUtils.getReportFilePath(reportedDocument), reportedDocument.textDocument(), details);
+    }
+
+    /**
+     * Returns the name of a document as shown in scan results. A single file has no package to qualify it with.
+     *
+     * @param document the document
+     * @return the module-qualified name of the document
+     * @since 0.11.1
+     */
+    public static String reportFileName(Document document) {
+        return ScanUtils.getReportFileName(document);
     }
 
     protected List<Issue> getIssues() {

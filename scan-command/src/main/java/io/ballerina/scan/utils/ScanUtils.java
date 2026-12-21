@@ -63,6 +63,7 @@ import io.ballerina.toml.semantic.ast.TopLevelNode;
 import io.ballerina.toml.syntax.tree.KeyValueNode;
 import io.ballerina.tools.diagnostics.DiagnosticSeverity;
 import io.ballerina.tools.text.LineRange;
+import io.ballerina.tools.text.TextDocument;
 import io.ballerina.tools.text.TextRange;
 import org.apache.commons.io.FileUtils;
 
@@ -75,6 +76,8 @@ import java.io.OutputStreamWriter;
 import java.io.PrintStream;
 import java.io.Writer;
 import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -117,7 +120,7 @@ import static io.ballerina.scan.utils.Constants.FINGERPRINT_KEY;
 import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_COUNT;
 import static io.ballerina.scan.utils.Constants.GATE_FAIL_ON_SEVERITY;
 import static io.ballerina.scan.utils.Constants.GATE_TABLE;
-import static io.ballerina.scan.utils.Constants.IMPORT_GENERATOR_FILE;
+import static io.ballerina.scan.utils.Constants.IMPORT_GENERATOR_DOCUMENT;
 import static io.ballerina.scan.utils.Constants.INCLUDE_KEY;
 import static io.ballerina.scan.utils.Constants.JAR_PREDICATE;
 import static io.ballerina.scan.utils.Constants.PARTIAL_FINGERPRINTS;
@@ -210,6 +213,8 @@ public final class ScanUtils {
      */
     public static final String GATE_COUNT_VALUES = "a whole number of 1 or more";
 
+    // Printable ASCII characters that a URI does not allow outside of an escape
+    private static final String ILLEGAL_URI_CHARACTERS = "\"<>\\^`{|}";
     private static final String ANALYZER_KEY_VALUES = "org, name, version or repository";
     private static final String ANALYZER_ORG_VALUES = "an organization name, such as \"ballerina\"";
     private static final String ANALYZER_NAME_VALUES = "a package name, such as \"example_analyzer\"";
@@ -486,21 +491,32 @@ public final class ScanUtils {
         JsonArray issuesAsJson = gson.toJsonTree(sortedIssues).getAsJsonArray();
 
         Path root = project == null ? null : project.sourceRoot().toAbsolutePath().normalize();
-        Map<String, String> fileContentCache = new HashMap<>();
+        Map<Object, Optional<String>> fileContentCache = new HashMap<>();
         for (int i = 0; i < sortedIssues.size(); i++) {
-            IssueImpl issueImpl = (IssueImpl) sortedIssues.get(i);
+            Issue issue = sortedIssues.get(i);
+            JsonObject serialized = issuesAsJson.get(i).getAsJsonObject();
+            // Another Issue implementation may serialize its location as it is, which is replaced like that of an
+            // IssueImpl
+            serialized.remove("location");
             JsonObject issueAsJson = new JsonObject();
-            issueAsJson.add("location", toLocationJson(issueImpl, root));
-            issuesAsJson.get(i).getAsJsonObject().entrySet()
-                    .forEach(field -> issueAsJson.add(field.getKey(), field.getValue()));
+            issueAsJson.add("location", toLocationJson(issue, root));
+            serialized.entrySet().forEach(field -> issueAsJson.add(field.getKey(), field.getValue()));
             issuesAsJson.set(i, issueAsJson);
-            String snippetText = SnippetExtractor.extract(issueImpl.filePath(), issueImpl.location().textRange(),
-                    fileContentCache);
-            if (snippetText != null) {
-                issueAsJson.getAsJsonObject("location").addProperty("snippet", snippetText);
+            if (issue instanceof IssueImpl issueImpl) {
+                String snippetText = SnippetExtractor.extract(issueImpl, fileContentCache);
+                if (snippetText != null) {
+                    issueAsJson.getAsJsonObject("location").addProperty("snippet", snippetText);
+                }
             }
-            addPartialFingerprints(issueAsJson, issueImpl);
-            SuppressedIssue suppressedIssue = suppressions.get(issueImpl);
+            // An Issue that is not an IssueImpl may not hold its message and hint in fields of these names
+            if (issue.message() != null) {
+                issueAsJson.addProperty(SCAN_REPORT_ISSUE_MESSAGE, issue.message());
+            }
+            if (issue.hint() != null) {
+                issueAsJson.addProperty(SCAN_REPORT_ISSUE_HINT, issue.hint());
+            }
+            addPartialFingerprints(issueAsJson, issue);
+            SuppressedIssue suppressedIssue = suppressions.get(issue);
             if (suppressedIssue != null) {
                 issueAsJson.add(SUPPRESSIONS, toSuppressionsJson(suppressedIssue));
             }
@@ -513,11 +529,12 @@ public final class ScanUtils {
      * Builds the location of an issue. It is built here instead of serializing the compiler's location, whose lines
      * and columns are zero-based and whose path is only the file name.
      */
-    private static JsonObject toLocationJson(IssueImpl issue, Path root) {
+    private static JsonObject toLocationJson(Issue issue, Path root) {
         LineRange lineRange = issue.location().lineRange();
         TextRange textRange = issue.location().textRange();
         JsonObject location = new JsonObject();
-        location.addProperty("filePath", root == null ? lineRange.fileName() : toReportPath(issue, root));
+        location.addProperty("filePath", root != null && issue instanceof IssueImpl issueImpl
+                ? toReportPath(issueImpl, root) : lineRange.fileName());
         location.addProperty("startLine", lineRange.startLine().line() + 1);
         location.addProperty("endLine", lineRange.endLine().line() + 1);
         location.addProperty("startColumn", lineRange.startLine().offset() + 1);
@@ -666,7 +683,7 @@ public final class ScanUtils {
 
         // Create results array
         JsonArray results = new JsonArray();
-        Map<String, String> fileContentCache = new HashMap<>();
+        Map<Object, Optional<String>> fileContentCache = new HashMap<>();
 
         for (Issue issue : sortedIssues) {
             IssueImpl issueImpl = (IssueImpl) issue;
@@ -706,7 +723,7 @@ public final class ScanUtils {
             region.addProperty("charOffset", textRange.startOffset());
             region.addProperty("charLength", textRange.length());
 
-            String snippetText = SnippetExtractor.extract(issueImpl.filePath(), textRange, fileContentCache);
+            String snippetText = SnippetExtractor.extract(issueImpl, fileContentCache);
             if (snippetText != null) {
                 JsonObject snippet = new JsonObject();
                 snippet.addProperty("text", snippetText);
@@ -785,8 +802,8 @@ public final class ScanUtils {
         Map<String, List<String>> segments = new HashMap<>();
         List<Issue> sortedIssues = new ArrayList<>(issues);
         sortedIssues.sort(Comparator
-                .comparing((Issue issue) -> segments.computeIfAbsent(((IssueImpl) issue).filePath(),
-                        ScanUtils::pathSegments), ScanUtils::compareSegments)
+                .comparing((Issue issue) -> segments.computeIfAbsent(reportFilePath(issue), ScanUtils::pathSegments),
+                        ScanUtils::compareSegments)
                 .thenComparing(LOCATION_AND_RULE_ORDER));
         return sortedIssues;
     }
@@ -797,6 +814,11 @@ public final class ScanUtils {
      */
     static int comparePaths(String first, String second) {
         return compareSegments(pathSegments(first), pathSegments(second));
+    }
+
+    // An issue of another Issue implementation has only the file name of its location
+    private static String reportFilePath(Issue issue) {
+        return issue instanceof IssueImpl issueImpl ? issueImpl.filePath() : issue.location().lineRange().fileName();
     }
 
     private static int compareSegments(List<String> firstSegments, List<String> secondSegments) {
@@ -1235,27 +1257,23 @@ public final class ScanUtils {
             scannedPackages.add(scannedPackage);
 
             for (Document document : getAnalyzedDocuments(analyzedPackage, analyzedSources.apply(analyzedPackage))) {
-                // Documents that exist only in memory have no file to show; issues in them still get an entry below.
-                Optional<Path> optionalDocumentPath = document.module().project().documentPath(document.documentId());
-                if (optionalDocumentPath.isEmpty()) {
-                    continue;
-                }
-                Path documentPath = optionalDocumentPath.get();
-                JsonObject scanReportFile = createScanReportFile(getReportFileName(document),
-                        documentPath.toString());
-                String relativePath = toRelativePath(reportRoot, documentPath);
+                String documentPath = getReportFilePath(document);
+                JsonObject scanReportFile = createScanReportFile(getReportFileName(document), documentPath,
+                        Optional.of(document.textDocument()));
+                String relativePath = document.module().project().documentPath(document.documentId())
+                        .map(path -> toRelativePath(reportRoot, path)).orElse(null);
                 if (relativePath != null) {
                     scanReportFile.addProperty(SCAN_REPORT_FILE_RELATIVE_PATH, relativePath);
                 }
                 scanReportFile.addProperty(SCAN_REPORT_FILE_PACKAGE, packageName);
-                scanReportPathAndFile.put(toReportFileKey(documentPath.toString()), scanReportFile);
+                scanReportPathAndFile.put(toReportFileKey(documentPath), scanReportFile);
             }
         }
         scannedProject.add(SCAN_REPORT_PACKAGES, scannedPackages);
         for (Issue issue : inReportOrder(issues)) {
             IssueImpl issueImpl = (IssueImpl) issue;
             JsonObject scanReportFile = scanReportPathAndFile.computeIfAbsent(toReportFileKey(issueImpl.filePath()),
-                    key -> createScanReportFile(issueImpl.fileName(), issueImpl.filePath()));
+                    key -> createScanReportFile(issueImpl.fileName(), issueImpl.filePath(), issueImpl.textDocument()));
             scanReportFile.getAsJsonArray(SCAN_REPORT_ISSUES).add(getJsonIssue(issueImpl, suppressions.get(issue)));
         }
 
@@ -1298,17 +1316,18 @@ public final class ScanUtils {
     }
 
     /**
-     * Returns the name used to identify a document in scan results. Documents of workspace
-     * packages are prefixed with their module name so that files across packages stay distinct.
+     * Returns the name used to identify a document in scan results: the name of its module and the document, so
+     * that documents of the same name in different modules or packages stay distinct. A single file has no module
+     * to qualify it with.
      *
      * @param document Ballerina document
      * @return name of the document as shown in scan results
      */
     public static String getReportFileName(Document document) {
         Module module = document.module();
-        return module.project().workspaceProject().isPresent()
-                ? module.moduleName().toString() + "/" + document.name()
-                : document.name();
+        return module.project().kind() == ProjectKind.SINGLE_FILE_PROJECT
+                ? document.name()
+                : module.moduleName().toString() + "/" + document.name();
     }
 
     private static List<Package> getAnalyzedPackages(Project project) {
@@ -1333,7 +1352,7 @@ public final class ScanUtils {
             analyzedSources.documentIds(module)
                     .map(module::document)
                     // Skip the in-memory document the analyzer adds to import external analyzer plugins
-                    .filter(document -> !document.name().startsWith(IMPORT_GENERATOR_FILE))
+                    .filter(document -> !IMPORT_GENERATOR_DOCUMENT.matcher(document.name()).matches())
                     .forEach(documents::add);
         }
         return documents;
@@ -1363,16 +1382,21 @@ public final class ScanUtils {
         return Path.of(filePath).toAbsolutePath().normalize().toString();
     }
 
-    private static JsonObject createScanReportFile(String fileName, String filePath) {
+    // A document that exists only in memory has no file to read, so the source the compiler analyzed is shown
+    private static JsonObject createScanReportFile(String fileName, String filePath, Optional<TextDocument> source) {
         JsonObject scanReportFile = new JsonObject();
         scanReportFile.addProperty(SCAN_REPORT_FILE_NAME, fileName);
         scanReportFile.addProperty(SCAN_REPORT_FILE_PATH, filePath);
         String fileContent;
         try {
-            fileContent = Files.readString(Path.of(filePath));
-        } catch (IOException ex) {
-            throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.FAILED_TO_READ_BALLERINA_FILE,
-                    ex.getMessage()));
+            Path path = Path.of(filePath);
+            fileContent = source.isPresent() && !Files.isRegularFile(path)
+                    ? new String(source.get().toCharArray())
+                    : Files.readString(path);
+        } catch (IOException | InvalidPathException ex) {
+            fileContent = source.map(textDocument -> new String(textDocument.toCharArray()))
+                    .orElseThrow(() -> new ScanToolException(DiagnosticLog.error(
+                            DiagnosticCode.FAILED_TO_READ_BALLERINA_FILE, ex.getMessage())));
         }
         scanReportFile.addProperty(SCAN_REPORT_FILE_CONTENT, fileContent);
         scanReportFile.add(SCAN_REPORT_ISSUES, new JsonArray());
@@ -1867,7 +1891,7 @@ public final class ScanUtils {
 
         URL remoteScanTomlFilePath;
         try {
-            remoteScanTomlFilePath = new URL(scanTomlPath);
+            remoteScanTomlFilePath = toUrl(scanTomlPath);
             FileUtils.copyURLToFile(remoteScanTomlFilePath, cachePath.toFile());
         } catch (IOException ex) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.LOADING_REMOTE_CONFIG_FILE,
@@ -2318,11 +2342,63 @@ public final class ScanUtils {
      */
     private static boolean isUrl(String path) {
         try {
-            new URL(path);
+            toUrl(path);
             return true;
         } catch (MalformedURLException ex) {
             return false;
         }
+    }
+
+    // Reports relative or unparsable paths as malformed, matching the deprecated URL(String) constructor
+    static URL toUrl(String path) throws MalformedURLException {
+        try {
+            URI uri = toUri(path);
+            if (!uri.isAbsolute()) {
+                throw new MalformedURLException("no protocol: " + path);
+            }
+            return uri.toURL();
+        } catch (URISyntaxException | IllegalArgumentException ex) {
+            MalformedURLException malformed = new MalformedURLException(ex.getMessage());
+            malformed.initCause(ex);
+            throw malformed;
+        }
+    }
+
+    // URL(String) also took characters a URI does not, such as spaces, so those are encoded instead of rejected
+    private static URI toUri(String path) throws URISyntaxException {
+        try {
+            return new URI(path);
+        } catch (URISyntaxException ex) {
+            return new URI(encodeIllegalUriCharacters(path));
+        }
+    }
+
+    // Escapes written in the path, such as %20, are kept as they are, and so are the brackets of an IPv6 host
+    private static String encodeIllegalUriCharacters(String path) {
+        int pathStart = 0;
+        int authorityStart = path.indexOf("://");
+        if (authorityStart >= 0) {
+            pathStart = authorityStart + 3;
+            while (pathStart < path.length() && "/?#".indexOf(path.charAt(pathStart)) < 0) {
+                pathStart++;
+            }
+        }
+        StringBuilder encoded = new StringBuilder();
+        int offset = 0;
+        while (offset < path.length()) {
+            int codePoint = path.codePointAt(offset);
+            boolean bracket = codePoint == '[' || codePoint == ']';
+            if (codePoint > ' ' && codePoint < 0x7F && ILLEGAL_URI_CHARACTERS.indexOf(codePoint) < 0
+                    && (!bracket || offset < pathStart)) {
+                encoded.appendCodePoint(codePoint);
+            } else {
+                for (byte character : Character.toString(codePoint).getBytes(StandardCharsets.UTF_8)) {
+                    encoded.append('%').append(String.format(Locale.ROOT, "%02X", character & 0xFF));
+                }
+            }
+            offset += Character.charCount(codePoint);
+        }
+        return encoded.toString();
     }
 
     // Returns the absolute path of an existing file, resolving a relative path against the base directory
@@ -2395,7 +2471,7 @@ public final class ScanUtils {
             return localJar.get().toAbsolutePath();
         }
         try {
-            return Path.of(loadRemoteJAR(targetDir, platform.name(), new URL(platform.path()), outputStream));
+            return Path.of(loadRemoteJAR(targetDir, platform.name(), toUrl(platform.path()), outputStream));
         } catch (MalformedURLException ex) {
             throw new ScanToolException(DiagnosticLog.error(DiagnosticCode.PLATFORM_FILE_NOT_FOUND, platform.name(),
                     PLATFORM_PATH, platform.path()));
