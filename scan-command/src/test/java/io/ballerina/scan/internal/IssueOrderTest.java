@@ -184,6 +184,21 @@ public class IssueOrderTest extends BaseTest {
         Assert.assertEquals(ScanUtils.inReportOrder(List.of(mainIssue, otherIssue)), List.of(mainIssue, otherIssue));
     }
 
+    @Test(description = "test an issue of another Issue implementation is written to the JSON output with a "
+            + "one-based location")
+    void testOtherIssueImplementationJson() {
+        Issue otherIssue = new OtherIssue(new BLangDiagnosticLocation("a.bal", 0, 0, 0, 1, 0, 1), rule1);
+        JsonArray json = JsonParser.parseString(ScanUtils.convertIssuesToJsonString(List.of(otherIssue), project,
+                Map.of())).getAsJsonArray();
+        Assert.assertEquals(json.size(), 1);
+        Assert.assertEquals(json.get(0).getAsJsonObject().get("message").getAsString(), otherIssue.message());
+        JsonObject location = json.get(0).getAsJsonObject().getAsJsonObject("location");
+        Assert.assertEquals(location.get("filePath").getAsString(), "a.bal");
+        Assert.assertEquals(location.get("startLine").getAsInt(), 1);
+        Assert.assertEquals(location.get("startColumn").getAsInt(), 1);
+        Assert.assertEquals(location.get("endColumn").getAsInt(), 2);
+    }
+
     @Test(description = "test rules with the same provider and number are ordered by their full ID")
     void testRulesOrderedByFullId() {
         BLangDiagnosticLocation location = new BLangDiagnosticLocation("a.bal", 0, 0, 0, 1, 0, 1);

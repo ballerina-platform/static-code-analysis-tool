@@ -52,17 +52,22 @@ const splitBlocks = (text) => {
             prose = [];
         }
     };
-    // No closer has at least this many backticks in the rest of the text, so longer openers need no search
-    let unclosedLength = Infinity;
+    // The longest closer from each line to the end, so an opener is only searched for when it can be closed and every
+    // search then ends at a closer, which keeps the split linear
+    const longestCloserFrom = new Array(lines.length + 1).fill(0);
+    for (let line = lines.length - 1; line >= 0; line--) {
+        const count = countLeadingBackticks(lines[line]);
+        const closer = lines[line].slice(count).trim() === "" ? count : 0;
+        longestCloserFrom[line] = Math.max(closer, longestCloserFrom[line + 1]);
+    }
     let index = 0;
     while (index < lines.length) {
         const fenceLength = countLeadingBackticks(lines[index]);
         const lang = lines[index].slice(fenceLength).trim();
-        const searchClose = fenceLength >= MIN_FENCE_LENGTH && fenceLength < unclosedLength && LANGUAGE.test(lang);
-        const closeAt = searchClose ? findClosingFence(lines, index + 1, fenceLength) : -1;
-        if (searchClose && closeAt === -1) {
-            unclosedLength = fenceLength;
-        }
+        const closeAt = fenceLength >= MIN_FENCE_LENGTH && longestCloserFrom[index + 1] >= fenceLength
+            && LANGUAGE.test(lang)
+            ? findClosingFence(lines, index + 1, fenceLength)
+            : -1;
         if (closeAt === -1) {
             if (prose.length === 0) {
                 proseStart = index;
