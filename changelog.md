@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+Built against Ballerina 2201.12.0.
+
 ### Added
 
 - A provider followed by `:*` in `include` or `exclude` of the `[rule]` table of `Scan.toml`, or in `--include-rules` or `--exclude-rules`, names every rule of that provider, such as `exclude = ["exampleOrg/examplePlugin:*"]` for every rule of an analyzer, or `ballerina:*` for every core rule. Such an entry is an unknown rule when no rule of the provider is available. ([#19](https://github.com/ballerina-platform/static-code-analysis-tool/issues/19))
@@ -167,7 +171,8 @@ Built against Ballerina 2201.10.2.
 - Rule selection with `--include-rules`, `--exclude-rules` and `--list-rules`, and configuration through `Scan.toml`, including remote configurations.
 - Loading analyzers from compiler plugins and reporting to static code analysis platforms with `--platforms`.
 
-[Unreleased]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.11.2...support/dist-2201.12/0.11.x
+[Unreleased]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v1.0.0...support/dist-2201.12/1.0.x
+[1.0.0]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.11.2...v1.0.0
 [0.11.2]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/ballerina-platform/static-code-analysis-tool/compare/v0.10.0...v0.11.0
